@@ -1,16 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install the pinned release without changing the additional Wip checkout.
+# Follow GitHub's latest release without changing any repository checkout.
 if [[ $# -gt 1 || ( $# -eq 1 && $1 != --install-only ) ]]; then
   echo "usage: .agents/update-wip [--install-only]" >&2
   exit 2
 fi
 
+mkdir -p "$HOME/.cache/wip"
+exec 9>"$HOME/.cache/wip/orb-update.lock"
+flock -n 9 || exit 0
+release_url="$(curl --proto '=https' --tlsv1.2 -fsS --connect-timeout 5 --max-time 10 \
+  -o /dev/null -w '%{redirect_url}' https://github.com/procrastivity/wip/releases/latest)"
+case "$release_url" in
+  https://github.com/procrastivity/wip/releases/tag/?*) version="${release_url#https://github.com/procrastivity/wip/releases/tag/}" ;;
+  *) printf 'Could not resolve the latest Wip release.\n' >&2; exit 1 ;;
+esac
+installed="$("$HOME/.local/bin/wip" version 2>/dev/null || true)"
+if [[ "$installed" == "wip version $version ("* ]]; then
+  printf 'Wip %s is current.\n' "$version"
+  exit 0
+fi
+
 installer="$(mktemp)"
 trap 'rm -f "$installer"' EXIT
-curl --proto '=https' --tlsv1.2 -fsSL --connect-timeout 10 --max-time 60 \
-  https://raw.githubusercontent.com/procrastivity/wip/v0.3.3/scripts/install.sh \
+curl --proto '=https' --tlsv1.2 -fsSL --connect-timeout 5 --max-time 10 \
+  "https://raw.githubusercontent.com/procrastivity/wip/$version/scripts/install.sh" \
   -o "$installer"
-WIP_VERSION=v0.3.3 WIP_INSTALL_DIR="$HOME/.local/bin" sh "$installer"
+timeout 40s env WIP_VERSION="$version" WIP_INSTALL_DIR="$HOME/.local/bin" sh "$installer"
 "$HOME/.local/bin/wip" version

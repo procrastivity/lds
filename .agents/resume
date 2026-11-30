@@ -20,9 +20,14 @@ wip_orb_resume() {
   fi
   rm -f "$temporary"
 
+  local log_dir="$HOME/.cache/wip"
+  printf 'orb resume: checking for a Wip release update\n' >&2
+  if ! { mkdir -p "$log_dir" && timeout 60s "$(dirname -- "${BASH_SOURCE[0]}")/update-wip" >> "$log_dir/orb-update.log" 2>&1; }; then
+    printf 'orb resume: warning: Wip update unavailable; keeping the existing binary (see %s/orb-update.log).\n' "$log_dir" >&2
+  fi
+
   # Personal configuration and workload identity are available only at runtime.
   if [[ -n "${WIP_SERVER:-}" && -n "${WIP_AMP_AUDIENCE:-}" ]]; then
-    local log_dir="$HOME/.cache/wip"
     printf 'orb resume: best-effort Wip bootstrap (log: %s/orb-bootstrap.log)\n' "$log_dir" >&2
     if ! { mkdir -p "$log_dir" &&
       "$HOME/.local/bin/wip" plumbing sync bootstrap >> "$log_dir/orb-bootstrap.log" 2>&1; }; then

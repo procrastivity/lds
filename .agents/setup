@@ -19,7 +19,7 @@ fi
 
 toolsmith_repo="$(realpath ../repos/toolsmith)"
 "$(dirname "$0")/update-toolsmith" --install-only
-if ! "$(dirname "$0")/update-wip" --install-only; then
+if ! timeout 60s "$(dirname "$0")/update-wip" --install-only; then
   printf 'orb setup: warning: Wip installation failed; continuing setup.\n' >&2
 fi
 
