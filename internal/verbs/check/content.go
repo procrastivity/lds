@@ -1,0 +1,168 @@
+package check
+
+import (
+	"fmt"
+	"path"
+	"regexp"
+	"strings"
+
+	"github.com/procrastivity/lds/internal/markdown"
+	"github.com/procrastivity/lds/internal/project"
+)
+
+// Finding codes for page content.
+const (
+	codeContentPlaceholder   = "content.placeholder"
+	codeContentGuidance      = "content.guidance"
+	codeContentTODO          = "content.todo"
+	codeSizeCodeBlock        = "size.code-block"
+	codeSizeTable            = "size.table"
+	codeSizeList             = "size.list"
+	codeUserRefNoEngineering = "user-reference.no-engineering-link"
+)
+
+var (
+	// placeholderPattern is a template placeholder left unfilled: {{name}},
+	// with optional spaces inside the braces (plan item C).
+	placeholderPattern = regexp.MustCompile(`\{\{\s*[A-Za-z_][A-Za-z0-9_.-]*\s*\}\}`)
+	// guidancePattern is the start of a template guidance comment,
+	// <!-- lds: … -->, which may run over several lines (plan item C).
+	guidancePattern = regexp.MustCompile(`<!--\s*lds:`)
+	// todoPattern is a TODO: stub (brief, decision 11).
+	todoPattern = regexp.MustCompile(`\bTODO:`)
+)
+
+// checkContent checks each scanned page's prose for unfilled template
+// markers and TODO: stubs, each main page for blocks that may belong in an
+// appendix, and each user reference page for its link into the
+// engineering reference. Code (fences, indented blocks and code spans) is
+// never examined.
+func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
+	for _, rel := range ps.scanned {
+		p, err := ps.get(rel)
+		if err != nil {
+			return err
+		}
+		if p.parsed == nil {
+			continue // the page scan recorded the skip
+		}
+		checkMarkers(r, rel, p.parsed)
+		if !inAppendix(rel) {
+			checkSizes(r, rel, p.parsed, cfg.Thresholds)
+		}
+		checkUserReference(r, rel, p.parsed, cfg)
+	}
+	return nil
+}
+
+// checkMarkers reports placeholders, guidance comments and TODO: stubs
+// outside code, one finding per code and line.
+func checkMarkers(r *Report, rel string, p *markdown.Page) {
+	for i, line := range p.Prose {
+		if p.Code[i] {
+			continue
+		}
+		if found := placeholderPattern.FindAllString(line, -1); len(found) > 0 {
+			r.Add(Finding{
+				Code: codeContentPlaceholder, Severity: Error, Path: rel, Line: i + 1,
+				Message: "unfilled template placeholder " + strings.Join(unique(found), ", "),
+			})
+		}
+		if guidancePattern.MatchString(line) {
+			r.Add(Finding{
+				Code: codeContentGuidance, Severity: Error, Path: rel, Line: i + 1,
+				Message: "template guidance comment <!-- lds: … --> is still in the page",
+			})
+		}
+		if todoPattern.MatchString(line) {
+			r.Add(Finding{
+				Code: codeContentTODO, Severity: Advisory, Path: rel, Line: i + 1,
+				Message: "TODO: stub; fill it when the fact is known",
+			})
+		}
+	}
+}
+
+// checkSizes reports each code block, table and list at or above its
+// threshold (brief, decision 7). These findings are advisory.
+func checkSizes(r *Report, rel string, p *markdown.Page, th project.Thresholds) {
+	advise := func(code string, line, n, limit int, what string) {
+		if n < limit {
+			return
+		}
+		r.Add(Finding{
+			Code: code, Severity: Advisory, Path: rel, Line: line,
+			Message: fmt.Sprintf("%s: %d %s (threshold %d); consider an appendix", what, n, unitOf(code), limit),
+		})
+	}
+	for _, b := range p.CodeBlocks() {
+		advise(codeSizeCodeBlock, b.Start, b.Lines, th.CodeBlockLines, "code block")
+	}
+	for _, t := range p.Tables() {
+		advise(codeSizeTable, t.Start, t.Rows, th.TableRows, "table")
+	}
+	for _, l := range p.Lists() {
+		advise(codeSizeList, l.Start, l.Items, th.ListItems, "list")
+	}
+}
+
+func unitOf(code string) string {
+	switch code {
+	case codeSizeCodeBlock:
+		return "lines"
+	case codeSizeTable:
+		return "rows"
+	default:
+		return "items"
+	}
+}
+
+// checkUserReference reports a page in the user track's reference/ folder
+// that has no link into the engineering reference layer, which stays the
+// single source of truth (brief, decision 11). A README is an index, not a
+// reference page.
+func checkUserReference(r *Report, rel string, p *markdown.Page, cfg *project.Config) {
+	if cfg.Tracks.User == "" || path.Base(rel) == readmeName {
+		return
+	}
+	if !within(rel, path.Join(cfg.Tracks.User, "reference")) {
+		return
+	}
+	layer, ok := cfg.Layer("reference")
+	if !ok || layer.Skip {
+		return
+	}
+	refDir := cfg.LayerDir(layer)
+	for target := range linkedPaths(rel, p) {
+		if within(target, refDir) {
+			return
+		}
+	}
+	r.Add(Finding{
+		Code: codeUserRefNoEngineering, Severity: Advisory, Path: rel,
+		Message: fmt.Sprintf("user reference page has no link into %s; end it with a **Full detail** link to the engineering reference", refDir),
+	})
+}
+
+// inAppendix reports whether rel lies in an appendices/ folder.
+func inAppendix(rel string) bool {
+	for _, part := range strings.Split(path.Dir(rel), "/") {
+		if part == appendicesName {
+			return true
+		}
+	}
+	return false
+}
+
+// unique returns ss without repeats, in first-seen order.
+func unique(ss []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range ss {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}

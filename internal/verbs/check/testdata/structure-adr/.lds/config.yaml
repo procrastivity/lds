@@ -13,4 +13,4 @@ layers:
 thresholds:
   code_block_lines: 50
   table_rows: 20
-  list_items: 10
+  list_items: 20
