@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/procrastivity/lds/internal/markdown"
+	"github.com/procrastivity/lds/internal/safefs"
 )
 
 // Finding codes for links.
@@ -78,9 +79,9 @@ func checkLink(r *Report, ps *pageSet, source string, l markdown.Link) error {
 		return nil
 	}
 
-	info, err := ps.tree.stat(candidate)
+	info, err := ps.root.Stat(candidate)
 	switch {
-	case errors.Is(err, errSymlink):
+	case errors.Is(err, safefs.ErrSymlink):
 		skip(skipLinkSymlink, "symlink not followed")
 		return nil
 	case isNotExist(err):

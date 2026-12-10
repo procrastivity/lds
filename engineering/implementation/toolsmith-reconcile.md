@@ -1,8 +1,9 @@
 # Toolsmith contract reconciliation
 
-**Status:** reconciled with contract v1.7 on 2026-12-09. No clause in the
-review range diverges in the code under review. `contractReconciledMinor`
-moves from 2 to 7.
+**Status:** reconciled with contract v1.8 on 2026-12-10. No clause in the
+v1.8 range diverges in the code under review. `contractReconciledMinor`
+moves from 7 to 8. The v1.7 review (2026-12-09) follows the introduction,
+unchanged. The [v1.8 review](#v18-review) is the last section.
 
 This page is lds's review record for the toolsmith contract. The contract
 is the external design of record for the chassis: read it with
@@ -130,3 +131,122 @@ lds is reconciled with contract v1.7 at `ee2c621`, and
 `contractReconciledMinor` is 7. No divergence is open. The `check`
 walk-up from step 3 is the one planned deviation, with its owner
 decision recorded above.
+
+## v1.8 review
+
+### Scope of the v1.8 review
+
+- **Contract:** toolsmith contract v1.8, from toolsmith v0.0.8 (commit
+  `0fc3476`).
+- **lds commit:** `238a088`, the merge of PR #1 into `main`. It was the
+  tip of `feat/init` when the review started. The binary under test was
+  built from it.
+- **Range:** the manifest recorded minor 7, and the contract is at v1.8.
+  The one later row is v1.8: C1.1, C6.2, C6.4 and C6.5 (T42). T42 adds
+  GitLab as a second forge to each clause. C6.2 also accepts a stricter
+  describe pair, and it requires the anchored `tag_pattern` when the repo
+  has `bin-v*` tags.
+- **Also reviewed:** C5.5, against `internal/project/root.go` and `check`,
+  as the v1.7 note asks.
+- **Comparison:** a fresh `toolsmith new` v0.0.8 skeleton, `demo`, for
+  the release files only. v1.8 adds no C4 or runtime clause, so this
+  review has no second-app runtime run.
+- **Evidence:** [`evidence/2026-12-10-contract-v1.8.md`](../../evidence/2026-12-10-contract-v1.8.md)
+  holds every command and its output. E1 to E6 below are its sections.
+
+### v1.8 verdicts
+
+`toolsmith check` audits the **[check]** parts of C1.1, C6.2 and C6.5. It
+audits no part of C6.4 or C5.5 (E1).
+
+| Clause | Verdict | Evidence | Disposition |
+| --- | --- | --- | --- |
+| C1.1 | holds | E2, E3: no `.gitlab-ci.yml`; `CGO_ENABLED=0` is in the Makefile, `ci.yml` and `flake.nix`. The `race` target sets `CGO_ENABLED=1`, because `-race` needs cgo. It builds no shipped binary. | — |
+| C6.2 | holds with a note | E2, E3: the Makefile uses `--match 'v[0-9]*'`, an accepted form; `tag_pattern` is anchored; lds has no tags | — |
+| C6.4 | holds with a note | E4: `release.yml` starts on a `v[0-9]*` tag push, runs `nix develop --command make check` again, cross-compiles, writes `SHA256SUMS`, names each asset, and uses `RELEASE_NOTES.md` as the body. CI generates the notes. No GitLab pipeline exists. | — |
+| C6.5 | holds | E2, E4: `ci.yml` runs `make check` (lint and test), `docs-check`, `race`, `nix build` and a cross-compile matrix, each through `nix develop --command` except `nix build`, as in the skeleton; only `release.yml` publishes; every action is SHA-pinned; no `.gitlab-ci.yml`, so the GitLab rules do not apply | — |
+| C5.5 | holds with a note | E6: `check` is the one root reader, and it reads no asset; `ResolveIn` has no caller outside its tests; its tests pass | owner decision, brief decision 2 (see the note) |
+| C3.10 | holds: after this review it is 8 | E1 shows 7 before the review; `toolsmith check .` is clean after it | — |
+
+### v1.8 notes
+
+#### C6.2 and C6.4: lds keeps the older accepted forms
+
+lds has no tags yet. The first release from `main` runs
+`contrib/promote-stable`, which writes a `bin-vX.Y.Z` tag. The anchored
+`tag_pattern` is already in place, so the xmr release-notes bug that T42
+names cannot occur.
+
+The v0.0.8 skeleton has two forms that lds does not have (E5):
+
+- The skeleton's Makefile and `contrib/release` use the stricter describe
+  pair. lds uses `--match 'v[0-9]*'`, which C6.2 still accepts.
+- The skeleton's `release.yml` starts only on a plain `vX.Y.Z` tag. lds's
+  `release.yml` starts on any `v[0-9]*` tag. So a pre-release tag that is
+  pushed by hand, such as `v1.2.3-rc1`, starts a release for a tag that
+  `tag_pattern` does not match. This review did not test the notes that
+  git-cliff writes for such a tag. `contrib/release` cuts only plain
+  `vX.Y.Z` tags.
+
+v1.8 requires neither form. To port them is optional, and it is not part
+of this review.
+
+#### C5.5: the walk-up root in `check`
+
+The code under review:
+
+- `project.FindRoot` (`internal/project/root.go`) takes `--project-root`
+  when it is given. It makes the path absolute (relative to cwd), resolves
+  its symlinks, and requires a `.lds/` folder in it. Without the flag, it
+  walks up from cwd to the nearest folder that holds `.lds/`.
+- `check` (`internal/verbs/check/check.go`) is its one caller, through
+  `project.Open`. `check` reads the config and the track pages. It reads
+  no asset.
+- `asset.ResolveIn` has no caller outside its tests. No command reads
+  `<root>/.lds/assets/`. The C5.5 rules for an opted-in reader (known
+  names, the order, the refusals) hold as in v1.7, and the `ResolveIn`
+  tests pass.
+- `--project-root` does not change the manifest (E6).
+
+So C5.5 holds for this code: the walk-up selects the root of the
+documents, and no project asset read uses it. Brief decision 2 still
+calls the walk-up a C5.5 deviation, because it infers a root from cwd. The
+disposition does not change:
+
+- **Disposition:** owner decision, brief decision 2.
+- **Record:** an lds ADR from the shape route (brief decision 10).
+- **Upstream:** item 1 of the planned `~/Code/toolsmith/feedback/lds.md`.
+
+The help text of the global `--project-root` flag
+(`internal/cli/root.go`) says "select the project root for runtime asset
+reads". `check` also uses the flag to select the document root, and the
+help text of `check` says so.
+
+The init plan adds two readers that read project assets:
+
+- **`asset` ([plan item M](init-plan.md), step 4).** It uses the same walk-up as `check`.
+  A missing project is not a refusal: `asset` then resolves without the
+  project layer, through `ResolveIn("", name)`.
+- **`init` (plan item L, step 5).** Its root is `--project-root` when it
+  is given, otherwise cwd. It does not walk up, because it creates the
+  marker. When cwd has no `.lds/` but an ancestor has one, `init` refuses
+  and names that root. It resolves each template through
+  `ResolveIn(root, …)`, so a project override applies.
+
+Each reader takes a root from cwd when there is no flag, and reads a
+project asset from it. The next reconciliation must review both under
+C5.5. Each is expected to diverge, with the same owner decision.
+
+### v1.8 untested boundaries
+
+- The release path. lds has no tag, so `release.yml`, `contrib/release`
+  and `contrib/promote-stable` were read, not run.
+- The GitLab arms of T42. lds has no GitLab pipeline.
+- macOS. The runs are on Linux only.
+
+### Where v1.8 stands
+
+lds is reconciled with contract v1.8 at `238a088`, and
+`contractReconciledMinor` is 8. No v1.8 clause diverges. The walk-up root
+is still the one planned deviation, with its owner decision. `asset` and
+`init` will add project asset readers that the next review must cover.

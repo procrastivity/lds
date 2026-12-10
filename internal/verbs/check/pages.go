@@ -11,7 +11,11 @@ import (
 
 	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/safefs"
 )
+
+// maxPageBytes is the largest page check reads. A larger page is skipped.
+const maxPageBytes = 1 << 20
 
 // Skip codes for files that the scan does not read.
 const (
@@ -34,7 +38,7 @@ type page struct {
 // pageSet holds the scanned pages, and caches every other page that a link
 // needs (a fragment on a page outside the tracks).
 type pageSet struct {
-	tree    *tree
+	root    *safefs.Root
 	scanned []string // sorted paths of the pages check examines
 	pages   map[string]*page
 }
@@ -72,12 +76,12 @@ func within(rel, dir string) bool {
 // .md file below the scan roots. A missing root is not a finding: a
 // project need not have a user track yet. Symlinks are skipped, never
 // followed.
-func scanPages(r *Report, t *tree, cfg *project.Config) (*pageSet, error) {
-	ps := &pageSet{tree: t, pages: map[string]*page{}}
+func scanPages(r *Report, t *safefs.Root, cfg *project.Config) (*pageSet, error) {
+	ps := &pageSet{root: t, pages: map[string]*page{}}
 
-	info, err := t.stat("README.md")
+	info, err := t.Stat("README.md")
 	switch {
-	case errors.Is(err, errSymlink):
+	case errors.Is(err, safefs.ErrSymlink):
 		r.Skip(Skipped{Path: "README.md", Code: skipScanSymlink, Reason: "symlink not followed"})
 	case err == nil && info.Mode().IsRegular():
 		ps.scanned = append(ps.scanned, "README.md")
@@ -87,7 +91,7 @@ func scanPages(r *Report, t *tree, cfg *project.Config) (*pageSet, error) {
 
 	var walk func(rel string) error
 	walk = func(rel string) error {
-		entries, err := t.readDir(rel)
+		entries, err := t.ReadDir(rel)
 		if err != nil {
 			return err
 		}
@@ -107,11 +111,11 @@ func scanPages(r *Report, t *tree, cfg *project.Config) (*pageSet, error) {
 		return nil
 	}
 	for _, root := range scanRoots(cfg) {
-		info, err := t.stat(root)
+		info, err := t.Stat(root)
 		switch {
 		case isNotExist(err):
 			continue
-		case errors.Is(err, errSymlink):
+		case errors.Is(err, safefs.ErrSymlink):
 			r.Skip(Skipped{Path: root, Code: skipScanSymlink, Reason: "symlink not followed"})
 			continue
 		case err != nil:
@@ -145,16 +149,16 @@ func (ps *pageSet) get(rel string) (*page, error) {
 		return p, nil
 	}
 	p := &page{path: rel}
-	data, err := ps.tree.readFile(rel)
+	data, err := ps.root.ReadFile(rel, maxPageBytes)
 	switch {
-	case errors.Is(err, errSymlink):
+	case errors.Is(err, safefs.ErrSymlink):
 		p.code, p.reason = skipScanSymlink, "symlink not followed"
-	case errors.Is(err, errNotRegular):
+	case errors.Is(err, safefs.ErrNotRegular):
 		p.code, p.reason = skipScanNotRegular, "not a regular file"
+	case errors.Is(err, safefs.ErrTooLarge):
+		p.code, p.reason = skipScanTooLarge, "page is over 1 MiB"
 	case err != nil:
 		return nil, err
-	case len(data) > maxPageBytes:
-		p.code, p.reason = skipScanTooLarge, "page is over 1 MiB"
 	case !utf8.Valid(data):
 		p.code, p.reason = skipScanInvalidUTF8, "page is not valid UTF-8"
 	default:

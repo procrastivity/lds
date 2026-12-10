@@ -1,0 +1,73 @@
+version: 1
+files:
+  - path: docs/README.md
+    asset: templates/readme-user.md
+    source: embedded
+    template: sha256:616a10c402aae45fe35ecb3b9b6e3dcd7be3f61838cc8000a736523969ec4e12
+    vars:
+      engineering: ../engineering/
+      explanation: No pages yet.
+      getting_started: No pages yet.
+      guides: No pages yet.
+      reference: No pages yet.
+    rendered: sha256:d8dbfc404927c53df184472e19c4960d046a8417c8d5c21bcfb86270ceed77ce
+  - path: engineering/README.md
+    asset: templates/readme-engineering.md
+    source: embedded
+    template: sha256:aa01c2b54a76b1271c047e07545874d024f6ce6d4dafea7385b33cca9a311bba
+    vars:
+      layers: |-
+        - [Decisions](decisions/)
+        - [Product](product/)
+        - [Architecture](architecture/)
+        - [Specs](specs/)
+        - [Reference](reference/)
+        - [Implementation](implementation/)
+    rendered: sha256:b88c9e3699e1e8dad3fc8fa625aa4a15fa887c46bd216bb0842940a0bd193ba6
+  - path: engineering/architecture/README.md
+    asset: templates/readme-architecture.md
+    source: embedded
+    template: sha256:3dff1d44a8dbcb62da5e610379ba76e4ae868e3bd4ca20887d0ec198b5e9af9d
+    vars:
+      index: No pages yet.
+    rendered: sha256:4352130e6b292f728e8cd2e938ccb34edc15e8a0f8eed488eb438b51c00b5c97
+  - path: engineering/decisions/README.md
+    asset: templates/readme-decisions.md
+    source: embedded
+    template: sha256:873d4c54ac67f07317a6e2e94e9de5fcda54c4b2f4e204a09eddeb09dfd071d3
+    vars:
+      index: '- [ADR-0001: Restart LDS in a new repository, with judgment in a skill and mechanics in the CLI](0001-restart-lds.md)'
+    rendered: sha256:50f2d9441cb9f6268fc445a70265ac8fb2b5d369e32c65cc6989a2333c8bfaac
+  - path: engineering/implementation/README.md
+    asset: templates/readme-implementation.md
+    source: embedded
+    template: sha256:7c653a9fe32a865b2bb09c15bb1456d3d126c79363db5f7d7ae0dd94fe1af1df
+    vars:
+      index: |-
+        - [Backlog](backlog.md)
+        - [LDS first steps: plan](first-steps-plan.md)
+        - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
+        - [LDS restart brief](restart-brief.md)
+        - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
+    rendered: sha256:1c07f20fdc2323064294b04b59120ec6611f1fc4e2c072c662347b7cd3aab9fe
+  - path: engineering/product/README.md
+    asset: templates/readme-product.md
+    source: embedded
+    template: sha256:7c929b09e256692f06ecce2edfb3409eb5dab53c9b5b58e7672cdc03ae6b457a
+    vars:
+      index: '- [Vision](vision.md)'
+    rendered: sha256:7e2c51a370a4b9bbb29cfaade12a84c46e120e66eda858f1a9988adffb272c64
+  - path: engineering/reference/README.md
+    asset: templates/readme-reference.md
+    source: embedded
+    template: sha256:0e51932cbaa81dcae20424748e9eeed262ef80858df5ec032ac67f258f9bc652
+    vars:
+      index: No pages yet.
+    rendered: sha256:b1312c756034abecedcf77f73d6d34e36f86ab822e02f323edbebf6e17d6f73a
+  - path: engineering/specs/README.md
+    asset: templates/readme-specs.md
+    source: embedded
+    template: sha256:f0cbb7a2cfaff1b493b0111843cd7c54efadeea961f87b2240016780cbde9797
+    vars:
+      index: No pages yet.
+    rendered: sha256:e40130993693a3008344fd71c8ac7d6f210de9516f34f857470eebe7fad6e36e

@@ -4,10 +4,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/templates"
 )
 
 func parseFixture(t *testing.T, name string) (*Config, error) {
@@ -59,6 +61,26 @@ func TestParseConfig_ValidFull(t *testing.T) {
 	}
 }
 
+// TestLayerNames_MatchCatalog keeps the two lists of layer names equal:
+// project keeps its own, because templates must not import project.
+func TestLayerNames_MatchCatalog(t *testing.T) {
+	if got := templates.Layers(); !slices.Equal(LayerNames, got) {
+		t.Fatalf("LayerNames = %v, templates.Layers() = %v; keep them equal, in display order", LayerNames, got)
+	}
+}
+
+// TestLoadConfig_LdsOwnConfig loads lds's own .lds/config.yaml: every
+// template name in it must be in the catalog.
+func TestLoadConfig_LdsOwnConfig(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(root); err != nil {
+		t.Fatalf("LoadConfig(lds) = %v", err)
+	}
+}
+
 func TestParseConfig_ValidMinimal(t *testing.T) {
 	cfg, err := parseFixture(t, "valid-minimal.yaml")
 	if err != nil {
@@ -71,7 +93,7 @@ func TestParseConfig_ValidMinimal(t *testing.T) {
 		t.Fatalf("thresholds = %+v, want the defaults", cfg.Thresholds)
 	}
 	b, _ := cfg.Layer("behaviors")
-	if b.Path != "features" || cfg.LayerDir(b) != "features" {
+	if b.Template != "behavior-gherkin" || b.Path != "features" || cfg.LayerDir(b) != "features" {
 		t.Fatalf("behaviors = %+v, dir %q; want the moved folder", b, cfg.LayerDir(b))
 	}
 	d, _ := cfg.Layer("decisions")
@@ -100,7 +122,8 @@ func TestParseConfig_Refusals(t *testing.T) {
 		{"missing-layer.yaml", ":6:", `missing layer "specs"`},
 		{"layer-bad-scalar.yaml", ":11:", "layers.behaviors must be skip or a mapping with template"},
 		{"layer-no-template.yaml", ":9:", "layers.specs needs a template"},
-		{"layer-bad-template.yaml", ":9:", "must be a template name"},
+		{"layer-bad-template.yaml", ":9:", `layers.specs.template "Spec Feature" is not a template for layer specs; known templates: spec-feature, spec-rfc`},
+		{"layer-other-template.yaml", ":6:", `layers.decisions.template "prd-lean" is not a template for layer decisions; known templates: adr-madr-minimal, adr-y-statement, adr-madr-full`},
 		{"layer-unknown-key.yaml", ":9:", "unknown key layers.specs.style"},
 		{"threshold-zero.yaml", ":15:", "thresholds.table_rows must be greater than 0"},
 		{"threshold-type.yaml", ":15:", "thresholds.table_rows must be a whole number"},

@@ -13,6 +13,7 @@ import (
 	"github.com/procrastivity/lds/internal/iostreams"
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/surface"
 )
 
@@ -80,8 +81,11 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 // its findings here.
 func Run(proj *project.Project) (*Report, error) {
 	report := NewReport(proj.Root)
-	t := &tree{root: proj.Root}
-	pages, err := scanPages(report, t, proj.Config)
+	root, err := safefs.New(proj.Root)
+	if err != nil {
+		return nil, err
+	}
+	pages, err := scanPages(report, root, proj.Config)
 	if err != nil {
 		return nil, err
 	}

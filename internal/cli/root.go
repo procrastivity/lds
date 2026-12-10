@@ -10,8 +10,10 @@ import (
 	"github.com/procrastivity/lds/internal/buildinfo"
 	"github.com/procrastivity/lds/internal/cliflags"
 	"github.com/procrastivity/lds/internal/iostreams"
+	assetverb "github.com/procrastivity/lds/internal/verbs/asset"
 	checkverb "github.com/procrastivity/lds/internal/verbs/check"
 	doctorverb "github.com/procrastivity/lds/internal/verbs/doctor"
+	initverb "github.com/procrastivity/lds/internal/verbs/init"
 	installverb "github.com/procrastivity/lds/internal/verbs/install"
 	manifestverb "github.com/procrastivity/lds/internal/verbs/manifest"
 	uninstallverb "github.com/procrastivity/lds/internal/verbs/uninstall"
@@ -54,7 +56,7 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 
 	root.PersistentFlags().Bool("json", false, "emit the success payload as one JSON value")
 	root.PersistentFlags().BoolP("verbose", "v", false, "extra diagnostic lines on stderr")
-	root.PersistentFlags().String("project-root", "", "select the project root for runtime asset reads")
+	root.PersistentFlags().String("project-root", "", "name the project root: the folder whose documents check reads and init sets up, and whose .lds/assets/ overrides shipped assets")
 
 	root.AddCommand(versionverb.Command(streams, build))
 	root.AddCommand(manifestverb.Command(streams, build, root))
@@ -66,6 +68,8 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 	// internal/verbs/ (C1.4). Every Command constructor ends with
 	// surface.Annotate — the manifest walk hard-errors without it (C3.2).
 	root.AddCommand(checkverb.Command(streams))
+	root.AddCommand(assetverb.Command(streams))
+	root.AddCommand(initverb.Command(streams))
 
 	return root
 }

@@ -1,0 +1,166 @@
+package templates
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// Readme names a README template and the variables it takes (init plan
+// items G and J).
+type Readme struct {
+	// Asset is the template's asset name, such as
+	// "templates/readme-decisions.md".
+	Asset string
+	// Vars lists the template's variable names, sorted. Render needs a
+	// value for each one, and no other.
+	Vars []string
+}
+
+// Variable names of the README templates.
+const (
+	VarIndex          = "index"
+	VarLayers         = "layers"
+	VarGettingStarted = "getting_started"
+	VarGuides         = "guides"
+	VarReference      = "reference"
+	VarExplanation    = "explanation"
+	// VarEngineering is the user README's link to the engineering track
+	// root: a link destination, relative to the user track root, with a
+	// trailing "/". It stands inside a link on a line of prose, not on a
+	// line of its own.
+	VarEngineering = "engineering"
+)
+
+// UserFolders maps each user-track folder to its index variable in the
+// user README, in the README's section order (brief, decision 3).
+var UserFolders = []struct{ Folder, Var string }{
+	{"getting-started", VarGettingStarted},
+	{"guides", VarGuides},
+	{"reference", VarReference},
+	{"explanation", VarExplanation},
+}
+
+// EmptyIndex is the index value of a folder with no pages.
+const EmptyIndex = "No pages yet."
+
+// EmptyLayers is the layers value when the project uses no layer.
+const EmptyLayers = "No layers in use."
+
+// LayerReadme returns the README template of an engineering layer folder.
+// Its one variable is VarIndex. ok is false for an unknown layer.
+func LayerReadme(layer string) (r Readme, ok bool) {
+	if _, ok := lookup(layer); !ok {
+		return Readme{}, false
+	}
+	return Readme{Asset: "templates/readme-" + layer + ".md", Vars: []string{VarIndex}}, true
+}
+
+// EngineeringReadme returns the README template of the engineering track
+// root. Its one variable is VarLayers.
+func EngineeringReadme() Readme {
+	return Readme{Asset: "templates/readme-engineering.md", Vars: []string{VarLayers}}
+}
+
+// UserReadme returns the README template of the user track root. It takes
+// one index variable for each user-track folder (UserFolders), and
+// VarEngineering.
+func UserReadme() Readme {
+	vars := make([]string, 0, len(UserFolders)+1)
+	for _, f := range UserFolders {
+		vars = append(vars, f.Var)
+	}
+	vars = append(vars, VarEngineering)
+	slices.Sort(vars)
+	return Readme{Asset: "templates/readme-user.md", Vars: vars}
+}
+
+// Readmes returns every README template: the engineering README, one for
+// each layer in display order, then the user README.
+func Readmes() []Readme {
+	out := []Readme{EngineeringReadme()}
+	for _, c := range catalog {
+		r, _ := LayerReadme(c.layer)
+		out = append(out, r)
+	}
+	return append(out, UserReadme())
+}
+
+// Entry is one line of an index: a link with the given title to file, a
+// path relative to the README's folder.
+type Entry struct {
+	File  string
+	Title string
+}
+
+// Index builds an index value (init plan item J): one "- [title](file)"
+// line for each entry, sorted by file, joined with "\n", or EmptyIndex
+// when there are no entries. The value has no trailing newline; each
+// template puts its variable on a line of its own. Titles are inserted as
+// is, with no escaping: the caller gives a title with no "[", "]" or "\\".
+// Each file is written as Dest(file).
+func Index(entries []Entry) string {
+	sorted := slices.Clone(entries)
+	slices.SortStableFunc(sorted, func(a, b Entry) int { return strings.Compare(a.File, b.File) })
+	return list(sorted, EmptyIndex)
+}
+
+// LayerList builds the engineering README's VarLayers value: one
+// "- [title](file)" line for each entry, in the given order (the display
+// order of the used layers), or EmptyLayers when there are none. Like
+// Index, it has no trailing newline.
+func LayerList(entries []Entry) string {
+	return list(entries, EmptyLayers)
+}
+
+func list(entries []Entry, empty string) string {
+	if len(entries) == 0 {
+		return empty
+	}
+	lines := make([]string, len(entries))
+	for i, e := range entries {
+		lines[i] = "- [" + e.Title + "](" + Dest(e.File) + ")"
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Dest writes a relative path as a Markdown link destination that both
+// CommonMark and `lds check` read back as the same path. A path with none
+// of the characters below is returned as is. A path with a space, and no
+// other such character, is put in angle brackets: <a b.md>. A path with
+// "(", ")", "<", ">", "%", "#", "?", ":", "{", "}", a backslash or a
+// control character has each of those characters, and each space,
+// percent-encoded: check's link scanner does not accept them in angle
+// brackets, and it decodes percent escapes.
+func Dest(p string) string {
+	needsEscape, hasSpace := false, false
+	for _, r := range p {
+		switch {
+		case r == ' ':
+			hasSpace = true
+		case escapeInDest(r):
+			needsEscape = true
+		}
+	}
+	switch {
+	case needsEscape:
+		var b strings.Builder
+		for _, c := range []byte(p) {
+			if c == ' ' || (c < utf8.RuneSelf && escapeInDest(rune(c))) {
+				fmt.Fprintf(&b, "%%%02X", c)
+				continue
+			}
+			b.WriteByte(c)
+		}
+		return b.String()
+	case hasSpace:
+		return "<" + p + ">"
+	default:
+		return p
+	}
+}
+
+func escapeInDest(r rune) bool {
+	return strings.ContainsRune("()<>%#?:\\{}", r) || r < 0x20 || r == 0x7f
+}

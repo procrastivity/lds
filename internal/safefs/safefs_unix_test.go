@@ -1,0 +1,197 @@
+//go:build unix
+
+package safefs
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"golang.org/x/sys/unix"
+)
+
+// symlinkTree builds a tree with a symlinked folder, a symlinked file and
+// a dangling symlink:
+//
+//	real/a.md        "alpha\n"
+//	real/leaf.md  -> a.md
+//	link          -> real
+//	dangling      -> nowhere
+func symlinkTree(t *testing.T) (*Root, string) {
+	t.Helper()
+	r, dir := newRoot(t)
+	put(t, dir, map[string]string{"real/a.md": "alpha\n"})
+	for link, target := range map[string]string{
+		"real/leaf.md": "a.md",
+		"link":         "real",
+		"dangling":     "nowhere",
+	} {
+		if err := os.Symlink(target, filepath.Join(dir, filepath.FromSlash(link))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return r, dir
+}
+
+func TestRead_Symlinks(t *testing.T) {
+	r, _ := symlinkTree(t)
+	tests := []struct {
+		name string
+		do   func() error
+	}{
+		{"stat symlinked folder", func() error { _, err := r.Stat("link"); return err }},
+		{"stat through symlinked folder", func() error { _, err := r.Stat("link/a.md"); return err }},
+		{"stat symlinked leaf", func() error { _, err := r.Stat("real/leaf.md"); return err }},
+		{"stat dangling symlink", func() error { _, err := r.Stat("dangling"); return err }},
+		{"read symlinked leaf", func() error { _, err := r.ReadFile("real/leaf.md", 1<<20); return err }},
+		{"read through symlinked folder", func() error { _, err := r.ReadFile("link/a.md", 1<<20); return err }},
+		{"readdir symlinked folder", func() error { _, err := r.ReadDir("link"); return err }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			checkErr(t, tt.do(), ErrSymlink)
+		})
+	}
+}
+
+func TestReadDir_ListsSymlinksUnfollowed(t *testing.T) {
+	r, _ := symlinkTree(t)
+	des, err := r.ReadDir("real")
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := map[string]fs.FileMode{}
+	for _, de := range des {
+		types[de.Name()] = de.Type()
+		// Info must describe the entry itself, not the cwd-relative name.
+		info, err := de.Info()
+		if err != nil {
+			t.Fatalf("%s: Info: %v", de.Name(), err)
+		}
+		if info.Mode().Type() != de.Type() {
+			t.Fatalf("%s: Info mode %v, Type %v", de.Name(), info.Mode().Type(), de.Type())
+		}
+	}
+	if types["leaf.md"]&fs.ModeSymlink == 0 || !types["a.md"].IsRegular() {
+		t.Fatalf("types = %v, want leaf.md a symlink and a.md regular", types)
+	}
+}
+
+func TestWrite_Symlinks(t *testing.T) {
+	tests := []struct {
+		name      string
+		do        func(r *Root) error
+		wantErr   []error
+		wantFiles map[string]string
+		wantGone  []string
+		// wantLink lists paths that must still be symlinks.
+		wantLink []string
+	}{
+		{
+			name:     "mkdir a symlinked folder",
+			do:       func(r *Root) error { return r.MkdirAll("link") },
+			wantErr:  []error{ErrSymlink},
+			wantLink: []string{"link"},
+		},
+		{
+			name:     "mkdir through a symlinked folder",
+			do:       func(r *Root) error { return r.MkdirAll("link/sub") },
+			wantErr:  []error{ErrSymlink},
+			wantGone: []string{"real/sub"},
+		},
+		{
+			name:     "mkdir a dangling symlink",
+			do:       func(r *Root) error { return r.MkdirAll("dangling/sub") },
+			wantErr:  []error{ErrSymlink},
+			wantGone: []string{"nowhere"},
+		},
+		{
+			name:     "create through a symlinked folder",
+			do:       func(r *Root) error { return r.CreateExclusive("link/new.md", []byte("x")) },
+			wantErr:  []error{ErrSymlink},
+			wantGone: []string{"real/new.md"},
+		},
+		{
+			name:      "create over a symlinked leaf",
+			do:        func(r *Root) error { return r.CreateExclusive("real/leaf.md", []byte("x")) },
+			wantErr:   []error{ErrSymlink, fs.ErrExist},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+			wantLink:  []string{"real/leaf.md"},
+		},
+		{
+			name:     "create over a dangling symlink",
+			do:       func(r *Root) error { return r.CreateExclusive("dangling", []byte("x")) },
+			wantErr:  []error{ErrSymlink, fs.ErrExist},
+			wantGone: []string{"nowhere"},
+			wantLink: []string{"dangling"},
+		},
+		{
+			name:      "replace through a symlinked folder",
+			do:        func(r *Root) error { return r.ReplaceAtomic("link/a.md", []byte("x")) },
+			wantErr:   []error{ErrSymlink},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+		},
+		{
+			// The rename replaces the link itself; its target is untouched.
+			name:      "replace a symlinked leaf",
+			do:        func(r *Root) error { return r.ReplaceAtomic("real/leaf.md", []byte("new\n")) },
+			wantFiles: map[string]string{"real/leaf.md": "new\n", "real/a.md": "alpha\n"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, dir := symlinkTree(t)
+			// Every call fails or changes only a.md or leaf.md: no stray
+			// files in real/.
+			checkErr(t, tt.do(r), tt.wantErr...)
+			assertTree(t, dir, tt.wantFiles, tt.wantGone, map[string][]string{"real": {"a.md", "leaf.md"}})
+			for _, rel := range tt.wantLink {
+				info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
+				if err != nil || info.Mode()&fs.ModeSymlink == 0 {
+					t.Fatalf("%s: Lstat = %v, %v; want a symlink", rel, info, err)
+				}
+			}
+		})
+	}
+}
+
+func TestReadFile_FIFO(t *testing.T) {
+	r, dir := newRoot(t)
+	if err := unix.Mkfifo(filepath.Join(dir, "pipe"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A FIFO with no writer would block a plain open; ReadFile must not.
+	if _, err := r.ReadFile("pipe", 1<<20); !errors.Is(err, ErrNotRegular) {
+		t.Fatalf("ReadFile(pipe) err = %v, want ErrNotRegular", err)
+	}
+	info, err := r.Stat("pipe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&fs.ModeNamedPipe == 0 {
+		t.Fatalf("Stat(pipe) mode = %v, want a named pipe", info.Mode())
+	}
+}
+
+func TestCreateExclusive_Mode(t *testing.T) {
+	r, dir := newRoot(t)
+	old := unix.Umask(0)
+	defer unix.Umask(old)
+	if err := r.CreateExclusive("a.md", []byte("a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.MkdirAll("d"); err != nil {
+		t.Fatal(err)
+	}
+	for rel, want := range map[string]fs.FileMode{"a.md": 0o644, "d": 0o755} {
+		info, err := os.Stat(filepath.Join(dir, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != want {
+			t.Fatalf("%s mode = %v, want %v", rel, info.Mode().Perm(), want)
+		}
+	}
+}

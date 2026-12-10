@@ -7,5 +7,5 @@ layers:
   architecture: skip
   specs: skip
   reference: skip
-  behaviors: {template: behaviors-gherkin, path: features}
+  behaviors: {template: behavior-gherkin, path: features}
   implementation: skip

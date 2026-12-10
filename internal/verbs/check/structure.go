@@ -12,6 +12,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/safefs"
 )
 
 // Finding codes for the layer structure.
@@ -65,17 +66,17 @@ type entry struct {
 // listDir lists rel without following symlinks. It drops hidden entries
 // and symlinks (the page scan records symlinks as skips). ok is false when
 // rel does not exist, is a symlink, or is not a folder.
-func listDir(t *tree, rel string) (entries []entry, ok bool, err error) {
-	info, err := t.stat(rel)
+func listDir(t *safefs.Root, rel string) (entries []entry, ok bool, err error) {
+	info, err := t.Stat(rel)
 	switch {
-	case isNotExist(err), errors.Is(err, errSymlink):
+	case isNotExist(err), errors.Is(err, safefs.ErrSymlink):
 		return nil, false, nil
 	case err != nil:
 		return nil, false, err
 	case !info.IsDir():
 		return nil, false, nil
 	}
-	des, err := t.readDir(rel)
+	des, err := t.ReadDir(rel)
 	if err != nil {
 		return nil, false, err
 	}
@@ -117,7 +118,7 @@ func checkStructure(r *Report, ps *pageSet, cfg *project.Config) error {
 // maintenance/ folder is left to checkMaintenance.
 func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 	eng := cfg.Tracks.Engineering
-	entries, ok, err := listDir(ps.tree, eng)
+	entries, ok, err := listDir(ps.root, eng)
 	if err != nil || !ok {
 		return err
 	}
@@ -151,7 +152,7 @@ func checkSkippedLayers(r *Report, ps *pageSet, cfg *project.Config) error {
 			continue
 		}
 		dir := cfg.LayerDir(l)
-		if _, ok, err := listDir(ps.tree, dir); err != nil {
+		if _, ok, err := listDir(ps.root, dir); err != nil {
 			return err
 		} else if ok {
 			r.Add(Finding{
@@ -172,7 +173,7 @@ func checkADRs(r *Report, ps *pageSet, cfg *project.Config) error {
 		return nil
 	}
 	dir := cfg.LayerDir(l)
-	entries, ok, err := listDir(ps.tree, dir)
+	entries, ok, err := listDir(ps.root, dir)
 	if err != nil || !ok {
 		return err
 	}
@@ -280,7 +281,7 @@ func checkAppendices(r *Report, ps *pageSet, cfg *project.Config) error {
 		}
 		layerDir := cfg.LayerDir(l)
 		appDir := path.Join(layerDir, appendicesName)
-		groups, ok, err := listDir(ps.tree, appDir)
+		groups, ok, err := listDir(ps.root, appDir)
 		if err != nil {
 			return err
 		}
@@ -308,13 +309,13 @@ func checkAppendices(r *Report, ps *pageSet, cfg *project.Config) error {
 }
 
 func checkAppendixGroup(r *Report, ps *pageSet, layerDir, groupRel, base string) error {
-	files, _, err := listDir(ps.tree, groupRel)
+	files, _, err := listDir(ps.root, groupRel)
 	if err != nil {
 		return err
 	}
 	parent := path.Join(layerDir, base+".md")
 	var linked map[string]bool
-	parentInfo, statErr := ps.tree.stat(parent)
+	parentInfo, statErr := ps.root.Stat(parent)
 	switch {
 	case statErr == nil && parentInfo.Mode().IsRegular():
 		p, err := ps.get(parent)
@@ -326,9 +327,9 @@ func checkAppendixGroup(r *Report, ps *pageSet, layerDir, groupRel, base string)
 			return nil
 		}
 		linked = linkedPaths(parent, p.parsed)
-	case statErr != nil && !isNotExist(statErr) && !errors.Is(statErr, errSymlink):
+	case statErr != nil && !isNotExist(statErr) && !errors.Is(statErr, safefs.ErrSymlink):
 		return statErr
-	case errors.Is(statErr, errSymlink):
+	case errors.Is(statErr, safefs.ErrSymlink):
 		return nil // the page scan already recorded the skip
 	}
 	for _, f := range files {
@@ -375,7 +376,7 @@ func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 }
 
 func checkIndex(r *Report, ps *pageSet, dir string) error {
-	entries, ok, err := listDir(ps.tree, dir)
+	entries, ok, err := listDir(ps.root, dir)
 	if err != nil || !ok {
 		return err
 	}
@@ -427,7 +428,7 @@ func checkIndex(r *Report, ps *pageSet, dir string) error {
 // findings.
 func checkMaintenance(r *Report, ps *pageSet, cfg *project.Config) error {
 	dir := path.Join(cfg.Tracks.Engineering, maintenanceName)
-	entries, ok, err := listDir(ps.tree, dir)
+	entries, ok, err := listDir(ps.root, dir)
 	if err != nil || !ok {
 		return err
 	}

@@ -1,7 +1,8 @@
 // Package cliflags carries --json, --verbose, and the optional
 // --project-root selection from root's PersistentPreRunE through context.
-// The first two are C2.3's global flags; project-root only activates
-// project-aware runtime asset reads.
+// The first two are C2.3's global flags; project-root names the project
+// root for the verbs that read or set up a project (check, init) and for
+// project asset reads.
 package cliflags
 
 import "context"
