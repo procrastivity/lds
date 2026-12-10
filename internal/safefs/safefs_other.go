@@ -4,6 +4,7 @@ package safefs
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -135,6 +136,46 @@ func (r *Root) replaceAtomic(rel string, parts []string, data []byte, keepMode b
 	if err := os.Rename(scratch, full); err != nil {
 		_ = os.Remove(scratch)
 		return &fs.PathError{Op: "rename", Path: rel, Err: unwrapPathErr(err)}
+	}
+	return nil
+}
+
+// remove removes the last of parts: a regular file, or an empty folder when
+// dir is true. The checks and the removal are separate steps, so it is
+// best effort against concurrent changes.
+func (r *Root) remove(rel string, parts []string, dir bool) error {
+	if _, err := r.walk(parts[:len(parts)-1], true); err != nil {
+		return err
+	}
+	full := r.full(rel)
+	info, err := os.Lstat(full)
+	if err != nil {
+		return &fs.PathError{Op: "remove", Path: rel, Err: unwrapPathErr(err)}
+	}
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		return &fs.PathError{Op: "remove", Path: rel, Err: ErrSymlink}
+	case dir && !info.IsDir():
+		return &fs.PathError{Op: "remove", Path: rel, Err: syscall.ENOTDIR}
+	case !dir && !info.Mode().IsRegular():
+		return &fs.PathError{Op: "remove", Path: rel, Err: ErrNotRegular}
+	}
+	if dir {
+		f, err := os.Open(full)
+		if err != nil {
+			return &fs.PathError{Op: "remove", Path: rel, Err: unwrapPathErr(err)}
+		}
+		names, err := f.Readdirnames(1)
+		_ = f.Close()
+		if len(names) > 0 {
+			return &fs.PathError{Op: "remove", Path: rel, Err: ErrNotEmpty}
+		}
+		if err != nil && !errors.Is(err, io.EOF) {
+			return &fs.PathError{Op: "remove", Path: rel, Err: unwrapPathErr(err)}
+		}
+	}
+	if err := os.Remove(full); err != nil {
+		return &fs.PathError{Op: "remove", Path: rel, Err: unwrapPathErr(err)}
 	}
 	return nil
 }

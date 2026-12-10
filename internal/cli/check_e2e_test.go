@@ -2,7 +2,10 @@ package cli_test
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -130,5 +133,59 @@ func TestCheck_FindingsPresent(t *testing.T) {
 	}
 	if env := parseErrorEnvelope(t, j.stderr); env.Error.Code != "check.findings-present" {
 		t.Fatalf("json code = %q, want check.findings-present", env.Error.Code)
+	}
+}
+
+// TestCheck_FeaturePage runs check after `lds new behavior`: each # lds:
+// guidance line in the .feature page is a content.guidance finding, and
+// the behaviors README indexes the page, so no index finding.
+func TestCheck_FeaturePage(t *testing.T) {
+	env := initEnv(t)
+	root := initRoot(t)
+	if r := runFrom(t, root, env, "init", "--layer", "behaviors=behavior-gherkin"); r.exitCode != 0 {
+		t.Fatalf("init: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	if r := runFrom(t, root, env, "new", "behavior", "Log in", "--date", "2026-12-10"); r.exitCode != 0 {
+		t.Fatalf("new: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	page := "engineering/behaviors/log-in.feature"
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(page)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guidance := regexp.MustCompile(`^\s*#\s*lds:`)
+	var want []int
+	for i, line := range strings.Split(string(data), "\n") {
+		if guidance.MatchString(line) {
+			want = append(want, i+1)
+		}
+	}
+	if len(want) == 0 {
+		t.Fatalf("page has no guidance line:\n%s", data)
+	}
+
+	r := runFrom(t, root, env, "check", "--json")
+	if r.exitCode != 1 {
+		t.Fatalf("check: exit=%d stderr=%q; want 1", r.exitCode, r.stderr)
+	}
+	var p struct {
+		Findings []struct {
+			Code string `json:"code"`
+			Path string `json:"path"`
+			Line int    `json:"line"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &p); err != nil {
+		t.Fatalf("stdout is not one JSON value: %v; %q", err, r.stdout)
+	}
+	var got []int
+	for _, f := range p.Findings {
+		if f.Code != "content.guidance" || f.Path != page {
+			t.Fatalf("finding %+v; want only content.guidance in %s", f, page)
+		}
+		got = append(got, f.Line)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("guidance lines = %v, want %v", got, want)
 	}
 }

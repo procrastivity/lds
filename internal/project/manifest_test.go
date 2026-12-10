@@ -51,3 +51,16 @@ func TestManifest_EncodeRoundTrip(t *testing.T) {
 		t.Fatalf("a multi-line value is not a block scalar:\n%s", data)
 	}
 }
+
+func TestManifest_Remove(t *testing.T) {
+	m := &Manifest{Version: 1, Files: []Entry{{Path: "a.md"}, {Path: "b.md"}, {Path: "c.md"}}}
+	if !m.Remove("b.md") {
+		t.Fatal("Remove(b.md) = false, want true")
+	}
+	if len(m.Files) != 2 || m.Files[0].Path != "a.md" || m.Files[1].Path != "c.md" {
+		t.Fatalf("files = %+v", m.Files)
+	}
+	if m.Remove("b.md") || m.Remove("d.md") || len(m.Files) != 2 {
+		t.Fatalf("Remove of a missing path changed the manifest: %+v", m.Files)
+	}
+}

@@ -180,6 +180,24 @@ func TestAsset_Usage(t *testing.T) {
 	}
 }
 
+// TestAsset_Guides pins the skill's mode guides: `lds asset guide/<mode>.md`
+// prints the embedded guide (brief, decision 6).
+func TestAsset_Guides(t *testing.T) {
+	for _, name := range []string{"guide/create.md", "guide/shape.md"} {
+		embedded, err := rootassets.FS.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := runFrom(t, t.TempDir(), assetEnv(t.TempDir()), "asset", name)
+		if r.exitCode != 0 || r.stdout != string(embedded) || r.stderr != "asset: "+name+": embedded\n" {
+			t.Fatalf("%s: exit=%d stdout=%q stderr=%q", name, r.exitCode, r.stdout, r.stderr)
+		}
+		if !strings.HasPrefix(r.stdout, "# lds guide: ") {
+			t.Fatalf("%s: stdout does not start with the guide title: %q", name, r.stdout)
+		}
+	}
+}
+
 func canonicalPath(t *testing.T, path string) string {
 	t.Helper()
 	p, err := filepath.EvalSymlinks(path)

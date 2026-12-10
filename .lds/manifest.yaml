@@ -49,8 +49,9 @@ files:
         - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
         - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
         - [LDS restart brief](restart-brief.md)
+        - [LDS next steps: the shape route — plan](shape-plan.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:32fcdc4ae32c453eca37efc82ad7e4b1e3fe0bd500f342039ad0a2e65a9bf30e
+    rendered: sha256:575d1d65df5a25bc956cf9a01929152921886f4a903bf3e2dbdc751c97043849
   - path: engineering/product/README.md
     asset: templates/readme-product.md
     source: embedded

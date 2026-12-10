@@ -22,6 +22,11 @@ const long = `Check the project's documents against .lds/config.yaml.
 The project root is the nearest folder, from the current folder upward,
 that holds .lds/. Use --project-root to name the root.
 
+Check reads the .md pages in the tracks and the layer folders, and the
+.feature pages in the behaviors folder. A .feature page gets the index
+rule and the template marker rules only. When .lds/shape/manifest.yaml
+exists, an advisory finding says that a shape route is open.
+
 Each finding prints as one line: path:line: severity: code: message,
 sorted by path, line and code. An error finding makes the run exit 1;
 an advisory finding never fails the run. With --json, the report is one
@@ -96,6 +101,9 @@ func Run(proj *project.Project) (*Report, error) {
 		return nil, err
 	}
 	if err := checkContent(report, pages, proj.Config); err != nil {
+		return nil, err
+	}
+	if err := checkShape(report, root); err != nil {
 		return nil, err
 	}
 	report.Finish()

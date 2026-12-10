@@ -11,4 +11,5 @@ another layer, then remove the page.
 - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
 - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
 - [LDS restart brief](restart-brief.md)
+- [LDS next steps: the shape route — plan](shape-plan.md)
 - [Toolsmith contract reconciliation](toolsmith-reconcile.md)

@@ -428,7 +428,7 @@ func TestRun_Index(t *testing.T) {
 func TestRun_IndexFeature(t *testing.T) {
 	isolate(t)
 	root := tempRoot(t, "")
-	write(t, root, "engineering/behaviors/login.feature", "# lds: a comment\n@tag\n  Feature:   Log in  \n\n  Scenario: ok\n")
+	write(t, root, "engineering/behaviors/login.feature", "# a comment\n@tag\n  Feature:   Log in  \n\n  Scenario: ok\n")
 	write(t, root, "engineering/behaviors/bare.feature", "Scenario: no feature line\n")
 	write(t, root, "engineering/behaviors/odd.FEATURE", "Feature: A [b]\n")
 	write(t, root, "engineering/behaviors/notes.md", "# Notes\n")

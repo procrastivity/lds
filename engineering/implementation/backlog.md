@@ -4,46 +4,17 @@ This page lists deferred work. Each item gives enough detail that a later
 session can pick it up alone, without the other items. An item leaves this
 page when its work merges.
 
-## The ADR change policy goes into the skill
+## `shape extract` rewrites relative links
 
-lds-old's `templates/adr-policy.md` gives the ADR change policy: the
-status values, and when to amend, supersede or extend an ADR. The three lds-old ADR templates started with the same policy in an HTML
-comment. The port removed that comment (item E6 of the
-[new plan](new-plan.md)), so no lds file gives the policy now.
+`lds shape extract` copies lines verbatim, so a relative link in a moved
+range can break, and a link into another source breaks after
+`lds shape close`. Today `lds check` reports each one, and the skill fixes
+them in the reshape commit (item E and the user's choice in the
+[shape plan](shape-plan.md)).
 
-Put the policy in the skill's guide for page creation, with the rule for
-ADR numbers from item C of the new plan: never use a number again.
-
-## `check` scans `.feature` files
-
-`lds new behavior` writes `<slug>.feature` in the behaviors folder, and the
-behaviors README index lists `.feature` files. `check` scans `.md` files
-only. So a `.feature` page that no README links gives no `index.*`
-finding, and the `# lds:` guidance in it gives no `content.guidance`
-finding.
-
-Decide which index and content rules apply to a `.feature` file, and add
-them to `check`.
-
-**Source.** Item F of the [new plan](new-plan.md).
-
-## Fixed page names as skill guidance
-
-lds-old used fixed file names for some pages, such as `vision.md`,
-`tech-stack.md`, `cli.md` and `comparison.md`. `lds new` makes the file
-name from the title, and `--slug` sets another name (item A of the
-[new plan](new-plan.md)). Put the lds-old names in the skill as guidance,
-so that an agent passes the usual `--slug` for these pages.
-
-## The parent's manifest entry after `new appendix`
-
-`lds new appendix` adds a link line to the parent page, and does not change
-the parent's manifest entry (item G of the [new plan](new-plan.md)). So
-when lds rendered the parent, the parent no longer matches the `rendered`
-hash of its entry.
-
-Decide how lds records this change: update the entry, mark it, or let
-`check` accept it.
+Decide whether `extract` rewrites a relative link so that it resolves from
+the target folder. A link to a heading in another source needs a map from
+headings to entries.
 
 ## Override templates as merge bases
 

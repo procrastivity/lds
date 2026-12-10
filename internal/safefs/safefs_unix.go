@@ -187,3 +187,40 @@ func isSymlinkAt(parent *os.File, name string) bool {
 	var st unix.Stat_t
 	return unix.Fstatat(int(parent.Fd()), name, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFLNK
 }
+
+// remove removes the last of parts from its folder: a regular file, or an
+// empty folder when dir is true. The checks use Fstatat with
+// AT_SYMLINK_NOFOLLOW in the opened parent. When the entry changes between
+// the check and the unlink, unlinkat still never follows a symlink: it
+// removes the link itself, or fails on a folder.
+func (r *Root) remove(rel string, parts []string, dir bool) error {
+	parent, err := r.openParent(parts)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = parent.Close() }()
+	name := parts[len(parts)-1]
+	var st unix.Stat_t
+	if err := unix.Fstatat(int(parent.Fd()), name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		return &fs.PathError{Op: "remove", Path: rel, Err: err}
+	}
+	switch mode := st.Mode & unix.S_IFMT; {
+	case mode == unix.S_IFLNK:
+		return &fs.PathError{Op: "remove", Path: rel, Err: ErrSymlink}
+	case dir && mode != unix.S_IFDIR:
+		return &fs.PathError{Op: "remove", Path: rel, Err: unix.ENOTDIR}
+	case !dir && mode != unix.S_IFREG:
+		return &fs.PathError{Op: "remove", Path: rel, Err: ErrNotRegular}
+	}
+	flags := 0
+	if dir {
+		flags = unix.AT_REMOVEDIR
+	}
+	if err := unix.Unlinkat(int(parent.Fd()), name, flags); err != nil {
+		if dir && (errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, unix.EEXIST)) {
+			err = errors.Join(ErrNotEmpty, err)
+		}
+		return &fs.PathError{Op: "remove", Path: rel, Err: err}
+	}
+	return nil
+}

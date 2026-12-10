@@ -28,6 +28,9 @@ var (
 	// guidancePattern is the start of a template guidance comment,
 	// <!-- lds: … -->, which may run over several lines (plan item C).
 	guidancePattern = regexp.MustCompile(`<!--\s*lds:`)
+	// featureGuidancePattern is a template guidance comment line in a
+	// .feature page: # lds: ….
+	featureGuidancePattern = regexp.MustCompile(`^\s*#\s*lds:`)
 	// todoPattern is a TODO: stub (brief, decision 11).
 	todoPattern = regexp.MustCompile(`\bTODO:`)
 )
@@ -36,7 +39,8 @@ var (
 // markers and TODO: stubs, each main page for blocks that may belong in an
 // appendix, and each user reference page for its link into the
 // engineering reference. Code (fences, indented blocks and code spans) is
-// never examined.
+// never examined. A .feature page gets the marker rules only, on its raw
+// lines.
 func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
 	for _, rel := range ps.scanned {
 		p, err := ps.get(rel)
@@ -52,6 +56,15 @@ func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
 		}
 		checkUserReference(r, rel, p.parsed, cfg)
 	}
+	for _, rel := range ps.features {
+		p, err := ps.get(rel)
+		if err != nil {
+			return err
+		}
+		for i, line := range p.lines {
+			checkLine(r, rel, i+1, line, featureGuidancePattern, "# lds: …")
+		}
+	}
 	return nil
 }
 
@@ -59,27 +72,33 @@ func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
 // outside code, one finding per code and line.
 func checkMarkers(r *Report, rel string, p *markdown.Page) {
 	for i, line := range p.Prose {
-		if p.Code[i] {
-			continue
+		if !p.Code[i] {
+			checkLine(r, rel, i+1, line, guidancePattern, "<!-- lds: … -->")
 		}
-		if found := placeholderPattern.FindAllString(line, -1); len(found) > 0 {
-			r.Add(Finding{
-				Code: codeContentPlaceholder, Severity: Error, Path: rel, Line: i + 1,
-				Message: "unfilled template placeholder " + strings.Join(unique(found), ", "),
-			})
-		}
-		if guidancePattern.MatchString(line) {
-			r.Add(Finding{
-				Code: codeContentGuidance, Severity: Error, Path: rel, Line: i + 1,
-				Message: "template guidance comment <!-- lds: … --> is still in the page",
-			})
-		}
-		if todoPattern.MatchString(line) {
-			r.Add(Finding{
-				Code: codeContentTODO, Severity: Advisory, Path: rel, Line: i + 1,
-				Message: "TODO: stub; fill it when the fact is known",
-			})
-		}
+	}
+}
+
+// checkLine reports the placeholders, the guidance comment and the TODO:
+// stub on line n of rel. guidance matches the page's guidance comment,
+// and comment is how the message shows it.
+func checkLine(r *Report, rel string, n int, line string, guidance *regexp.Regexp, comment string) {
+	if found := placeholderPattern.FindAllString(line, -1); len(found) > 0 {
+		r.Add(Finding{
+			Code: codeContentPlaceholder, Severity: Error, Path: rel, Line: n,
+			Message: "unfilled template placeholder " + strings.Join(unique(found), ", "),
+		})
+	}
+	if guidance.MatchString(line) {
+		r.Add(Finding{
+			Code: codeContentGuidance, Severity: Error, Path: rel, Line: n,
+			Message: "template guidance comment " + comment + " is still in the page",
+		})
+	}
+	if todoPattern.MatchString(line) {
+		r.Add(Finding{
+			Code: codeContentTODO, Severity: Advisory, Path: rel, Line: n,
+			Message: "TODO: stub; fill it when the fact is known",
+		})
 	}
 }
 

@@ -127,6 +127,11 @@ type Writer struct {
 	Kept []string
 	// Entries holds the manifest entries of the files created so far.
 	Entries []project.Entry
+	// Deleted lists the files that Remove deleted, in order.
+	Deleted []string
+	// Removed lists the paths whose manifest entries RemoveEntry took out
+	// of Manifest.
+	Removed []string
 }
 
 // Create makes rel's folder and creates rel with data.
@@ -139,6 +144,25 @@ func (w *Writer) Create(rel string, data []byte) error {
 	}
 	w.Created = append(w.Created, Created{Path: rel, SHA256: templates.Hash(data)})
 	return nil
+}
+
+// Remove deletes the regular file rel, and records it in Deleted.
+func (w *Writer) Remove(rel string) error {
+	if err := w.Root.Remove(rel); err != nil {
+		return fmt.Errorf("%s: deleting %s: %w", w.Verb, rel, UnwrapPath(err))
+	}
+	w.Deleted = append(w.Deleted, rel)
+	return nil
+}
+
+// RemoveEntry takes the manifest entry of rel out of Manifest, and
+// records rel in Removed. It reports whether rel had an entry.
+func (w *Writer) RemoveEntry(rel string) bool {
+	if !w.Manifest.Remove(rel) {
+		return false
+	}
+	w.Removed = append(w.Removed, rel)
+	return true
 }
 
 // CreateFile creates a pending file and records its manifest entry. A
@@ -160,10 +184,10 @@ func (w *Writer) CreateFile(p Pending) error {
 
 // WriteManifest adds the entries to the manifest and writes it. It uses
 // CreateExclusive for a new file and ReplaceAtomic for an existing one.
-// It does not write when the entries are there already. It returns the
-// manifest's status.
+// It does not write when the entries are there already and RemoveEntry
+// removed none. It returns the manifest's status.
 func (w *Writer) WriteManifest() (string, error) {
-	if !w.Manifest.Merge(w.Entries) {
+	if !w.Manifest.Merge(w.Entries) && len(w.Removed) == 0 {
 		return StatusCurrent, nil
 	}
 	data, err := w.Manifest.Encode()
@@ -185,10 +209,10 @@ func (w *Writer) WriteManifest() (string, error) {
 // Fail is the error path of a write. It records the files created so far
 // in the manifest when it can. It does this once: it does not retry a
 // failed manifest write. It sets ManifestStatus, sorts Kept, and returns
-// an error that names every file created before the failure.
+// an error that names every file created or deleted before the failure.
 func (w *Writer) Fail(cause error) error {
 	var notes []string
-	if len(w.Entries) > 0 && w.ManifestStatus == "" {
+	if (len(w.Entries) > 0 || len(w.Removed) > 0) && w.ManifestStatus == "" {
 		w.ManifestStatus = StatusCurrent
 		if status, err := w.WriteManifest(); err != nil {
 			notes = append(notes, fmt.Sprintf("%s was not written: %v", project.ManifestFile, err))
@@ -206,6 +230,9 @@ func (w *Writer) Fail(cause error) error {
 			paths[i] = c.Path
 		}
 		notes = append(notes, "created before the failure: "+strings.Join(paths, ", "))
+	}
+	if len(w.Deleted) > 0 {
+		notes = append(notes, "deleted before the failure: "+strings.Join(w.Deleted, ", "))
 	}
 	if len(notes) == 0 {
 		return cause

@@ -1,0 +1,113 @@
+# lds guide: create a page
+
+Use this guide when you add a page to a project that has a `.lds/`
+folder. lds does the mechanics. You decide where each fact goes and
+what the page says.
+
+## Steps
+
+1. Classify the fact. Find the one layer where it belongs (see the
+   table below). Each fact has one canonical place. Other pages link to
+   that place, and they do not copy the fact.
+2. Look for conflicts. Read the pages that already cover the topic, in
+   the authority order below.
+   - When the new fact conflicts with a higher page, stop and ask the
+     user.
+   - When it conflicts with a lower page, the lower page is wrong.
+     Update it in the same change.
+   - When it changes an accepted decision, follow the ADR change policy
+     below.
+3. Make the page with `lds new <kind> "<title>"`. `lds new --help` is the
+   authority for the kinds, their folders and their templates.
+   - `--template <name>` selects another template of the same layer.
+   - `--slug <slug>` sets the file name when the title does not give the
+     name that you want.
+4. Fill the page. Replace each guidance comment with content, then
+   remove the comment. In Markdown, a guidance comment is
+   `<!-- lds: … -->`. In a `.feature` file, it is a `# lds:` line.
+5. Write only the facts that you know. When a fact is missing, write a
+   `TODO:` stub. Do not invent a fact.
+6. Cross-link. Link the new page to the pages that it depends on, for
+   example a spec to its ADRs. Link the related pages back to it.
+7. Update the related pages. Remove each copy of a fact that now has its
+   canonical place in the new page, and link to the page.
+8. When a page holds long material, move it to an appendix with
+   `lds new appendix <page> "<title>"`. Examples are a long code block, a
+   long table or a full error catalog. An ADR never takes an appendix.
+9. Run `lds check`. Fix every error before you commit.
+
+## Layers
+
+| Folder | What it holds |
+| --- | --- |
+| `decisions` | Why the project made a choice: one ADR for each decision |
+| `product` | The goals, the users, the concepts and the scope |
+| `architecture` | The parts of the system and how they connect |
+| `specs` | How a feature works: states, flows, schemas, edge cases |
+| `reference` | Lookup material: commands, options, config keys, error codes |
+| `behaviors` | Scenarios that a test tool can run, as `.feature` files |
+| `implementation` | Build setup, the tech stack, plans and work notes |
+
+The user track is for the readers of the product. Its folders are
+`getting-started` (tutorials), `guides` (how-to), `reference` and
+`explanation`. A user page shows engineering facts in a form for
+readers. It never holds the only copy of a fact.
+
+## Authority order
+
+When two pages conflict, the higher page is correct. Update the lower
+page.
+
+1. `decisions`: the accepted ADRs
+2. `behaviors`, when they run in CI and pass. When they do not run,
+   they rank with `specs`.
+3. `product`
+4. `architecture`
+5. `specs`
+6. `reference`
+7. `implementation`
+8. The user track
+
+## ADR change policy
+
+These are the status values that `lds check` accepts:
+
+- `proposed`: under discussion, not yet accepted
+- `accepted`: in effect
+- `rejected`: considered, but not chosen
+- `deprecated`: no longer recommended
+- `superseded by [ADR-NNNN](NNNN-slug.md)`: the linked ADR replaces it
+
+Never change the substance of an accepted decision in place. Choose one
+of these three actions:
+
+- **Amend** when the decision stays valid and you add a clarification,
+  a lesson from use, or a new fact that supports it. Add a dated entry
+  under `## Amendments` in the ADR.
+- **Supersede** when the project reverses the decision, the decision
+  proved wrong, or its context changed. Make a new ADR that says
+  `Supersedes [ADR-NNNN](…)`. Set the status of the old ADR to
+  `superseded by [ADR-NNNN](…)`.
+- **Extend** when the decision applies to a new area and stays valid.
+  Make a new ADR that says `Extends [ADR-NNNN](…)`. The old ADR stays
+  `accepted`.
+
+ADR numbers are permanent. `lds new decision` gives the next number
+after the highest one. Never use a number again, and never renumber an
+ADR. A gap in the numbers stays a gap.
+
+## Usual page names
+
+Some pages have a usual file name. Pass that name with `--slug`. The
+paths are in the engineering track.
+
+| Page | Command |
+| --- | --- |
+| `product/vision.md` | `lds new product "<Name> vision" --slug vision` |
+| `product/comparison.md` | `lds new comparison "<Name> compared" --slug comparison` |
+| `product/roadmap.md` | `lds new roadmap "<Name> roadmap" --slug roadmap` |
+| `architecture/overview.md` | `lds new architecture "<Name> overview" --slug overview` |
+| `reference/cli.md` | `lds new reference "<Name> CLI" --slug cli --template reference-cli` |
+| `reference/configuration.md` | `lds new reference "<Name> configuration" --slug configuration --template reference-config` |
+| `reference/appendices/cli/errors.md` | `lds new appendix engineering/reference/cli.md "Error catalog" --slug errors` |
+| `implementation/tech-stack.md` | `lds new implementation "Tech stack" --slug tech-stack` |

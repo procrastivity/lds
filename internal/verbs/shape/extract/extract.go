@@ -1,0 +1,190 @@
+// Package extract implements `lds shape extract`: it writes the page of
+// each entry of the shape manifest, .lds/shape/manifest.yaml, from the
+// entry's source ranges, and adds the pages to their README indexes
+// (shape plan, item E). It runs the analysis of lds shape validate first,
+// and writes nothing when that has a finding.
+package extract
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/procrastivity/lds/internal/cliflags"
+	"github.com/procrastivity/lds/internal/iostreams"
+	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/shape"
+	"github.com/procrastivity/lds/internal/surface"
+	"github.com/procrastivity/lds/internal/verbs/shape/validate"
+)
+
+func long() string {
+	return `Write the page of each entry in the shape manifest, ` + shape.File + `.
+The page holds the lines of the entry's from ranges, copied as they are.
+
+The project root is the nearest folder, from the current folder upward,
+that holds .lds/. Use --project-root to name the root.
+
+lds shape extract first checks the manifest as lds shape validate does.
+When there is a finding, it prints the output of lds shape validate,
+writes nothing, and exits 1 with shape.findings-present.
+
+lds shape extract never replaces a page. When a target exists with
+other bytes than the page that it would write, it refuses
+(refusal.target-exists), names each such target, and writes nothing.
+
+The page holds the ranges in the order of from, with one blank line
+between two ranges. The bytes of each line stay the same, also "\r" and
+the indentation. When the last line of a range has no "\n", the page
+gets one there. With a title, the page starts with "# <title>" and a
+blank line. Then each ATX (#) heading of the ranges moves by the same
+number of levels, so that the shallowest heading is H2. A heading in a
+code block does not move. The line count of the page is the sum of the
+range lines, the blank lines between ranges, and 2 for a title.
+
+lds shape extract creates each page that does not exist, in the order of
+the entries. A page that holds what lds shape extract would write is
+current, and it stays as it is. The pages get no entry in
+.lds/manifest.yaml.
+
+Then lds shape extract adds the new pages to the README index of their
+folder, as lds new does: only when the README still matches its manifest
+entry. A README that it cannot update stays as it is, with a warning on
+stderr; the run still exits 0. A folder with no README index, such as an
+appendices folder, gets no index update. Then it writes
+.lds/manifest.yaml once, with the new entries of the READMEs.
+
+lds shape extract never changes the shape manifest and never deletes a
+file. Review the pages and commit them. Then reshape the pages in a
+separate commit, so the extract commit holds only copied lines.
+
+The run prints one line for each entry: "created <page> (<n> lines)" or
+"current <page>". Then it prints "updated <readme>" for each README index
+that it updated. When it created no page, it prints "` + AlreadyCurrent + `".
+
+With --json, stdout is one JSON value. It holds the root, the targets
+(id, to, state: created or current, sha256, lines), the READMEs (path,
+status: updated, current, kept-modified, kept-unmanaged,
+kept-base-unknown, missing or none, a warning, and the pages), and the
+status of .lds/manifest.yaml (updated or unchanged). With a finding,
+stdout is the JSON value of lds shape validate.`
+}
+
+// Command constructs the `lds shape extract` verb.
+func Command(streams *iostreams.Streams) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "extract",
+		Short: "write the shape manifest's ranges into pages, and add them to their README indexes",
+		Long:  long(),
+		Example: `  lds shape validate
+  lds shape extract
+  lds shape extract --json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			flags := cliflags.FromContext(cmd.Context())
+			cwd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			proj, err := project.Open(cwd, flags.ProjectRoot)
+			if err != nil {
+				return err
+			}
+			if flags.Verbose && !flags.JSON {
+				if _, err := fmt.Fprintf(streams.Err, "%s: project root %s\n", verb, proj.Root); err != nil {
+					return err
+				}
+			}
+			report, res, err := Run(proj)
+			if err != nil {
+				if report != nil && report.Errors() > 0 {
+					// The findings go to stdout, as lds shape validate
+					// writes them.
+					if werr := writeReport(streams.Out, report, flags.JSON); werr != nil {
+						return werr
+					}
+				}
+				return err
+			}
+			if flags.JSON {
+				return WriteJSON(streams.Out, res)
+			}
+			if err := WriteText(streams.Out, res); err != nil {
+				return err
+			}
+			return WriteWarnings(streams.Err, res)
+		},
+	}
+	surface.Annotate(cmd, surface.Plumbing)
+	return cmd
+}
+
+// writeReport writes the analysis as lds shape validate does.
+func writeReport(w io.Writer, report *validate.Report, asJSON bool) error {
+	if asJSON {
+		return validate.WriteJSON(w, report)
+	}
+	return validate.WriteText(w, report)
+}
+
+// WriteText writes one "created <to> (<n> lines)" or "current <to>" line
+// for each target, then one "updated <readme>" or "current <readme>" line
+// for each README index. It writes AlreadyCurrent when the run created
+// no page.
+func WriteText(w io.Writer, res *Result) error {
+	if !res.Created() {
+		_, err := fmt.Fprintln(w, AlreadyCurrent)
+		return err
+	}
+	for _, t := range res.Targets {
+		var err error
+		if t.State == StateCreated {
+			unit := "lines"
+			if t.Lines == 1 {
+				unit = "line"
+			}
+			_, err = fmt.Fprintf(w, "created %s (%d %s)\n", t.To, t.Lines, unit)
+		} else {
+			_, err = fmt.Fprintf(w, "current %s\n", t.To)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	for _, r := range res.Readmes {
+		if r.Status != ReadmeUpdated && r.Status != ReadmeCurrent {
+			continue
+		}
+		if _, err := fmt.Fprintf(w, "%s %s\n", r.Status, r.Path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteWarnings writes each README warning as one
+// "lds: shape extract: <warning>" line.
+func WriteWarnings(w io.Writer, res *Result) error {
+	for _, r := range res.Readmes {
+		if r.Warning == "" {
+			continue
+		}
+		if _, err := fmt.Fprintf(w, "lds: %s: %s\n", verb, r.Warning); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteJSON writes res as one JSON value.
+func WriteJSON(w io.Writer, res *Result) error {
+	b, err := json.Marshal(res)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, string(b))
+	return err
+}

@@ -88,6 +88,34 @@ func (p *Page) Headings() ([]Heading, string) {
 	return headings, ""
 }
 
+// SetextUnderlines returns the 1-based lines, in order, that underline a
+// Setext heading outside code: a line of = or - right after a plain
+// paragraph line. It finds the Setext headings that Headings gives up on,
+// by the same rule, and does not give up on any other construct.
+func (p *Page) SetextUnderlines() []int {
+	var lines []int
+	prevPara := false
+	for i, line := range p.Lines {
+		if p.Code[i] {
+			prevPara = false
+			continue
+		}
+		body := StripQuote(line)
+		switch {
+		case setextUnderline.MatchString(body) && prevPara:
+			lines = append(lines, i+1)
+			prevPara = false
+		case atxHeading.MatchString(body):
+			prevPara = false
+		default:
+			trimmed := strings.TrimSpace(body)
+			prevPara = trimmed != "" && !listMarker.MatchString(body) &&
+				!strings.HasPrefix(trimmed, "|") && !strings.HasPrefix(trimmed, "<")
+		}
+	}
+	return lines
+}
+
 // Anchors returns the set of heading anchors in the page, or a non-empty
 // reason when the set is uncertain (see Headings).
 func (p *Page) Anchors() (map[string]bool, string) {

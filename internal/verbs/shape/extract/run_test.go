@@ -1,0 +1,457 @@
+package extract
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/shape"
+	"github.com/procrastivity/lds/internal/templates"
+	"github.com/procrastivity/lds/internal/verbs/check"
+	initverb "github.com/procrastivity/lds/internal/verbs/init"
+	"github.com/procrastivity/lds/internal/verbs/shape/validate"
+)
+
+func codeOf(err error) string {
+	var lerr *ldserr.Error
+	if errors.As(err, &lerr) {
+		return lerr.Code
+	}
+	return ""
+}
+
+func write(t *testing.T, root, rel, data string) {
+	t.Helper()
+	file := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func read(t *testing.T, root, rel string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// tree maps every regular file below root to its bytes.
+func tree(t *testing.T, root string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, p)
+		out[filepath.ToSlash(rel)] = string(data)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// newProject runs lds init in a new folder, writes the sources, and
+// writes a shape manifest that records them, with body after sources.
+func newProject(t *testing.T, sources map[string]string, body string) *project.Project {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := initverb.Run(root, initverb.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	b.WriteString("version: 1\nsources:\n")
+	for _, p := range slices.Sorted(maps.Keys(sources)) {
+		data := []byte(sources[p])
+		write(t, root, p, sources[p])
+		fmt.Fprintf(&b, "  %s: {sha256: %q, lines: %d}\n", p, shape.Hash(data), shape.CountLines(data))
+	}
+	b.WriteString(body)
+	write(t, root, shape.File, b.String())
+	proj, err := project.Open(root, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return proj
+}
+
+// entry renders one entry of the body. Each range is "file:lines".
+func entry(id, to, title string, ranges ...string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "  - id: %s\n    from:\n", id)
+	for _, r := range ranges {
+		file, lines, _ := strings.Cut(r, ":")
+		fmt.Fprintf(&b, "      - {file: %s, lines: %s}\n", file, lines)
+	}
+	fmt.Fprintf(&b, "    to: %s\n", to)
+	if title != "" {
+		fmt.Fprintf(&b, "    title: %s\n", title)
+	}
+	b.WriteString("    confidence: high\n    reason: a test\n")
+	return b.String()
+}
+
+// body renders the entries and an empty excluded list.
+func body(es ...string) string {
+	return "entries:\n" + strings.Join(es, "") + "excluded: []\n"
+}
+
+func run(t *testing.T, proj *project.Project) *Result {
+	t.Helper()
+	_, res, err := Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func TestRun_Pages(t *testing.T) {
+	const to = "engineering/specs/page.md"
+	tests := []struct {
+		name   string
+		source string
+		title  string
+		ranges []string
+		want   string
+	}{
+		{
+			name:   "one range",
+			source: "# A\none\ntwo\n",
+			ranges: []string{"1-3"},
+			want:   "# A\none\ntwo\n",
+		},
+		{
+			name:   "several ranges joined",
+			source: "a\nb\nc\nd\n",
+			ranges: []string{"3-4", "1", "2"},
+			want:   "c\nd\n\na\n\nb\n",
+		},
+		{
+			name:   "title shifts H1 down",
+			source: "# A\ntext\n## B\n",
+			title:  "T",
+			ranges: []string{"1-3"},
+			want:   "# T\n\n## A\ntext\n### B\n",
+		},
+		{
+			name:   "title shifts H3 up",
+			source: "### A\n#### B\ntext\n",
+			title:  "T",
+			ranges: []string{"1-3"},
+			want:   "# T\n\n## A\n### B\ntext\n",
+		},
+		{
+			name:   "last line with no newline",
+			source: "a\nb",
+			ranges: []string{"2", "1"},
+			want:   "b\n\na\n",
+		},
+		{
+			name:   "CRLF kept",
+			source: "# A\r\none\r\n",
+			title:  "T",
+			ranges: []string{"1-2"},
+			want:   "# T\n\n## A\r\none\r\n",
+		},
+		{
+			name:   "code fence lines stay",
+			source: "### A\n```sh\n# a comment\n## another\n```\n",
+			title:  "T",
+			ranges: []string{"1-5"},
+			want:   "# T\n\n## A\n```sh\n# a comment\n## another\n```\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ranges := make([]string, len(tt.ranges))
+			sum := len(tt.ranges) - 1
+			for i, r := range tt.ranges {
+				ranges[i] = "notes.md:" + r
+				rg, err := shape.ParseRange(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				sum += rg.Len()
+			}
+			if tt.title != "" {
+				sum += 2
+			}
+			proj := newProject(t, map[string]string{"notes.md": tt.source}, body(entry("page", to, tt.title, ranges...)))
+			res := run(t, proj)
+			if got := read(t, proj.Root, to); got != tt.want {
+				t.Fatalf("page = %q, want %q", got, tt.want)
+			}
+			want := Target{ID: "page", To: to, State: StateCreated, SHA256: templates.Hash([]byte(tt.want)), Lines: sum}
+			if len(res.Targets) != 1 || res.Targets[0] != want {
+				t.Fatalf("targets = %+v, want %+v", res.Targets, want)
+			}
+			// Parity: the page's line count is the sum.
+			if n := shape.CountLines([]byte(tt.want)); n != sum {
+				t.Fatalf("the page has %d lines, want %d", n, sum)
+			}
+		})
+	}
+}
+
+// twoPages is a source with two entries: one in the specs folder and one
+// in the decisions folder.
+const twoSource = "# Spec\nText.\n\n# Decision\nUse Go.\n"
+
+func twoPages() string {
+	return body(
+		entry("spec", "engineering/specs/spec.md", "", "notes.md:1-2"),
+		entry("use-go", "engineering/decisions/0001-use-go.md", "", "notes.md:4-5"),
+	)
+}
+
+func TestRun_AlreadyCurrent(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	run(t, proj)
+	before := tree(t, proj.Root)
+
+	res := run(t, proj)
+	for _, tg := range res.Targets {
+		if tg.State != StateCurrent || len(tg.SHA256) != 64 || tg.Lines != 2 {
+			t.Fatalf("target = %+v, want current", tg)
+		}
+	}
+	if res.Created() || len(res.Readmes) != 0 || res.Manifest != ManifestUnchanged {
+		t.Fatalf("result = %+v", res)
+	}
+	var out bytes.Buffer
+	if err := WriteText(&out, res); err != nil || out.String() != AlreadyCurrent+"\n" {
+		t.Fatalf("text = %q, %v", out.String(), err)
+	}
+	if after := tree(t, proj.Root); !maps.Equal(before, after) {
+		t.Fatal("a second run changed files")
+	}
+}
+
+func TestRun_TargetChanged(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	write(t, proj.Root, "engineering/decisions/0001-use-go.md", "# Mine\n")
+	before := tree(t, proj.Root)
+
+	_, _, err := Run(proj)
+	if codeOf(err) != CodeTargetExists || !strings.Contains(err.Error(), "engineering/decisions/0001-use-go.md exists") {
+		t.Fatalf("Run = %v, want %s", err, CodeTargetExists)
+	}
+	if after := tree(t, proj.Root); !maps.Equal(before, after) {
+		t.Fatal("a refused run wrote files")
+	}
+
+	// Every changed target is named.
+	write(t, proj.Root, "engineering/specs/spec.md", "# Mine\n")
+	_, _, err = Run(proj)
+	if codeOf(err) != CodeTargetExists || !strings.Contains(err.Error(), "engineering/specs/spec.md, engineering/decisions/0001-use-go.md exist") {
+		t.Fatalf("Run = %v", err)
+	}
+}
+
+func TestRun_Findings(t *testing.T) {
+	// Line 3 is in no range: a gap.
+	proj := newProject(t, map[string]string{"notes.md": "a\nb\nc\n"},
+		body(entry("page", "engineering/specs/page.md", "", "notes.md:1-2")))
+	before := tree(t, proj.Root)
+
+	report, res, err := Run(proj)
+	if codeOf(err) != validate.CodeFindingsPresent || res != nil {
+		t.Fatalf("Run = %+v, %v", res, err)
+	}
+	if report == nil || len(report.Findings) != 1 || report.Findings[0].Code != validate.CodeGap {
+		t.Fatalf("report = %+v", report)
+	}
+	if after := tree(t, proj.Root); !maps.Equal(before, after) {
+		t.Fatal("a run with a finding wrote files")
+	}
+}
+
+// manifestEntry returns the entry of rel in the project manifest.
+func manifestEntry(t *testing.T, root, rel string) (project.Entry, bool) {
+	t.Helper()
+	m, err := project.ParseManifest(project.ManifestFile, []byte(read(t, root, project.ManifestFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(m.Files, func(e project.Entry) bool { return e.Path == rel })
+	if i < 0 {
+		return project.Entry{}, false
+	}
+	return m.Files[i], true
+}
+
+// noIndexFindings runs check on proj and fails on any index.* finding.
+func noIndexFindings(t *testing.T, proj *project.Project) {
+	t.Helper()
+	report, err := check.Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range report.Findings {
+		if strings.HasPrefix(f.Code, "index.") {
+			t.Errorf("%s:%d: %s: %s", f.Path, f.Line, f.Code, f.Message)
+		}
+	}
+}
+
+func TestRun_IndexUpdated(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	const readme = "engineering/decisions/README.md"
+	before, _ := manifestEntry(t, proj.Root, readme)
+
+	res := run(t, proj)
+	want := []Readme{
+		{Path: "engineering/specs/README.md", Status: ReadmeUpdated, Pages: []string{"engineering/specs/spec.md"}},
+		{Path: readme, Status: ReadmeUpdated, Pages: []string{"engineering/decisions/0001-use-go.md"}},
+	}
+	if !slices.EqualFunc(res.Readmes, want, readmeEqual) || res.Manifest != ManifestUpdated {
+		t.Fatalf("readmes = %+v, manifest %s", res.Readmes, res.Manifest)
+	}
+	if got := read(t, proj.Root, readme); !strings.HasSuffix(got, "\n- [Decision](0001-use-go.md)\n") {
+		t.Fatalf("README:\n%s", got)
+	}
+	after, _ := manifestEntry(t, proj.Root, readme)
+	if after.Template != before.Template || after.Rendered != project.HashPrefix+templates.Hash([]byte(read(t, proj.Root, readme))) {
+		t.Fatalf("entry = %+v, before %+v", after, before)
+	}
+	for _, p := range []string{"engineering/specs/spec.md", "engineering/decisions/0001-use-go.md"} {
+		if _, ok := manifestEntry(t, proj.Root, p); ok {
+			t.Fatalf("the manifest has an entry for the extracted page %s", p)
+		}
+	}
+	var out bytes.Buffer
+	if err := WriteText(&out, res); err != nil {
+		t.Fatal(err)
+	}
+	wantText := "created engineering/specs/spec.md (2 lines)\ncreated engineering/decisions/0001-use-go.md (2 lines)\n" +
+		"updated engineering/specs/README.md\nupdated engineering/decisions/README.md\n"
+	if out.String() != wantText {
+		t.Fatalf("text = %q, want %q", out.String(), wantText)
+	}
+	noIndexFindings(t, proj)
+
+	// lds init still finds the READMEs and the manifest current.
+	ir, err := initverb.Run(proj.Root, initverb.Options{})
+	if err != nil || ir.Status != initverb.StatusCurrent {
+		t.Fatalf("init after extract = %+v, %v", ir, err)
+	}
+}
+
+func readmeEqual(a, b Readme) bool {
+	return a.Path == b.Path && a.Status == b.Status && a.Warning == b.Warning && slices.Equal(a.Pages, b.Pages)
+}
+
+func TestRun_IndexTwoPagesOneFolder(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, body(
+		entry("spec", "engineering/specs/spec.md", "", "notes.md:1-2"),
+		entry("other", "engineering/specs/other.md", "", "notes.md:4-5"),
+	))
+	res := run(t, proj)
+	want := []Readme{{Path: "engineering/specs/README.md", Status: ReadmeUpdated, Pages: []string{"engineering/specs/spec.md", "engineering/specs/other.md"}}}
+	if !slices.EqualFunc(res.Readmes, want, readmeEqual) {
+		t.Fatalf("readmes = %+v", res.Readmes)
+	}
+	got := read(t, proj.Root, "engineering/specs/README.md")
+	if !strings.Contains(got, "- [Decision](other.md)\n- [Spec](spec.md)\n") {
+		t.Fatalf("README:\n%s", got)
+	}
+	noIndexFindings(t, proj)
+}
+
+// TestRun_IndexUserFolders checks two pages in two folders of the user
+// README: both index variables are rebuilt, and the README is one Readme.
+func TestRun_IndexUserFolders(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, body(
+		entry("guide", "docs/guides/guide.md", "", "notes.md:1-2"),
+		entry("ref", "docs/reference/ref.md", "", "notes.md:4-5"),
+	))
+	res := run(t, proj)
+	want := []Readme{{Path: "docs/README.md", Status: ReadmeUpdated, Pages: []string{"docs/guides/guide.md", "docs/reference/ref.md"}}}
+	if !slices.EqualFunc(res.Readmes, want, readmeEqual) {
+		t.Fatalf("readmes = %+v", res.Readmes)
+	}
+	got := read(t, proj.Root, "docs/README.md")
+	if !strings.Contains(got, "(guides/guide.md)") || !strings.Contains(got, "(reference/ref.md)") {
+		t.Fatalf("README:\n%s", got)
+	}
+	noIndexFindings(t, proj)
+	if ir, err := initverb.Run(proj.Root, initverb.Options{}); err != nil || ir.Status != initverb.StatusCurrent {
+		t.Fatalf("init after extract = %+v, %v", ir, err)
+	}
+}
+
+func TestRun_IndexKept(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	const readme = "engineering/decisions/README.md"
+	edited := read(t, proj.Root, readme) + "\nA person's note.\n"
+	write(t, proj.Root, readme, edited)
+	before, _ := manifestEntry(t, proj.Root, readme)
+
+	res := run(t, proj)
+	warning := "kept " + readme + ": it differs from its manifest entry; link engineering/decisions/0001-use-go.md by hand"
+	if len(res.Readmes) != 2 || !readmeEqual(res.Readmes[1], Readme{Path: readme, Status: ReadmeKeptModified, Warning: warning, Pages: []string{"engineering/decisions/0001-use-go.md"}}) {
+		t.Fatalf("readmes = %+v", res.Readmes)
+	}
+	if read(t, proj.Root, readme) != edited {
+		t.Fatal("the hand-edited README changed")
+	}
+	if after, _ := manifestEntry(t, proj.Root, readme); after.Rendered != before.Rendered {
+		t.Fatal("the kept README's entry changed")
+	}
+	var errOut bytes.Buffer
+	if err := WriteWarnings(&errOut, res); err != nil || errOut.String() != "lds: shape extract: "+warning+"\n" {
+		t.Fatalf("warnings = %q, %v", errOut.String(), err)
+	}
+}
+
+func TestRun_NoIndex(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, body(
+		entry("app", "engineering/specs/appendices/spec/app.md", "", "notes.md:1-5"),
+	))
+	before := read(t, proj.Root, project.ManifestFile)
+	res := run(t, proj)
+	want := []Readme{{Status: ReadmeNone, Pages: []string{"engineering/specs/appendices/spec/app.md"}}}
+	if !slices.EqualFunc(res.Readmes, want, readmeEqual) || res.Manifest != ManifestUnchanged {
+		t.Fatalf("readmes = %+v, manifest %s", res.Readmes, res.Manifest)
+	}
+	if read(t, proj.Root, project.ManifestFile) != before {
+		t.Fatal("the manifest changed")
+	}
+	var out bytes.Buffer
+	if err := WriteText(&out, res); err != nil || out.String() != "created engineering/specs/appendices/spec/app.md (5 lines)\n" {
+		t.Fatalf("text = %q, %v", out.String(), err)
+	}
+}
+
+func TestRun_ShapeManifestKept(t *testing.T) {
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	before := read(t, proj.Root, shape.File)
+	run(t, proj)
+	if read(t, proj.Root, shape.File) != before || read(t, proj.Root, "notes.md") != twoSource {
+		t.Fatal("extract changed the shape manifest or a source")
+	}
+}

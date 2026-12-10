@@ -62,10 +62,20 @@ type IndexUpdate struct {
 // with ReplaceAtomic, and returns the new entry; the caller writes the
 // manifest. The error is a read or write failure only.
 func UpdateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, f Folder, page string) (IndexUpdate, error) {
+	return updateIndex(root, verb, m, r, f, page, PagesAdded)
+}
+
+// updateIndex is UpdateIndex after change. change picks the advice of the
+// warnings.
+func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, f Folder, page string, change PageChange) (IndexUpdate, error) {
 	u := IndexUpdate{Path: r.Path}
 	keep := func(status, why string) (IndexUpdate, error) {
 		u.Status = status
-		u.Warning = fmt.Sprintf("kept %s: %s; link %s by hand", r.Path, why, page)
+		if change == PagesRemoved {
+			u.Warning = fmt.Sprintf("kept %s: %s; remove its link to %s by hand", r.Path, why, page)
+		} else {
+			u.Warning = fmt.Sprintf("kept %s: %s; link %s by hand", r.Path, why, page)
+		}
 		return u, nil
 	}
 	i := slices.IndexFunc(m.Files, func(e project.Entry) bool { return e.Path == r.Path })
@@ -75,7 +85,11 @@ func UpdateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 	switch {
 	case IsNotExist(err):
 		u.Status = IndexMissing
-		u.Warning = fmt.Sprintf("%s does not exist; run lds init to create it with an index that links %s", r.Path, page)
+		if change == PagesRemoved {
+			u.Warning = fmt.Sprintf("%s does not exist, so no index links %s; run lds init to create it", r.Path, page)
+		} else {
+			u.Warning = fmt.Sprintf("%s does not exist; run lds init to create it with an index that links %s", r.Path, page)
+		}
 		return u, nil
 	case errors.Is(err, safefs.ErrSymlink):
 		odd = "it is a symlink, and lds " + verb + " does not follow a symlink on a path that it writes"
