@@ -1,0 +1,153 @@
+package validate
+
+import (
+	"bytes"
+	"fmt"
+
+	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/markdown"
+	"github.com/procrastivity/lds/internal/shape"
+)
+
+// CodeParity is the failure for a composed page whose line count is not
+// the parity sum. It is an internal failure: it never happens when
+// Compose is correct.
+const CodeParity = "internal.parity"
+
+// Text is one source file as the shape verbs read it: its lines and its
+// Markdown parse. Line i+1 of the file is Lines[i] and Page line i+1.
+type Text struct {
+	// Lines are the file's lines, as shape.SplitLines gives them.
+	Lines [][]byte
+	// Page is the file's parse, which tells the ATX headings outside code.
+	Page *markdown.Page
+	// Setext lists the lines that underline a Setext heading outside code.
+	Setext []int
+}
+
+// NewText splits and parses the bytes of one source file.
+func NewText(data []byte) *Text {
+	page := markdown.Parse(string(data))
+	return &Text{Lines: shape.SplitLines(data), Page: page, Setext: page.SetextUnderlines()}
+}
+
+// Compose returns the page that lds shape extract writes for e: the from
+// ranges in order, with one blank line between two ranges and a "\n" at
+// the end of a range that has none. With a title, the page starts with
+// "# <title>" and a blank line, and every ATX heading in the ranges moves
+// by the same number of levels, so that the shallowest is H2. The bytes
+// are otherwise as in the sources: "\r" stays, and so do indentation,
+// heading text and closing # runs.
+//
+// texts holds the text of each source file of e. Compose fails when one
+// is not there, when a range ends past its source, or when a heading
+// would pass H6; Analyze reports these as findings first. A line count
+// that is not the parity sum is a CodeParity failure.
+func Compose(e shape.Entry, texts map[string]*Text) ([]byte, error) {
+	want := len(e.From) - 1
+	for _, s := range e.From {
+		t := texts[s.File]
+		if t == nil {
+			return nil, fmt.Errorf("compose %s: the source %s was not read", e.ID, s.File)
+		}
+		if s.Lines.End > len(t.Lines) {
+			return nil, fmt.Errorf("compose %s: lines %s are past the end of %s (%d lines)", e.ID, s.Lines, s.File, len(t.Lines))
+		}
+		want += s.Lines.Len()
+	}
+
+	var out bytes.Buffer
+	delta := 0
+	if e.Title != "" {
+		want += 2
+		if lo, _, ok := headingLevels(e, texts); ok {
+			delta = 2 - lo
+		}
+		out.WriteString("# " + e.Title + "\n\n")
+	}
+	for i, s := range e.From {
+		if i > 0 {
+			out.WriteByte('\n')
+		}
+		t := texts[s.File]
+		var line []byte
+		for n := s.Lines.Start; n <= s.Lines.End; n++ {
+			line = t.Lines[n-1]
+			if delta != 0 {
+				if level, _, ok := t.Page.ATXHeading(n); ok {
+					shifted, err := shiftHeading(line, level, delta)
+					if err != nil {
+						return nil, fmt.Errorf("compose %s: %s line %d: %w", e.ID, s.File, n, err)
+					}
+					line = shifted
+				}
+			}
+			out.Write(line)
+		}
+		if !bytes.HasSuffix(line, []byte{'\n'}) {
+			out.WriteByte('\n')
+		}
+	}
+	data := out.Bytes()
+	if err := checkParity(e.ID, data, want); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// checkParity fails with CodeParity when data does not have want lines.
+func checkParity(id string, data []byte, want int) error {
+	if got := shape.CountLines(data); got != want {
+		return ldserr.New(CodeParity, fmt.Sprintf("entry %s: the page has %d lines, and the ranges, separators and title give %d; this is a bug in lds", id, got, want))
+	}
+	return nil
+}
+
+// headingLevels returns the shallowest and the deepest level of the ATX
+// headings in e's ranges, outside code and outside blockquotes. ok is
+// false when the ranges hold none. A range past the end of its source, or
+// with no text, adds nothing.
+func headingLevels(e shape.Entry, texts map[string]*Text) (lo, hi int, ok bool) {
+	for _, s := range e.From {
+		t := texts[s.File]
+		if t == nil {
+			continue
+		}
+		for n := s.Lines.Start; n <= min(s.Lines.End, len(t.Lines)); n++ {
+			level, _, isHeading := t.Page.ATXHeading(n)
+			if !isHeading {
+				continue
+			}
+			if !ok || level < lo {
+				lo = level
+			}
+			if !ok || level > hi {
+				hi = level
+			}
+			ok = true
+		}
+	}
+	return lo, hi, ok
+}
+
+// shiftHeading returns a copy of the ATX heading line, of level, with its
+// opening # run moved by delta levels. The indentation, the text and any
+// closing # run stay.
+func shiftHeading(line []byte, level, delta int) ([]byte, error) {
+	sp := 0
+	for sp < len(line) && sp < 3 && line[sp] == ' ' {
+		sp++
+	}
+	end := sp + level
+	if end > len(line) || bytes.Count(line[sp:end], []byte{'#'}) != level || (end < len(line) && line[end] == '#') {
+		return nil, fmt.Errorf("the line is not an H%d heading", level)
+	}
+	to := level + delta
+	if to < 1 || to > 6 {
+		return nil, fmt.Errorf("an H%d heading would become H%d", level, to)
+	}
+	out := make([]byte, 0, len(line)+delta)
+	out = append(out, line[:sp]...)
+	out = append(out, bytes.Repeat([]byte{'#'}, to)...)
+	return append(out, line[end:]...), nil
+}

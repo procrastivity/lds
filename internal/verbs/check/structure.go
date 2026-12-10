@@ -47,7 +47,6 @@ const (
 var maintenanceCopies = []string{"audit", "refine", "sync", "update"}
 
 var (
-	adrName = regexp.MustCompile(`^([0-9]{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$`)
 	// adrStatus matches the status line: "**Status**: x" or "**Status:** x",
 	// with the key in any case, optionally as a list item.
 	adrStatus = regexp.MustCompile(`(?i)^\s{0,3}(?:[-+*][ \t]+)?\*\*status(?:\*\*:|:\*\*)[ \t]*(.*)$`)
@@ -198,7 +197,7 @@ func checkADRs(r *Report, ps *pageSet, cfg *project.Config) error {
 		if err := checkADRStatus(r, ps, rel); err != nil {
 			return err
 		}
-		m := adrName.FindStringSubmatch(e.name)
+		m := project.ADRName.FindStringSubmatch(e.name)
 		if m == nil {
 			r.Add(Finding{
 				Code: codeADRBadName, Severity: Error, Path: rel,

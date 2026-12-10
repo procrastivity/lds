@@ -12,6 +12,7 @@ import (
 	"github.com/procrastivity/lds/internal/iostreams"
 	"github.com/procrastivity/lds/internal/shape"
 	"github.com/procrastivity/lds/internal/verbs/shape/scan"
+	"github.com/procrastivity/lds/internal/verbs/shape/validate"
 )
 
 func long() string {
@@ -19,7 +20,8 @@ func long() string {
 ` + shape.File + `, records the source files, and the ranges of
 their lines that go into each page or stay out.
 
-lds shape scan records the source files.
+lds shape scan records the source files. lds shape validate checks the
+manifest's coverage, ranges and targets.
 
 lds shape alone prints this help. An unknown subcommand is a usage
 error.`
@@ -28,10 +30,11 @@ error.`
 // Command constructs the `lds shape` parent command and adds its leaves.
 func Command(streams *iostreams.Streams) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "shape",
-		Short:   "shape existing documents into pages, through the shape manifest",
-		Long:    long(),
-		Example: `  lds shape scan notes.md`,
+		Use:   "shape",
+		Short: "shape existing documents into pages, through the shape manifest",
+		Long:  long(),
+		Example: `  lds shape scan notes.md
+  lds shape validate`,
 		// NoArgs and a RunE that prints the help make an unknown
 		// subcommand a usage error. Without a RunE, Cobra prints the help
 		// for it and exits 0.
@@ -41,5 +44,6 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 		},
 	}
 	cmd.AddCommand(scan.Command(streams))
+	cmd.AddCommand(validate.Command(streams))
 	return cmd
 }

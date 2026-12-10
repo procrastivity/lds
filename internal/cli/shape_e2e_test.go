@@ -161,24 +161,146 @@ func TestShape_ManifestListsScan(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &m); err != nil {
 		t.Fatal(err)
 	}
-	found := false
+	found := map[string]bool{}
 	for _, v := range m.Verbs {
 		switch v.Name {
 		case "shape":
 			t.Fatal("the manifest lists the parent command shape")
 		case "shape scan":
-			found = true
+			found[v.Name] = true
 			if v.Kind != "plumbing" || v.Usage != "[<path>...]" {
 				t.Fatalf("shape scan = %+v", v)
 			}
+		case "shape validate":
+			found[v.Name] = true
+			if v.Kind != "plumbing" {
+				t.Fatalf("shape validate = %+v", v)
+			}
 		}
 	}
-	if !found {
-		t.Fatal("the manifest does not list shape scan")
+	if !found["shape scan"] || !found["shape validate"] {
+		t.Fatalf("the manifest lists %v, want shape scan and shape validate", found)
 	}
 
 	// The parent alone prints its help and exits 0.
 	if h := run(t, nil, "shape"); h.exitCode != 0 || !strings.Contains(h.stdout, "lds shape scan records the source files") {
 		t.Fatalf("shape: exit=%d stdout=%q stderr=%q", h.exitCode, h.stdout, h.stderr)
+	}
+}
+
+type shapeValidatePayload struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Root          string `json:"root"`
+	Manifest      string `json:"manifest"`
+	Findings      []struct {
+		Code     string `json:"code"`
+		Severity string `json:"severity"`
+		Path     string `json:"path"`
+		Line     int    `json:"line"`
+		Message  string `json:"message"`
+	} `json:"findings"`
+	Sources []struct {
+		Path     string `json:"path"`
+		Lines    int    `json:"lines"`
+		Placed   int    `json:"placed"`
+		Excluded int    `json:"excluded"`
+		Blank    int    `json:"blank"`
+		Status   string `json:"status"`
+	} `json:"sources"`
+	Targets []struct {
+		ID    string `json:"id"`
+		To    string `json:"to"`
+		State string `json:"state"`
+		Lines int    `json:"lines"`
+	} `json:"targets"`
+}
+
+// shapeEntries replaces the empty entries and excluded of the shape
+// manifest below root.
+func shapeEntries(t *testing.T, root, entries, excluded string) {
+	t.Helper()
+	file := filepath.Join(root, ".lds", "shape", "manifest.yaml")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(string(data), "entries: []", entries, 1)
+	s = strings.Replace(s, "excluded: []", excluded, 1)
+	if err := os.WriteFile(file, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShapeValidate(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	initWrite(t, root, "notes.md", "# Notes\n\n## Decision\nUse Go.\n\n## Plan\nStep one.\n")
+	if r := runFrom(t, root, env, "shape", "scan", "notes.md"); r.exitCode != 0 {
+		t.Fatalf("scan: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	shapeEntries(t, root, `entries:
+  - id: use-go
+    from:
+      - {file: notes.md, lines: 3-4}
+    to: engineering/decisions/0001-use-go.md
+    title: Use Go
+    confidence: high
+    reason: chooses a language`, `excluded:
+  - {file: notes.md, lines: 1, reason: the old title}
+  - {file: notes.md, lines: 6-7, reason: plan steps that are done}`)
+
+	// Clean.
+	r := runFrom(t, root, env, "shape", "validate")
+	want := "notes.md: 2 placed, 3 excluded, 2 blank free, 7 lines\npending engineering/decisions/0001-use-go.md\n"
+	if r.exitCode != 0 || r.stdout != want || r.stderr != "" {
+		t.Fatalf("validate: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	j := runFrom(t, root, env, "shape", "validate", "--json")
+	var p shapeValidatePayload
+	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil || j.exitCode != 0 {
+		t.Fatalf("validate --json: exit=%d err=%v stdout=%q", j.exitCode, err, j.stdout)
+	}
+	if p.SchemaVersion != 1 || p.Root != root || p.Manifest != ".lds/shape/manifest.yaml" || p.Findings == nil || len(p.Findings) != 0 ||
+		len(p.Sources) != 1 || p.Sources[0].Status != "fresh" || p.Sources[0].Placed != 2 ||
+		len(p.Targets) != 1 || p.Targets[0].State != "pending" || p.Targets[0].Lines != 4 {
+		t.Fatalf("payload = %+v", p)
+	}
+
+	// A finding: an edit after scan.
+	initWrite(t, root, "notes.md", "# Notes\n\n## Decision\nUse Go!\n\n## Plan\nStep one.\n")
+	f := runFrom(t, root, env, "shape", "validate")
+	if f.exitCode != 1 || !strings.Contains(f.stdout, ".lds/shape/manifest.yaml:3: error: shape.source-stale: source notes.md changed") ||
+		!strings.Contains(f.stdout, "unknown engineering/decisions/0001-use-go.md\n") ||
+		f.stderr != "lds: shape validate: 1 error finding(s) reported; see above\n" {
+		t.Fatalf("stale: exit=%d stdout=%q stderr=%q", f.exitCode, f.stdout, f.stderr)
+	}
+	fj := runFrom(t, root, env, "shape", "validate", "--json")
+	if fj.exitCode != 1 {
+		t.Fatalf("stale --json: exit=%d", fj.exitCode)
+	}
+	if err := json.Unmarshal([]byte(fj.stdout), &p); err != nil {
+		t.Fatalf("stdout is not one JSON value: %v; %q", err, fj.stdout)
+	}
+	if len(p.Findings) != 1 || p.Findings[0].Code != "shape.source-stale" || p.Sources[0].Status != "stale" || p.Targets[0].State != "unknown" {
+		t.Fatalf("payload = %+v", p)
+	}
+	if e := parseErrorEnvelope(t, fj.stderr); e.Error.Code != "shape.findings-present" {
+		t.Fatalf("code = %q, want shape.findings-present", e.Error.Code)
+	}
+}
+
+func TestShapeValidate_NoManifest(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	r := runFrom(t, root, env, "shape", "validate", "--json")
+	if r.exitCode != 1 || r.stdout != "" {
+		t.Fatalf("exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if e := parseErrorEnvelope(t, r.stderr); e.Error.Code != "not-found.shape-manifest" || !strings.Contains(e.Error.Message, "lds shape scan") {
+		t.Fatalf("envelope = %+v", e)
+	}
+	h := runFrom(t, root, env, "shape", "validate")
+	if h.exitCode != 1 || !strings.HasPrefix(h.stderr, "lds: shape validate: .lds/shape/manifest.yaml does not exist") {
+		t.Fatalf("human: exit=%d stderr=%q", h.exitCode, h.stderr)
 	}
 }

@@ -249,3 +249,26 @@ func TestATXHeading(t *testing.T) {
 		}
 	}
 }
+
+func TestSetextUnderlines(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   string
+		want []int
+	}{
+		{"none", "# A\n\ntext\n", nil},
+		{"equals and dashes", "Title\n=====\n\nSub\n---\n", []int{2, 5}},
+		{"in a quote", "> Title\n> ===\n", []int{2}},
+		{"thematic break after a blank line", "text\n\n---\n", nil},
+		{"after an ATX heading", "# A\n---\n", nil},
+		{"after a list item", "- item\n---\n", nil},
+		{"in a fence", "```\nTitle\n===\n```\n", nil},
+		{"many", "a\n=\nb\n-\n", []int{2, 4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Parse(tc.in).SetextUnderlines(); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("SetextUnderlines = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
