@@ -57,9 +57,10 @@ var (
 
 // entry is one folder entry, classified without following symlinks.
 type entry struct {
-	name string
-	dir  bool
-	page bool // a regular .md file
+	name    string
+	dir     bool
+	page    bool // a regular .md file
+	feature bool // a regular .feature file
 }
 
 // listDir lists rel without following symlinks. It drops hidden entries
@@ -86,6 +87,7 @@ func listDir(t *safefs.Root, rel string) (entries []entry, ok bool, err error) {
 		}
 		e := entry{name: name, dir: de.IsDir()}
 		e.page = de.Type().IsRegular() && isMarkdown(name)
+		e.feature = de.Type().IsRegular() && isFeature(name)
 		entries = append(entries, e)
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].name < entries[j].name })
@@ -354,8 +356,9 @@ func checkAppendixGroup(r *Report, ps *pageSet, layerDir, groupRel, base string)
 
 // checkIndexes applies the index rule to each track root and each used
 // layer folder: a folder's README.md is its index, and it must link every
-// page in the folder. A folder with content and no README.md gets an
-// advisory finding. Deeper folders and appendices/ are out of scope.
+// page in the folder. In the behaviors layer folder, a .feature file is a
+// page too. A folder with content and no README.md gets an advisory
+// finding. Deeper folders and appendices/ are out of scope.
 func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 	folders := []string{cfg.Tracks.Engineering}
 	if cfg.Tracks.User != "" {
@@ -366,15 +369,18 @@ func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 			folders = append(folders, cfg.LayerDir(l))
 		}
 	}
+	features := featureDir(cfg)
 	for _, dir := range folders {
-		if err := checkIndex(r, ps, dir); err != nil {
+		if err := checkIndex(r, ps, dir, dir == features); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func checkIndex(r *Report, ps *pageSet, dir string) error {
+// checkIndex applies the index rule to dir. When features is true, the
+// .feature files in dir are pages too.
+func checkIndex(r *Report, ps *pageSet, dir string, features bool) error {
 	entries, ok, err := listDir(ps.root, dir)
 	if err != nil || !ok {
 		return err
@@ -385,7 +391,7 @@ func checkIndex(r *Report, ps *pageSet, dir string) error {
 		switch {
 		case e.page && e.name == readmeName:
 			hasReadme = true
-		case e.page:
+		case e.page, features && e.feature:
 			pages = append(pages, path.Join(dir, e.name))
 			content = true
 		case e.dir && e.name != appendicesName:

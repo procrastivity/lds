@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -26,11 +27,17 @@ const (
 	skipScanNotRegular  = "scan.not-regular"
 )
 
-// page is one Markdown file below the project root. When reason is set,
-// the file could not be read as a page, and parsed is nil.
+// behaviorsLayer is the layer whose folder holds .feature pages.
+const behaviorsLayer = "behaviors"
+
+// page is one Markdown or .feature file below the project root. A Markdown
+// page is parsed; a .feature page keeps its raw lines, since it is not
+// Markdown. When reason is set, the file could not be read as a page, and
+// parsed and lines are nil.
 type page struct {
 	path   string
 	parsed *markdown.Page
+	lines  []string
 	reason string
 	code   string
 }
@@ -38,9 +45,20 @@ type page struct {
 // pageSet holds the scanned pages, and caches every other page that a link
 // needs (a fragment on a page outside the tracks).
 type pageSet struct {
-	root    *safefs.Root
-	scanned []string // sorted paths of the pages check examines
-	pages   map[string]*page
+	root     *safefs.Root
+	scanned  []string // sorted paths of the Markdown pages check examines
+	features []string // sorted paths of the .feature pages check examines
+	pages    map[string]*page
+}
+
+// featureDir returns the behaviors layer folder, where check examines
+// .feature pages, or "" when the layer is skipped.
+func featureDir(cfg *project.Config) string {
+	l, ok := cfg.Layer(behaviorsLayer)
+	if !ok || l.Skip {
+		return ""
+	}
+	return cfg.LayerDir(l)
 }
 
 // scanRoots returns the folders check scans: both track roots, and any
@@ -72,12 +90,14 @@ func within(rel, dir string) bool {
 	return rel == dir || strings.HasPrefix(rel, dir+"/")
 }
 
-// scanPages finds the pages check examines: the root README.md, and every
-// .md file below the scan roots. A missing root is not a finding: a
-// project need not have a user track yet. Symlinks are skipped, never
-// followed.
+// scanPages finds the pages check examines: the root README.md, every .md
+// file below the scan roots, and each .feature file directly in the
+// behaviors layer folder, as the folder's README index lists them. A
+// missing root is not a finding: a project need not have a user track
+// yet. Symlinks are skipped, never followed.
 func scanPages(r *Report, t *safefs.Root, cfg *project.Config) (*pageSet, error) {
 	ps := &pageSet{root: t, pages: map[string]*page{}}
+	features := featureDir(cfg)
 
 	info, err := t.Stat("README.md")
 	switch {
@@ -106,6 +126,8 @@ func scanPages(r *Report, t *safefs.Root, cfg *project.Config) (*pageSet, error)
 				}
 			case e.Type().IsRegular() && isMarkdown(child):
 				ps.scanned = append(ps.scanned, child)
+			case e.Type().IsRegular() && isFeature(child) && rel == features:
+				ps.features = append(ps.features, child)
 			}
 		}
 		return nil
@@ -129,8 +151,9 @@ func scanPages(r *Report, t *safefs.Root, cfg *project.Config) (*pageSet, error)
 		}
 	}
 	sort.Strings(ps.scanned)
+	sort.Strings(ps.features)
 
-	for _, rel := range ps.scanned {
+	for _, rel := range slices.Concat(ps.scanned, ps.features) {
 		p, err := ps.get(rel)
 		if err != nil {
 			return nil, err
@@ -142,8 +165,9 @@ func scanPages(r *Report, t *safefs.Root, cfg *project.Config) (*pageSet, error)
 	return ps, nil
 }
 
-// get returns the page at rel, reading and parsing it on first use. A page
-// over maxPageBytes, or not valid UTF-8, comes back with a reason.
+// get returns the page at rel, reading and parsing it on first use. A
+// .feature page is split into lines, not parsed. A page over maxPageBytes,
+// or not valid UTF-8, comes back with a reason.
 func (ps *pageSet) get(rel string) (*page, error) {
 	if p, ok := ps.pages[rel]; ok {
 		return p, nil
@@ -161,6 +185,8 @@ func (ps *pageSet) get(rel string) (*page, error) {
 		return nil, err
 	case !utf8.Valid(data):
 		p.code, p.reason = skipScanInvalidUTF8, "page is not valid UTF-8"
+	case isFeature(rel):
+		p.lines = splitLines(string(data))
 	default:
 		p.parsed = markdown.Parse(string(data))
 	}
@@ -170,6 +196,23 @@ func (ps *pageSet) get(rel string) (*page, error) {
 
 func isMarkdown(rel string) bool {
 	return strings.HasSuffix(strings.ToLower(rel), ".md")
+}
+
+func isFeature(rel string) bool {
+	return strings.HasSuffix(strings.ToLower(rel), ".feature")
+}
+
+// splitLines splits text into lines as markdown.Parse does: a last empty
+// line is dropped, and so is a "\r" at the end of each line.
+func splitLines(text string) []string {
+	lines := strings.Split(text, "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	for i := range lines {
+		lines[i] = strings.TrimSuffix(lines[i], "\r")
+	}
+	return lines
 }
 
 // isNotExist reports a missing path, including a path through a file.
