@@ -13,6 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/templates"
 )
 
 // ConfigFile is the config's path below the project root, with forward
@@ -69,8 +70,8 @@ type Layer struct {
 	Name string
 	// Skip is true when the project does not use the layer.
 	Skip bool
-	// Template names the selected template, without an extension. It is
-	// empty when Skip is true.
+	// Template names the selected template, without an extension: one of
+	// templates.Options for the layer. It is empty when Skip is true.
 	Template string
 	// Path is the layer folder's location below the project root, when the
 	// config moves it (brief, decision 3). It is empty for the default
@@ -298,8 +299,6 @@ func (p parser) tracks(v *yaml.Node, t *Tracks) error {
 	return nil
 }
 
-var templateName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-
 func (p parser) layers(v *yaml.Node) ([]Layer, error) {
 	if v.Kind != yaml.MappingNode {
 		return nil, p.fail(v, "layers must be a mapping from layer name to a template or skip")
@@ -357,8 +356,8 @@ func (p parser) layer(name string, v *yaml.Node) (Layer, error) {
 			if err != nil {
 				return err
 			}
-			if !templateName.MatchString(s) {
-				return p.fail(val, "layers.%s.template %q must be a template name such as \"adr-madr-minimal\"", name, s)
+			if !templates.Known(name, s) {
+				return p.fail(val, "layers.%s.template %q is not a template for layer %s; known templates: %s", name, s, name, strings.Join(templates.Options(name), ", "))
 			}
 			l.Template = s
 		case "path":

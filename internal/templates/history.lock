@@ -1,0 +1,16 @@
+# Every template version that lds has shipped: one "path sha256" line for
+# each version, sorted. The path is the asset name below assets/. The
+# sha256 is of the raw template bytes, in lowercase hex. Init plan item H.
+#
+# Never remove a line. When a template changes, keep this line, copy the
+# old bytes to history/<old sha256>, and add a line for the new hash. The
+# tests in this package check all three.
+templates/readme-architecture.md 3dff1d44a8dbcb62da5e610379ba76e4ae868e3bd4ca20887d0ec198b5e9af9d
+templates/readme-behaviors.md 5360e9cc6acafe3b2b733aae2ffc1b2e999a32b0327702e664e56e03cf7111f0
+templates/readme-decisions.md 873d4c54ac67f07317a6e2e94e9de5fcda54c4b2f4e204a09eddeb09dfd071d3
+templates/readme-engineering.md aa01c2b54a76b1271c047e07545874d024f6ce6d4dafea7385b33cca9a311bba
+templates/readme-implementation.md 7c653a9fe32a865b2bb09c15bb1456d3d126c79363db5f7d7ae0dd94fe1af1df
+templates/readme-product.md 7c929b09e256692f06ecce2edfb3409eb5dab53c9b5b58e7672cdc03ae6b457a
+templates/readme-reference.md 0e51932cbaa81dcae20424748e9eeed262ef80858df5ec032ac67f258f9bc652
+templates/readme-specs.md f0cbb7a2cfaff1b493b0111843cd7c54efadeea961f87b2240016780cbde9797
+templates/readme-user.md e2e533181a38a13f206f0a18477cef1bf9d2a2cb45c06a8ce5e7ea5db8ca2aa6
