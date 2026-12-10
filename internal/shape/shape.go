@@ -26,6 +26,10 @@ const File = Dir + "/manifest.yaml"
 // Version is the only shape manifest version this build reads and writes.
 const Version = 1
 
+// MaxSourceBytes is the largest source file that the shape verbs read:
+// 1 MiB (shape plan, item C).
+const MaxSourceBytes = 1 << 20
+
 // CodeManifestInvalid is the failure for a shape manifest that does not
 // read, does not parse, or does not have the form of a manifest.
 const CodeManifestInvalid = "validation.shape-manifest"
