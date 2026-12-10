@@ -14,6 +14,8 @@ comment. The port removed that comment (item E6 of the
 Put the policy in the skill's guide for page creation, with the rule for
 ADR numbers from item C of the new plan: never use a number again.
 
+**Settled by** the [shape plan](shape-plan.md), item H.
+
 ## `check` scans `.feature` files
 
 `lds new behavior` writes `<slug>.feature` in the behaviors folder, and the
@@ -27,6 +29,8 @@ them to `check`.
 
 **Source.** Item F of the [new plan](new-plan.md).
 
+**Settled by** the [shape plan](shape-plan.md), item G.
+
 ## Fixed page names as skill guidance
 
 lds-old used fixed file names for some pages, such as `vision.md`,
@@ -34,6 +38,8 @@ lds-old used fixed file names for some pages, such as `vision.md`,
 name from the title, and `--slug` sets another name (item A of the
 [new plan](new-plan.md)). Put the lds-old names in the skill as guidance,
 so that an agent passes the usual `--slug` for these pages.
+
+**Settled by** the [shape plan](shape-plan.md), item H.
 
 ## The parent's manifest entry after `new appendix`
 
@@ -44,6 +50,8 @@ hash of its entry.
 
 Decide how lds records this change: update the entry, mark it, or let
 `check` accept it.
+
+**Settled by** the [shape plan](shape-plan.md), item Context ("Parent entry after `new appendix`: no change").
 
 ## Override templates as merge bases
 
