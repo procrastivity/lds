@@ -171,15 +171,15 @@ func TestShape_ManifestListsScan(t *testing.T) {
 			if v.Kind != "plumbing" || v.Usage != "[<path>...]" {
 				t.Fatalf("shape scan = %+v", v)
 			}
-		case "shape validate":
+		case "shape validate", "shape extract":
 			found[v.Name] = true
 			if v.Kind != "plumbing" {
-				t.Fatalf("shape validate = %+v", v)
+				t.Fatalf("%s = %+v", v.Name, v)
 			}
 		}
 	}
-	if !found["shape scan"] || !found["shape validate"] {
-		t.Fatalf("the manifest lists %v, want shape scan and shape validate", found)
+	if !found["shape scan"] || !found["shape validate"] || !found["shape extract"] {
+		t.Fatalf("the manifest lists %v, want shape scan, shape validate and shape extract", found)
 	}
 
 	// The parent alone prints its help and exits 0.
@@ -302,5 +302,140 @@ func TestShapeValidate_NoManifest(t *testing.T) {
 	h := runFrom(t, root, env, "shape", "validate")
 	if h.exitCode != 1 || !strings.HasPrefix(h.stderr, "lds: shape validate: .lds/shape/manifest.yaml does not exist") {
 		t.Fatalf("human: exit=%d stderr=%q", h.exitCode, h.stderr)
+	}
+}
+
+type shapeExtractPayload struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Root          string `json:"root"`
+	Targets       []struct {
+		ID     string `json:"id"`
+		To     string `json:"to"`
+		State  string `json:"state"`
+		SHA256 string `json:"sha256"`
+		Lines  int    `json:"lines"`
+	} `json:"targets"`
+	Readmes []struct {
+		Path    string   `json:"path"`
+		Status  string   `json:"status"`
+		Warning string   `json:"warning"`
+		Pages   []string `json:"pages"`
+	} `json:"readmes"`
+	Manifest string `json:"manifest"`
+}
+
+func TestShapeExtract(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	initWrite(t, root, "notes.md", "# Notes\n\n## Decision\nUse Go.\n\n## Login\nA user logs in.\n")
+	if r := runFrom(t, root, env, "shape", "scan", "notes.md"); r.exitCode != 0 {
+		t.Fatalf("scan: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	shapeEntries(t, root, `entries:
+  - id: use-go
+    from:
+      - {file: notes.md, lines: 3-4}
+    to: engineering/decisions/0001-use-go.md
+    title: Use Go
+    confidence: high
+    reason: chooses a language
+  - id: login
+    from:
+      - {file: notes.md, lines: 6-7}
+    to: engineering/specs/login.md
+    title: Login
+    confidence: medium
+    reason: describes a feature`, `excluded:
+  - {file: notes.md, lines: 1, reason: the old title}`)
+	shapeManifest := filepath.Join(root, ".lds", "shape", "manifest.yaml")
+	before, err := os.ReadFile(shapeManifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r := runFrom(t, root, env, "shape", "extract")
+	want := "created engineering/decisions/0001-use-go.md (4 lines)\ncreated engineering/specs/login.md (4 lines)\n" +
+		"updated engineering/decisions/README.md\nupdated engineering/specs/README.md\n"
+	if r.exitCode != 0 || r.stdout != want || r.stderr != "" {
+		t.Fatalf("extract: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, "engineering", "decisions", "0001-use-go.md")); string(data) != "# Use Go\n\n## Decision\nUse Go.\n" {
+		t.Fatalf("ADR = %q", data)
+	}
+	if after, _ := os.ReadFile(shapeManifest); string(after) != string(before) {
+		t.Fatal("extract changed the shape manifest")
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, ".lds", "manifest.yaml")); strings.Contains(string(data), "path: engineering/decisions/0001-use-go.md") || strings.Contains(string(data), "path: engineering/specs/login.md") {
+		t.Fatalf("the manifest has an entry for an extracted page:\n%s", data)
+	}
+
+	// check finds no index problem, and init is current.
+	c := runFrom(t, root, env, "check")
+	if strings.Contains(c.stdout, "index.") {
+		t.Fatalf("check reports an index finding:\n%s", c.stdout)
+	}
+	if i := runFrom(t, root, env, "init"); i.exitCode != 0 || i.stdout != "lds init: already current\n" {
+		t.Fatalf("init: exit=%d stdout=%q stderr=%q", i.exitCode, i.stdout, i.stderr)
+	}
+
+	// A second run is current.
+	again := runFrom(t, root, env, "shape", "extract")
+	if again.exitCode != 0 || again.stdout != "lds shape extract: already current\n" || again.stderr != "" {
+		t.Fatalf("extract again: exit=%d stdout=%q stderr=%q", again.exitCode, again.stdout, again.stderr)
+	}
+	j := runFrom(t, root, env, "shape", "extract", "--json")
+	var p shapeExtractPayload
+	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil || j.exitCode != 0 {
+		t.Fatalf("extract --json: exit=%d err=%v stdout=%q", j.exitCode, err, j.stdout)
+	}
+	if p.SchemaVersion != 1 || p.Root != root || len(p.Targets) != 2 || p.Targets[0].ID != "use-go" || p.Targets[0].State != "current" ||
+		len(p.Targets[0].SHA256) != 64 || p.Targets[0].Lines != 4 || p.Readmes == nil || len(p.Readmes) != 0 || p.Manifest != "unchanged" {
+		t.Fatalf("payload = %+v", p)
+	}
+
+	// A changed target: exit 3, and nothing changes.
+	initWrite(t, root, "engineering/specs/login.md", "# Login\n\nReshaped.\n")
+	x := runFrom(t, root, env, "shape", "extract")
+	if x.exitCode != 3 || x.stdout != "" || !strings.HasPrefix(x.stderr, "lds: shape extract: engineering/specs/login.md exists with other bytes") {
+		t.Fatalf("changed: exit=%d stdout=%q stderr=%q", x.exitCode, x.stdout, x.stderr)
+	}
+	xj := runFrom(t, root, env, "shape", "extract", "--json")
+	if e := parseErrorEnvelope(t, xj.stderr); xj.exitCode != 3 || xj.stdout != "" || e.Error.Code != "refusal.target-exists" {
+		t.Fatalf("changed --json: exit=%d stdout=%q error=%+v", xj.exitCode, xj.stdout, e.Error)
+	}
+}
+
+func TestShapeExtract_Findings(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	initWrite(t, root, "notes.md", "# Notes\nUse Go.\n")
+	if r := runFrom(t, root, env, "shape", "scan", "notes.md"); r.exitCode != 0 {
+		t.Fatalf("scan: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	shapeEntries(t, root, `entries:
+  - id: use-go
+    from:
+      - {file: notes.md, lines: 2}
+    to: engineering/specs/use-go.md
+    confidence: high
+    reason: a test`, "excluded: []")
+
+	// The same output as validate, and nothing written.
+	v := runFrom(t, root, env, "shape", "validate")
+	r := runFrom(t, root, env, "shape", "extract")
+	if r.exitCode != 1 || v.exitCode != 1 || r.stdout != v.stdout || !strings.Contains(r.stdout, "shape.gap") ||
+		r.stderr != "lds: shape extract: 1 error finding(s) reported; see above\n" {
+		t.Fatalf("extract: exit=%d stdout=%q stderr=%q; validate stdout=%q", r.exitCode, r.stdout, r.stderr, v.stdout)
+	}
+	if _, err := os.Stat(filepath.Join(root, "engineering", "specs", "use-go.md")); !os.IsNotExist(err) {
+		t.Fatalf("a run with a finding wrote the page: %v", err)
+	}
+	j := runFrom(t, root, env, "shape", "extract", "--json")
+	var p shapeValidatePayload
+	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil || j.exitCode != 1 || len(p.Findings) != 1 || p.Findings[0].Code != "shape.gap" {
+		t.Fatalf("extract --json: exit=%d err=%v stdout=%q", j.exitCode, err, j.stdout)
+	}
+	if e := parseErrorEnvelope(t, j.stderr); e.Error.Code != "shape.findings-present" {
+		t.Fatalf("code = %q", e.Error.Code)
 	}
 }
