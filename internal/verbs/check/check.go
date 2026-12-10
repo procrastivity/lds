@@ -88,6 +88,9 @@ func Run(proj *project.Project) (*Report, error) {
 	if err := checkLinks(report, pages); err != nil {
 		return nil, err
 	}
+	if err := checkStructure(report, pages, proj.Config); err != nil {
+		return nil, err
+	}
 	report.Finish()
 	return report, nil
 }

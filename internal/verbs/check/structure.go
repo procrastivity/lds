@@ -1,0 +1,450 @@
+package check
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/procrastivity/lds/internal/markdown"
+	"github.com/procrastivity/lds/internal/project"
+)
+
+// Finding codes for the layer structure.
+const (
+	codeLayoutUnknownFolder   = "layout.unknown-folder"
+	codeLayoutSkippedLayer    = "layout.skipped-layer"
+	codeADRBadName            = "adr.bad-name"
+	codeADRDuplicateNumber    = "adr.duplicate-number"
+	codeADRNumberGap          = "adr.number-gap"
+	codeADRStatusMissing      = "adr.status-missing"
+	codeADRStatusUnknown      = "adr.status-unknown"
+	codeADRAppendix           = "adr.appendix"
+	codeAppendixParentMissing = "appendix.parent-missing"
+	codeAppendixUnlinked      = "appendix.unlinked"
+	codeIndexPageUnlinked     = "index.page-unlinked"
+	codeIndexReadmeMissing    = "index.readme-missing"
+	codeMaintenanceCopy       = "maintenance.copy"
+)
+
+// skipStructureUnread marks a README or appendix parent that check could
+// not read, so it cannot tell which pages the file links.
+const skipStructureUnread = "structure.unread"
+
+const (
+	readmeName      = "README.md"
+	appendicesName  = "appendices"
+	maintenanceName = "maintenance"
+)
+
+// maintenanceCopies are the lds-old workflow files that the projected lds
+// skill replaces (brief, decision 6).
+var maintenanceCopies = []string{"audit", "refine", "sync", "update"}
+
+var (
+	adrName = regexp.MustCompile(`^([0-9]{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$`)
+	// adrStatus matches the status line: "**Status**: x" or "**Status:** x",
+	// with the key in any case, optionally as a list item.
+	adrStatus = regexp.MustCompile(`(?i)^\s{0,3}(?:[-+*][ \t]+)?\*\*status(?:\*\*:|:\*\*)[ \t]*(.*)$`)
+	// adrStatusValue is the accepted status set. "superseded by" needs a
+	// Markdown link (inline or reference) to the superseding ADR.
+	adrStatusValue = regexp.MustCompile(`(?i)^(?:(?:proposed|accepted|rejected|deprecated)\s*$|superseded by\s+\[[^\]\n]+\](?:\([^)\n]*\)|\[[^\]\n]*\]))`)
+)
+
+// entry is one folder entry, classified without following symlinks.
+type entry struct {
+	name string
+	dir  bool
+	page bool // a regular .md file
+}
+
+// listDir lists rel without following symlinks. It drops hidden entries
+// and symlinks (the page scan records symlinks as skips). ok is false when
+// rel does not exist, is a symlink, or is not a folder.
+func listDir(t *tree, rel string) (entries []entry, ok bool, err error) {
+	info, err := t.stat(rel)
+	switch {
+	case isNotExist(err), errors.Is(err, errSymlink):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	case !info.IsDir():
+		return nil, false, nil
+	}
+	des, err := t.readDir(rel)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, de := range des {
+		name := de.Name()
+		if strings.HasPrefix(name, ".") || de.Type()&fs.ModeSymlink != 0 {
+			continue
+		}
+		e := entry{name: name, dir: de.IsDir()}
+		e.page = de.Type().IsRegular() && isMarkdown(name)
+		entries = append(entries, e)
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].name < entries[j].name })
+	return entries, true, nil
+}
+
+// checkStructure checks the layer structure: the folders under the
+// engineering root, skipped layers, ADR names and statuses, appendices,
+// folder indexes and old maintenance copies.
+func checkStructure(r *Report, ps *pageSet, cfg *project.Config) error {
+	steps := []func(*Report, *pageSet, *project.Config) error{
+		checkLayout,
+		checkSkippedLayers,
+		checkADRs,
+		checkAppendices,
+		checkIndexes,
+		checkMaintenance,
+	}
+	for _, step := range steps {
+		if err := step(r, ps, cfg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkLayout reports each folder directly under the engineering root that
+// is not a layer folder, and each page there other than README.md. The
+// maintenance/ folder is left to checkMaintenance.
+func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
+	eng := cfg.Tracks.Engineering
+	entries, ok, err := listDir(ps.tree, eng)
+	if err != nil || !ok {
+		return err
+	}
+	layerDirs := map[string]bool{}
+	for _, l := range cfg.Layers {
+		layerDirs[cfg.LayerDir(l)] = true
+	}
+	for _, e := range entries {
+		rel := path.Join(eng, e.name)
+		switch {
+		case e.dir && !layerDirs[rel] && e.name != maintenanceName:
+			r.Add(Finding{
+				Code: codeLayoutUnknownFolder, Severity: Error, Path: rel,
+				Message: fmt.Sprintf("folder %s is not a layer folder; layers: %s", rel, strings.Join(project.LayerNames, ", ")),
+			})
+		case e.page && e.name != readmeName:
+			r.Add(Finding{
+				Code: codeLayoutUnknownFolder, Severity: Error, Path: rel,
+				Message: "page in the engineering root; move it into a layer folder",
+			})
+		}
+	}
+	return nil
+}
+
+// checkSkippedLayers reports the folder of a layer that the config sets to
+// skip.
+func checkSkippedLayers(r *Report, ps *pageSet, cfg *project.Config) error {
+	for _, l := range cfg.Layers {
+		if !l.Skip {
+			continue
+		}
+		dir := cfg.LayerDir(l)
+		if _, ok, err := listDir(ps.tree, dir); err != nil {
+			return err
+		} else if ok {
+			r.Add(Finding{
+				Code: codeLayoutSkippedLayer, Severity: Advisory, Path: dir,
+				Message: fmt.Sprintf("folder for layer %s, which .lds/config.yaml sets to skip", l.Name),
+			})
+		}
+	}
+	return nil
+}
+
+// checkADRs checks the pages directly in the decisions layer folder: the
+// NNNN-kebab-title.md name, unique and contiguous numbers, and the
+// **Status**: line. ADRs never take appendices (brief, decision 7).
+func checkADRs(r *Report, ps *pageSet, cfg *project.Config) error {
+	l, ok := cfg.Layer("decisions")
+	if !ok || l.Skip {
+		return nil
+	}
+	dir := cfg.LayerDir(l)
+	entries, ok, err := listDir(ps.tree, dir)
+	if err != nil || !ok {
+		return err
+	}
+
+	type adr struct {
+		path   string
+		number int
+	}
+	var adrs []adr
+	for _, e := range entries {
+		rel := path.Join(dir, e.name)
+		if e.dir && e.name == appendicesName {
+			r.Add(Finding{
+				Code: codeADRAppendix, Severity: Error, Path: rel,
+				Message: "ADRs never take appendices; move the material into the ADR or another layer",
+			})
+			continue
+		}
+		if !e.page || e.name == readmeName {
+			continue
+		}
+		if err := checkADRStatus(r, ps, rel); err != nil {
+			return err
+		}
+		m := adrName.FindStringSubmatch(e.name)
+		if m == nil {
+			r.Add(Finding{
+				Code: codeADRBadName, Severity: Error, Path: rel,
+				Message: fmt.Sprintf("ADR file name %q is not NNNN-kebab-title.md", e.name),
+			})
+			continue
+		}
+		n, _ := strconv.Atoi(m[1])
+		adrs = append(adrs, adr{path: rel, number: n})
+	}
+	if len(adrs) == 0 {
+		return nil
+	}
+
+	// Entries are sorted by name, so the first file for a number is the
+	// first in name order, and numbers ascend.
+	first := map[int]string{}
+	for _, a := range adrs {
+		if prev, dup := first[a.number]; dup {
+			r.Add(Finding{
+				Code: codeADRDuplicateNumber, Severity: Error, Path: a.path,
+				Message: fmt.Sprintf("ADR number %04d is also used by %s", a.number, prev),
+			})
+			continue
+		}
+		first[a.number] = a.path
+	}
+	next := min(1, adrs[0].number)
+	for _, a := range adrs {
+		for ; next < a.number; next++ {
+			r.Add(Finding{
+				Code: codeADRNumberGap, Severity: Advisory, Path: a.path,
+				Message: fmt.Sprintf("ADR number %04d is missing before this ADR", next),
+			})
+		}
+		if a.number >= next {
+			next = a.number + 1
+		}
+	}
+	return nil
+}
+
+// checkADRStatus checks the first **Status**: line outside code.
+func checkADRStatus(r *Report, ps *pageSet, rel string) error {
+	p, err := ps.get(rel)
+	if err != nil {
+		return err
+	}
+	if p.parsed == nil {
+		return nil // the page scan already recorded the skip
+	}
+	for i, line := range p.parsed.Prose {
+		m := adrStatus.FindStringSubmatch(markdown.StripQuote(line))
+		if m == nil {
+			continue
+		}
+		value := strings.TrimSpace(m[1])
+		if !adrStatusValue.MatchString(value) {
+			r.Add(Finding{
+				Code: codeADRStatusUnknown, Severity: Error, Path: rel, Line: i + 1,
+				Message: fmt.Sprintf("ADR status %q is not proposed, accepted, rejected, deprecated, or superseded by a link", value),
+			})
+		}
+		return nil
+	}
+	r.Add(Finding{
+		Code: codeADRStatusMissing, Severity: Error, Path: rel,
+		Message: "ADR has no **Status**: line",
+	})
+	return nil
+}
+
+// checkAppendices checks <layer>/appendices/<page-basename>/<name>.md in
+// every used layer but decisions: the parent page must exist and link to
+// the appendix (brief, decision 7).
+func checkAppendices(r *Report, ps *pageSet, cfg *project.Config) error {
+	for _, l := range cfg.Layers {
+		if l.Skip || l.Name == "decisions" {
+			continue
+		}
+		layerDir := cfg.LayerDir(l)
+		appDir := path.Join(layerDir, appendicesName)
+		groups, ok, err := listDir(ps.tree, appDir)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		for _, g := range groups {
+			groupRel := path.Join(appDir, g.name)
+			if g.page {
+				r.Add(Finding{
+					Code: codeAppendixParentMissing, Severity: Error, Path: groupRel,
+					Message: fmt.Sprintf("appendix is not in %s/<page-basename>/, so it has no parent page", appDir),
+				})
+				continue
+			}
+			if !g.dir {
+				continue
+			}
+			if err := checkAppendixGroup(r, ps, layerDir, groupRel, g.name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func checkAppendixGroup(r *Report, ps *pageSet, layerDir, groupRel, base string) error {
+	files, _, err := listDir(ps.tree, groupRel)
+	if err != nil {
+		return err
+	}
+	parent := path.Join(layerDir, base+".md")
+	var linked map[string]bool
+	parentInfo, statErr := ps.tree.stat(parent)
+	switch {
+	case statErr == nil && parentInfo.Mode().IsRegular():
+		p, err := ps.get(parent)
+		if err != nil {
+			return err
+		}
+		if p.parsed == nil {
+			r.Skip(Skipped{Path: parent, Code: skipStructureUnread, Reason: "appendix links not checked: " + p.reason})
+			return nil
+		}
+		linked = linkedPaths(parent, p.parsed)
+	case statErr != nil && !isNotExist(statErr) && !errors.Is(statErr, errSymlink):
+		return statErr
+	case errors.Is(statErr, errSymlink):
+		return nil // the page scan already recorded the skip
+	}
+	for _, f := range files {
+		if !f.page {
+			continue
+		}
+		rel := path.Join(groupRel, f.name)
+		switch {
+		case linked == nil:
+			r.Add(Finding{
+				Code: codeAppendixParentMissing, Severity: Error, Path: rel,
+				Message: fmt.Sprintf("parent page %s does not exist", parent),
+			})
+		case !linked[rel]:
+			r.Add(Finding{
+				Code: codeAppendixUnlinked, Severity: Error, Path: rel,
+				Message: fmt.Sprintf("parent page %s does not link to this appendix", parent),
+			})
+		}
+	}
+	return nil
+}
+
+// checkIndexes applies the index rule to each track root and each used
+// layer folder: a folder's README.md is its index, and it must link every
+// page in the folder. A folder with content and no README.md gets an
+// advisory finding. Deeper folders and appendices/ are out of scope.
+func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
+	folders := []string{cfg.Tracks.Engineering}
+	if cfg.Tracks.User != "" {
+		folders = append(folders, cfg.Tracks.User)
+	}
+	for _, l := range cfg.Layers {
+		if !l.Skip {
+			folders = append(folders, cfg.LayerDir(l))
+		}
+	}
+	for _, dir := range folders {
+		if err := checkIndex(r, ps, dir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkIndex(r *Report, ps *pageSet, dir string) error {
+	entries, ok, err := listDir(ps.tree, dir)
+	if err != nil || !ok {
+		return err
+	}
+	var pages []string
+	hasReadme, content := false, false
+	for _, e := range entries {
+		switch {
+		case e.page && e.name == readmeName:
+			hasReadme = true
+		case e.page:
+			pages = append(pages, path.Join(dir, e.name))
+			content = true
+		case e.dir && e.name != appendicesName:
+			content = true
+		}
+	}
+	readme := path.Join(dir, readmeName)
+	if !hasReadme {
+		if content {
+			r.Add(Finding{
+				Code: codeIndexReadmeMissing, Severity: Advisory, Path: dir,
+				Message: fmt.Sprintf("folder has no %s to index its pages", readmeName),
+			})
+		}
+		return nil
+	}
+	p, err := ps.get(readme)
+	if err != nil {
+		return err
+	}
+	if p.parsed == nil {
+		r.Skip(Skipped{Path: readme, Code: skipStructureUnread, Reason: "index links not checked: " + p.reason})
+		return nil
+	}
+	linked := linkedPaths(readme, p.parsed)
+	for _, page := range pages {
+		if !linked[page] {
+			r.Add(Finding{
+				Code: codeIndexPageUnlinked, Severity: Error, Path: page,
+				Message: fmt.Sprintf("page is not linked from %s", readme),
+			})
+		}
+	}
+	return nil
+}
+
+// checkMaintenance reports old lds-old maintenance workflow copies. Other
+// files in that folder, such as a project's own releasing.md, are not
+// findings.
+func checkMaintenance(r *Report, ps *pageSet, cfg *project.Config) error {
+	dir := path.Join(cfg.Tracks.Engineering, maintenanceName)
+	entries, ok, err := listDir(ps.tree, dir)
+	if err != nil || !ok {
+		return err
+	}
+	present := map[string]bool{}
+	for _, e := range entries {
+		if e.page {
+			present[e.name] = true
+		}
+	}
+	for _, name := range maintenanceCopies {
+		file := name + ".md"
+		if present[file] {
+			r.Add(Finding{
+				Code: codeMaintenanceCopy, Severity: Error, Path: path.Join(dir, file),
+				Message: "old maintenance workflow copy; the lds skill replaces it, so remove the file",
+			})
+		}
+	}
+	return nil
+}

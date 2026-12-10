@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/procrastivity/lds/internal/project"
@@ -113,6 +114,9 @@ func TestLinks_Symlinks(t *testing.T) {
 		}
 	}
 	for _, f := range r.Findings {
+		if !strings.HasPrefix(f.Code, "link.") {
+			continue // the index rule reports page.md, which the product README does not link
+		}
 		if f.Path == "engineering/product/page.md" || f.Path == "engineering/product/alias.md" {
 			t.Errorf("unexpected finding %+v", f)
 		}

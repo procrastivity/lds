@@ -72,28 +72,9 @@ func checkLink(r *Report, ps *pageSet, source string, l markdown.Link) error {
 		return nil
 	}
 
-	address, fragment, hasFragment := strings.Cut(l.Target, "#")
-	switch {
-	case strings.Contains(address, ":") || strings.HasPrefix(address, "//"):
-		skip(skipLinkExternal, "external targets are not fetched")
-		return nil
-	case strings.Contains(address, "?"):
-		skip(skipLinkQuery, "targets with a query are not checked")
-		return nil
-	}
-	if decoded, err := url.PathUnescape(address); err == nil {
-		address = decoded
-	}
-	if path.IsAbs(address) || strings.HasPrefix(address, `\`) {
-		skip(skipLinkAbsolute, "absolute paths are not checked")
-		return nil
-	}
-	candidate := source
-	if address != "" {
-		candidate = path.Clean(path.Join(path.Dir(source), address))
-	}
-	if candidate == ".." || strings.HasPrefix(candidate, "../") {
-		skip(skipLinkOutsideRoot, "target is outside the project root")
+	candidate, fragment, hasFragment, code, reason := localTarget(source, l.Target)
+	if code != "" {
+		skip(code, reason)
 		return nil
 	}
 
@@ -142,4 +123,49 @@ func checkLink(r *Report, ps *pageSet, source string, l markdown.Link) error {
 		find(codeLinkAnchorMissing, fmt.Sprintf("heading anchor #%s not found in %s", frag, candidate))
 	}
 	return nil
+}
+
+// localTarget resolves a link target on the page source to a path below
+// the project root, relative to the root with forward slashes. A
+// fragment-only target names source itself. When the target is not a
+// local path (external, a query, absolute, or outside the root), code and
+// reason say why, and candidate is empty.
+func localTarget(source, target string) (candidate, fragment string, hasFragment bool, code, reason string) {
+	address, fragment, hasFragment := strings.Cut(target, "#")
+	switch {
+	case strings.Contains(address, ":") || strings.HasPrefix(address, "//"):
+		return "", "", false, skipLinkExternal, "external targets are not fetched"
+	case strings.Contains(address, "?"):
+		return "", "", false, skipLinkQuery, "targets with a query are not checked"
+	}
+	if decoded, err := url.PathUnescape(address); err == nil {
+		address = decoded
+	}
+	if path.IsAbs(address) || strings.HasPrefix(address, `\`) {
+		return "", "", false, skipLinkAbsolute, "absolute paths are not checked"
+	}
+	candidate = source
+	if address != "" {
+		candidate = path.Clean(path.Join(path.Dir(source), address))
+	}
+	if candidate == ".." || strings.HasPrefix(candidate, "../") {
+		return "", "", false, skipLinkOutsideRoot, "target is outside the project root"
+	}
+	return candidate, fragment, hasFragment, "", ""
+}
+
+// linkedPaths returns the local paths that page source links to, with the
+// fragments dropped. Undefined references and skipped links name no path.
+func linkedPaths(source string, p *markdown.Page) map[string]bool {
+	out := map[string]bool{}
+	links, _ := p.Links()
+	for _, l := range links {
+		if l.Kind == markdown.Undefined {
+			continue
+		}
+		if candidate, _, _, code, _ := localTarget(source, l.Target); code == "" {
+			out[candidate] = true
+		}
+	}
+	return out
 }
