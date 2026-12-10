@@ -35,6 +35,7 @@ repos:
         entry: shellcheck -x
         language: system
         types: [shell]
+        exclude: '^vendor/'
 
       - id: gofumpt
         name: gofumpt -l

@@ -98,3 +98,37 @@ func TestCheck_Refusals(t *testing.T) {
 		})
 	}
 }
+
+// TestCheck_FindingsPresent runs check on a project with broken links: the
+// findings stay on stdout, and the run exits 1 with check.findings-present
+// (C2.5).
+func TestCheck_FindingsPresent(t *testing.T) {
+	root := checkFixture(t, "links")
+
+	text := runFrom(t, root, nil, "check")
+	if text.exitCode != 1 {
+		t.Fatalf("exit=%d stderr=%q; want 1", text.exitCode, text.stderr)
+	}
+	want := "engineering/product/vision.md:5: error: link.broken: link target not found: nope.md\n"
+	if !strings.Contains(text.stdout, want) {
+		t.Fatalf("stdout = %q; want a line %q", text.stdout, want)
+	}
+	if text.stderr != "lds: check: 4 error finding(s) reported; see above\n" {
+		t.Fatalf("stderr = %q", text.stderr)
+	}
+
+	j := runFrom(t, root, nil, "check", "--json")
+	if j.exitCode != 1 {
+		t.Fatalf("json exit=%d", j.exitCode)
+	}
+	var p checkPayload
+	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil {
+		t.Fatalf("stdout is not one JSON value: %v; %q", err, j.stdout)
+	}
+	if p.Summary.Errors != 4 || len(p.Findings) != 4 || len(p.Skipped) == 0 {
+		t.Fatalf("payload = %+v", p)
+	}
+	if env := parseErrorEnvelope(t, j.stderr); env.Error.Code != "check.findings-present" {
+		t.Fatalf("json code = %q, want check.findings-present", env.Error.Code)
+	}
+}

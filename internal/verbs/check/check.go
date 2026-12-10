@@ -11,6 +11,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/cliflags"
 	"github.com/procrastivity/lds/internal/iostreams"
+	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/surface"
 )
@@ -55,14 +56,20 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 			}
 
 			if flags.JSON {
-				return report.WriteJSON(streams.Out)
+				if err := report.WriteJSON(streams.Out); err != nil {
+					return err
+				}
+				return findingsError(report)
 			}
 			if flags.Verbose {
 				if err := report.WriteSkipped(streams.Err); err != nil {
 					return err
 				}
 			}
-			return report.WriteText(streams.Out)
+			if err := report.WriteText(streams.Out); err != nil {
+				return err
+			}
+			return findingsError(report)
 		},
 	}
 	surface.Annotate(cmd, surface.Plumbing)
@@ -73,6 +80,27 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 // its findings here.
 func Run(proj *project.Project) (*Report, error) {
 	report := NewReport(proj.Root)
+	t := &tree{root: proj.Root}
+	pages, err := scanPages(report, t, proj.Config)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkLinks(report, pages); err != nil {
+		return nil, err
+	}
 	report.Finish()
 	return report, nil
+}
+
+// CodeFindingsPresent is the error that makes a run with an error finding
+// exit 1. The findings themselves stay on stdout (C2.5).
+const CodeFindingsPresent = "check.findings-present"
+
+// findingsError returns the CodeFindingsPresent error when the report has
+// an error finding. Advisory findings never fail the run.
+func findingsError(r *Report) error {
+	if r.Summary.Errors == 0 {
+		return nil
+	}
+	return ldserr.New(CodeFindingsPresent, fmt.Sprintf("%d error finding(s) reported; see above", r.Summary.Errors))
 }
