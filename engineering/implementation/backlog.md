@@ -6,6 +6,9 @@ page when its work merges.
 
 ## Port the page templates
 
+The [new plan](new-plan.md) settles the open questions of this item, in
+its items A and E.
+
 The [init plan](init-plan.md) ships only the README templates. Its step 3
 adds a catalog in `internal/templates`. The catalog names every selectable
 page template, and a test pins the names that have no template file
@@ -75,6 +78,8 @@ Each user-track type has one template, with no alternatives.
 of unported names in `internal/templates` is empty.
 
 ## `new` updates a README's index and its manifest entry
+
+The [new plan](new-plan.md) settles this item, in its item F.
 
 `init` records the `{{index}}` variable of each README in
 `.lds/manifest.yaml` (init plan item J and step 5). The manifest entry also

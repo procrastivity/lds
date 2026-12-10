@@ -9,5 +9,6 @@ another layer, then remove the page.
 - [Backlog](backlog.md)
 - [LDS first steps: plan](first-steps-plan.md)
 - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
+- [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
 - [LDS restart brief](restart-brief.md)
 - [Toolsmith contract reconciliation](toolsmith-reconcile.md)

@@ -47,9 +47,10 @@ files:
         - [Backlog](backlog.md)
         - [LDS first steps: plan](first-steps-plan.md)
         - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
+        - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
         - [LDS restart brief](restart-brief.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:1c07f20fdc2323064294b04b59120ec6611f1fc4e2c072c662347b7cd3aab9fe
+    rendered: sha256:32fcdc4ae32c453eca37efc82ad7e4b1e3fe0bd500f342039ad0a2e65a9bf30e
   - path: engineering/product/README.md
     asset: templates/readme-product.md
     source: embedded
