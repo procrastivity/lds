@@ -115,3 +115,16 @@ section E5 of the
 
 Contract v1.8 does not require these forms. Port them before the first
 release.
+
+## A page in the user track root is not indexed
+
+`init` writes the user README with an index for each of the four type
+folders: `getting-started`, `guides`, `reference` and `explanation`. A
+`.md` page directly in the user track root gets no index line. So
+`check` reports `index.page-unlinked` for that page.
+
+Decide whether the user README gets an index for the root pages, or
+whether `check` treats a root page differently.
+
+**Source.** `internal/verbs/init`, from step 5 of the
+[init plan](init-plan.md).
