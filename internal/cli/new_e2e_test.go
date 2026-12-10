@@ -25,6 +25,10 @@ type newPayload struct {
 		Status  string  `json:"status"`
 		Warning *string `json:"warning"`
 	} `json:"readme"`
+	Parent *struct {
+		Path   string `json:"path"`
+		Status string `json:"status"`
+	} `json:"parent"`
 	Manifest string `json:"manifest"`
 }
 
@@ -74,7 +78,7 @@ func TestNew_Created(t *testing.T) {
 	sum := sha256.Sum256(data)
 	if p.SchemaVersion != 1 || p.Root != root || p.Kind != "spec" || p.Template != "spec-rfc" || p.Source != "embedded" ||
 		p.Created.Path != "engineering/specs/login.md" || p.Created.SHA256 != hex.EncodeToString(sum[:]) ||
-		p.Readme.Path != "engineering/specs/README.md" || p.Readme.Status != "updated" || p.Readme.Warning != nil || p.Manifest != "updated" {
+		p.Readme.Path != "engineering/specs/README.md" || p.Readme.Status != "updated" || p.Readme.Warning != nil || p.Parent != nil || p.Manifest != "updated" {
 		t.Fatalf("payload = %+v", p)
 	}
 
@@ -162,9 +166,18 @@ func TestNew_Failures(t *testing.T) {
 			msg: `lds: new: unknown kind "adr"; choose one of: decision,`,
 		},
 		{
-			name: "appendix", args: []string{"new", "appendix", "login", "Detail"}, exit: 1, code: "validation.kind",
-			msg: "lds: new: lds new does not make the appendix kind yet",
+			name: "appendix of a missing page", args: []string{"new", "appendix", "engineering/specs/nope.md", "Detail"}, exit: 1, code: "not-found.page",
+			msg: "lds: new: engineering/specs/nope.md does not exist",
 		},
+		{
+			name: "appendix of a README", args: []string{"new", "appendix", "engineering/specs/README.md", "Detail"}, exit: 3, code: "refusal.appendix-parent",
+			msg: "lds: new: engineering/specs/README.md is a folder's README index",
+		},
+		{
+			name: "appendix --template", args: []string{"new", "appendix", "engineering/specs/login.md", "Detail", "--template", "appendix"}, exit: 1,
+			code: "validation.selection", msg: "lds: new: --template does not apply to kind appendix: its one template is appendix",
+		},
+		{name: "appendix with two arguments", args: []string{"new", "appendix", "Detail"}, exit: 2},
 		{
 			name: "bad title", args: []string{"new", "spec", "a\nb"}, exit: 1, code: "validation.title",
 			msg: `lds: new: title "a\nb" holds the control character U+000A; a title is one line`,
@@ -206,5 +219,87 @@ func TestNew_Failures(t *testing.T) {
 				t.Fatalf("json error = %+v, want %s with %q", e.Error, tt.code, tt.msg)
 			}
 		})
+	}
+}
+
+// TestNew_Appendix makes two appendices, from subfolders with relative
+// page paths, and refuses an ADR as a parent.
+func TestNew_Appendix(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	for _, args := range [][]string{{"new", "reference", "CLI"}, {"new", "spec", "Login"}, {"new", "decision", "Use Go"}} {
+		if r := runFrom(t, root, env, args...); r.exitCode != 0 {
+			t.Fatalf("setup %v: exit=%d stderr=%q", args, r.exitCode, r.stderr)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Human mode, from the parent's folder.
+	r := runFrom(t, filepath.Join(root, "engineering", "reference"), env, "new", "appendix", "cli.md", "Error catalog", "--date", "2026-12-10")
+	if r.exitCode != 0 || r.stderr != "" ||
+		r.stdout != "created engineering/reference/appendices/cli/error-catalog.md\nupdated engineering/reference/cli.md\n" {
+		t.Fatalf("new appendix: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	page, err := os.ReadFile(filepath.Join(root, "engineering", "reference", "appendices", "cli", "error-catalog.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(page), "# Error catalog\n\n> **Parent**: [CLI](../../cli.md)\n\n**Date**: 2026-12-10\n") {
+		t.Fatalf("appendix:\n%s", page)
+	}
+	parent, err := os.ReadFile(filepath.Join(root, "engineering", "reference", "cli.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(parent), "## Appendices\n\n- [Error catalog](appendices/cli/error-catalog.md)\n\n<!-- lds: ") {
+		t.Fatalf("parent:\n%s", parent)
+	}
+
+	// --json, from another folder below the root.
+	j := runFrom(t, filepath.Join(root, "sub"), env, "new", "appendix", "../engineering/specs/login.md", "Examples", "--json")
+	if j.exitCode != 0 || j.stderr != "" {
+		t.Fatalf("new appendix --json: exit=%d stdout=%q stderr=%q", j.exitCode, j.stdout, j.stderr)
+	}
+	var p newPayload
+	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil {
+		t.Fatalf("stdout is not one JSON value: %v; %q", err, j.stdout)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "engineering", "specs", "appendices", "login", "examples.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	if p.SchemaVersion != 1 || p.Root != root || p.Kind != "appendix" || p.Template != "appendix" || p.Source != "embedded" ||
+		p.Created.Path != "engineering/specs/appendices/login/examples.md" || p.Created.SHA256 != hex.EncodeToString(sum[:]) ||
+		p.Readme.Path != "" || p.Readme.Status != "none" || p.Readme.Warning != nil ||
+		p.Parent == nil || p.Parent.Path != "engineering/specs/login.md" || p.Parent.Status != "updated" || p.Manifest != "updated" {
+		t.Fatalf("payload = %+v, parent %+v", p, p.Parent)
+	}
+
+	// check finds no appendix, link or index problem.
+	c := runFrom(t, root, env, "check")
+	if !strings.Contains(c.stdout, "engineering/specs/appendices/login/examples.md:7: error: content.guidance") {
+		t.Fatalf("check does not report the appendix's guidance:\n%s", c.stdout)
+	}
+	for _, code := range []string{"appendix.", "link.", "index."} {
+		if strings.Contains(c.stdout, code) {
+			t.Fatalf("check reports %s:\n%s", code, c.stdout)
+		}
+	}
+
+	// An ADR takes no appendices: exit 3, and nothing changes.
+	text := runFrom(t, root, env, "new", "appendix", "engineering/decisions/0001-use-go.md", "Detail")
+	if text.exitCode != 3 || text.stdout != "" ||
+		text.stderr != "lds: new: engineering/decisions/0001-use-go.md is an ADR, and ADRs never take appendices; put the detail in the ADR, or in a page of another layer\n" {
+		t.Fatalf("ADR parent: exit=%d stdout=%q stderr=%q", text.exitCode, text.stdout, text.stderr)
+	}
+	js := runFrom(t, root, env, "new", "appendix", "engineering/decisions/0001-use-go.md", "Detail", "--json")
+	if e := parseErrorEnvelope(t, js.stderr); js.exitCode != 3 || js.stdout != "" || e.Error.Code != "refusal.appendix-parent" {
+		t.Fatalf("ADR parent --json: exit=%d stdout=%q error=%+v", js.exitCode, js.stdout, e.Error)
+	}
+	if _, err := os.Stat(filepath.Join(root, "engineering", "decisions", "appendices")); !os.IsNotExist(err) {
+		t.Fatalf("the refused run made a folder: %v", err)
 	}
 }

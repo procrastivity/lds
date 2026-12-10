@@ -286,3 +286,18 @@ func (p *Page) FirstH1() (string, bool) {
 	}
 	return "", false
 }
+
+// ATXHeading returns the level and the raw text, without closing hashes,
+// of line n (1-based) when that line is an ATX heading outside code and
+// outside a blockquote. ok is false for any other line, and for an n
+// outside the page.
+func (p *Page) ATXHeading(n int) (level int, text string, ok bool) {
+	if n < 1 || n > len(p.Lines) || p.Code[n-1] {
+		return 0, "", false
+	}
+	m := atxHeading.FindStringSubmatch(p.Lines[n-1])
+	if m == nil {
+		return 0, "", false
+	}
+	return len(m[1]), strings.TrimSpace(closingHashes.ReplaceAllString(m[2], "")), true
+}

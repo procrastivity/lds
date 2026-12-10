@@ -175,10 +175,14 @@ func checkRebuild(t *testing.T, root, rel string) project.Entry {
 
 // TestRun_EveryKind renders every template of every kind into a project
 // that init set up, and runs check on it. The page gets only the findings
-// that a writer clears: its folder's README index links it.
+// that a writer clears: its folder's README index links it. The appendix
+// kind takes a parent page: TestRun_Appendix covers it.
 func TestRun_EveryKind(t *testing.T) {
 	isolate(t)
 	for _, kind := range Kinds() {
+		if kind == appendixKind {
+			continue
+		}
 		k, _ := templates.Kind(kind)
 		for _, tmpl := range templates.ForKind(kind) {
 			t.Run(kind+"/"+tmpl, func(t *testing.T) {
@@ -606,11 +610,7 @@ func TestRun_Failures(t *testing.T) {
 	}{
 		{
 			name: "unknown kind", opts: opts("adr", "X"), code: CodeKind,
-			msg: `unknown kind "adr"; choose one of: decision, product, comparison, roadmap, architecture, spec, reference, behavior, implementation, getting-started, guide, explanation, user-reference, readme`,
-		},
-		{
-			name: "appendix", opts: opts("appendix", "X"), code: CodeKind,
-			msg: "lds new does not make the appendix kind yet; it will take <page> <title>; choose one of: decision,",
+			msg: `unknown kind "adr"; choose one of: decision, product, comparison, roadmap, architecture, spec, reference, behavior, implementation, getting-started, guide, explanation, user-reference, readme, appendix`,
 		},
 		{name: "empty title", opts: opts("spec", ""), code: CodeTitle, msg: `title "" is empty`},
 		{name: "blank title", opts: opts("spec", "  "), code: CodeTitle, msg: `title "  " is empty`},

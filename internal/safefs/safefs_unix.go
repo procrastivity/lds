@@ -137,13 +137,19 @@ func (r *Root) createExclusive(rel string, parts []string, data []byte) error {
 	return nil
 }
 
-func (r *Root) replaceAtomic(rel string, parts []string, data []byte) error {
+func (r *Root) replaceAtomic(rel string, parts []string, data []byte, keepMode bool) error {
 	parent, err := r.openParent(parts)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = parent.Close() }()
 	name := parts[len(parts)-1]
+	var perm fs.FileMode
+	var st unix.Stat_t
+	keep := keepMode && unix.Fstatat(int(parent.Fd()), name, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFREG
+	if keep {
+		perm = fs.FileMode(st.Mode & 0o777)
+	}
 	var random [8]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return err
@@ -153,7 +159,16 @@ func (r *Root) replaceAtomic(rel string, parts []string, data []byte) error {
 	if err != nil {
 		return &fs.PathError{Op: "create", Path: path.Join(path.Dir(rel), scratch), Err: err}
 	}
-	if err := writeSyncClose(os.NewFile(uintptr(fd), scratch), data); err != nil {
+	f := os.NewFile(uintptr(fd), scratch)
+	if keep {
+		// Fchmod, unlike the open's mode, does not apply the umask.
+		if err := f.Chmod(perm); err != nil {
+			_ = f.Close()
+			_ = unix.Unlinkat(int(parent.Fd()), scratch, 0)
+			return &fs.PathError{Op: "chmod", Path: rel, Err: err}
+		}
+	}
+	if err := writeSyncClose(f, data); err != nil {
 		_ = unix.Unlinkat(int(parent.Fd()), scratch, 0)
 		return &fs.PathError{Op: "write", Path: rel, Err: err}
 	}

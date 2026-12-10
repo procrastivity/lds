@@ -15,9 +15,9 @@ import (
 	"github.com/procrastivity/lds/internal/templates"
 )
 
-// maxPageBytes is the largest page that Pages reads for a title, the
+// MaxPageBytes is the largest page that Pages reads for a title, the
 // limit that check also uses. A larger page is indexed by its file name.
-const maxPageBytes = 1 << 20
+const MaxPageBytes = 1 << 20
 
 // ReadmeName is the file name of a folder's README.
 const ReadmeName = "README.md"
@@ -90,7 +90,7 @@ func FeatureTitle(root *safefs.Root, rel, name string) (string, error) {
 // cannot be read as a page: too large, not a regular file, a symlink, or
 // not UTF-8.
 func readPage(root *safefs.Root, rel string) ([]byte, bool, error) {
-	data, err := root.ReadFile(rel, maxPageBytes)
+	data, err := root.ReadFile(rel, MaxPageBytes)
 	switch {
 	case errors.Is(err, safefs.ErrTooLarge), errors.Is(err, safefs.ErrNotRegular), errors.Is(err, safefs.ErrSymlink):
 		return nil, false, nil
@@ -115,11 +115,21 @@ func PageTitle(root *safefs.Root, rel, name string) (string, error) {
 	if !ok {
 		return fileTitle(name), nil
 	}
+	return TitleOf(data, name), nil
+}
+
+// TitleOf is PageTitle for a page that the caller has read: the text of
+// the first H1 of data, or the file name when data is not UTF-8, has no
+// H1, or has an H1 that is not usable as link text.
+func TitleOf(data []byte, name string) string {
+	if !utf8.Valid(data) {
+		return fileTitle(name)
+	}
 	h1, ok := markdown.Parse(string(data)).FirstH1()
 	if !ok || !usableTitle(h1) {
-		return fileTitle(name), nil
+		return fileTitle(name)
 	}
-	return h1, nil
+	return h1
 }
 
 func usableTitle(s string) bool {

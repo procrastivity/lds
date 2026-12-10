@@ -142,17 +142,40 @@ func (r *Root) CreateExclusive(rel string, data []byte) error {
 // old content or the new content, never a mix. It writes a scratch file in
 // the same folder, syncs it, renames it over rel, and then syncs the folder.
 // On any failure before the rename it removes the scratch file. The new file
-// has mode 0644 (before the umask); the old file's mode is not kept.
+// has mode 0644 (before the umask); the old file's mode is not kept. Use
+// ReplaceAtomicKeepMode to keep it.
 //
-// It overwrites whatever is at rel. Use it only for lds's own state files
-// under .lds/, and for a file that lds rendered and that still matches its
-// manifest entry (its bytes hash to the entry's rendered hash), such as a
-// README whose index a verb rebuilds. Never use it for a page that a
-// person may have changed.
+// It overwrites whatever is at rel. Use it, or ReplaceAtomicKeepMode, only
+// for:
+//   - lds's own state files under .lds/;
+//   - a file that lds rendered and that still matches its manifest entry
+//     (its bytes hash to the entry's rendered hash), such as a README
+//     whose index a verb rebuilds;
+//   - a page change that a verb makes on purpose and that the brief
+//     decides: `lds new appendix` adds a link to the appendix in its
+//     parent page (brief, decision 7). The verb reads the page, keeps all
+//     of its bytes, and adds only the link.
+//
+// Never use it for any other change to a page that a person may have
+// changed.
 //
 // The folders on the way must exist, and none may be a symlink. A symlink at
 // rel itself is not followed: the rename replaces the link, not its target.
 func (r *Root) ReplaceAtomic(rel string, data []byte) error {
+	return r.replace(rel, data, false)
+}
+
+// ReplaceAtomicKeepMode is ReplaceAtomic, but when rel is a regular file
+// the new file gets its permission bits (the umask does not apply to
+// them). When rel does not exist, or is not a regular file, the new file
+// has mode 0644 (before the umask). The owner and the group are not kept:
+// the new file belongs to the user that runs lds. The rules of
+// ReplaceAtomic, on the files that it may replace, apply.
+func (r *Root) ReplaceAtomicKeepMode(rel string, data []byte) error {
+	return r.replace(rel, data, true)
+}
+
+func (r *Root) replace(rel string, data []byte, keepMode bool) error {
 	parts, err := components(rel)
 	if err != nil {
 		return err
@@ -160,7 +183,7 @@ func (r *Root) ReplaceAtomic(rel string, data []byte) error {
 	if len(parts) == 0 {
 		return &fs.PathError{Op: "replace", Path: rel, Err: ErrInvalidPath}
 	}
-	return r.replaceAtomic(rel, parts, data)
+	return r.replaceAtomic(rel, parts, data, keepMode)
 }
 
 // components splits rel into its path components. "" and "." are the root.

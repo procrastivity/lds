@@ -222,3 +222,30 @@ func TestFirstH1(t *testing.T) {
 		}
 	}
 }
+
+func TestATXHeading(t *testing.T) {
+	tests := []struct {
+		in    string
+		n     int
+		level int
+		text  string
+		ok    bool
+	}{
+		{"## Appendices\n", 1, 2, "Appendices", true},
+		{"   ## Closed ##  \n", 1, 2, "Closed", true},
+		{"# A\n\n### C\n", 3, 3, "C", true},
+		{"Text\n", 1, 0, "", false},
+		{"```\n## code\n```\n", 2, 0, "", false},
+		{"    ## indented code\n", 1, 0, "", false},
+		{"> ## quoted\n", 1, 0, "", false},
+		{"##nospace\n", 1, 0, "", false},
+		{"## A\n", 0, 0, "", false},
+		{"## A\n", 2, 0, "", false},
+	}
+	for _, tt := range tests {
+		level, text, ok := Parse(tt.in).ATXHeading(tt.n)
+		if level != tt.level || text != tt.text || ok != tt.ok {
+			t.Errorf("ATXHeading(%q, %d) = %d, %q, %v; want %d, %q, %v", tt.in, tt.n, level, text, ok, tt.level, tt.text, tt.ok)
+		}
+	}
+}

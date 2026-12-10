@@ -21,15 +21,14 @@ import (
 // verb is new's name in the messages of package scaffold.
 const verb = "new"
 
-// appendixKind is the kind that takes <page> <title>. It comes in a later
-// step of the new plan, so Run refuses it with CodeKind.
+// appendixKind is the kind that takes <page> <title>.
 const appendixKind = "appendix"
 
 // The codes of the failures that Run raises itself. Package scaffold
 // gives scaffold.CodeUnsafePath and scaffold.CodeTemplateInvalid, and
 // package project gives project.CodeManifestInvalid.
 const (
-	// CodeKind is an unknown kind, or one that lds new does not make yet.
+	// CodeKind is an unknown kind.
 	CodeKind = "validation.kind"
 	// CodeTitle is a title that is not one usable line, a title that gives
 	// no slug, or a --slug that is not valid.
@@ -75,9 +74,15 @@ const maxFileName = 255
 
 // Options are the arguments and flags of one run.
 type Options struct {
-	// Kind and Title are the two arguments.
+	// Kind and Title are the first and the last argument.
 	Kind  string
 	Title string
+	// Parent is the <page> argument of the appendix kind: a path to the
+	// parent page, absolute or relative to Cwd. Other kinds do not use it.
+	Parent string
+	// Cwd is the folder that a relative Parent starts from. "" is the
+	// process's current folder.
+	Cwd string
 	// Template is --template. TemplateSet tells whether the flag was
 	// given.
 	Template    string
@@ -117,14 +122,17 @@ type Result struct {
 	// Created is the page, relative to the root, with its sha256.
 	Created scaffold.Created `json:"created"`
 	Readme  Readme           `json:"readme"`
+	// Parent is the page that got a link to the new appendix. It is nil
+	// for the other kinds.
+	Parent *Parent `json:"parent,omitempty"`
 	// Manifest is scaffold.StatusCreated or scaffold.StatusUpdated.
 	Manifest string `json:"manifest"`
 }
 
 // Kinds returns the kinds that lds new makes, in the order of
-// templates.Kinds. The appendix kind is not in the list yet.
+// templates.Kinds.
 func Kinds() []string {
-	return slices.DeleteFunc(templates.Kinds(), func(k string) bool { return k == appendixKind })
+	return templates.Kinds()
 }
 
 // Run makes one page in proj. It checks every argument and flag, finds
@@ -135,6 +143,9 @@ func Kinds() []string {
 // README that it cannot update is kept, with a warning in the Result.
 // When the README or manifest write fails, the error names the page that
 // Run created, and the manifest records only what is on disk.
+//
+// The appendix kind makes an appendix of the page opts.Parent, and adds a
+// link to it in that page instead of a README index (see runAppendix).
 func Run(proj *project.Project, opts Options) (*Result, error) {
 	k, err := kind(opts.Kind)
 	if err != nil {
@@ -157,6 +168,9 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 		if date, err = pageDate(opts); err != nil {
 			return nil, err
 		}
+	}
+	if k.Place == templates.PlaceAppendix {
+		return runAppendix(proj, k, opts, slug, date)
 	}
 	cfg := proj.Config
 	dir, tmplName, err := place(cfg, k, opts)
@@ -250,17 +264,12 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 	}, nil
 }
 
-// kind returns the kind called name. An unknown kind, and the appendix
-// kind, are CodeKind failures that list the kinds.
+// kind returns the kind called name. An unknown kind is a CodeKind
+// failure that lists the kinds.
 func kind(name string) (templates.KindInfo, error) {
-	choose := "choose one of: " + strings.Join(Kinds(), ", ")
-	if name == appendixKind {
-		return templates.KindInfo{}, ldserr.New(CodeKind, fmt.Sprintf(
-			"lds new does not make the appendix kind yet; it will take <page> <title>; %s", choose))
-	}
 	k, ok := templates.Kind(name)
 	if !ok {
-		return templates.KindInfo{}, ldserr.New(CodeKind, fmt.Sprintf("unknown kind %q; %s", name, choose))
+		return templates.KindInfo{}, ldserr.New(CodeKind, fmt.Sprintf("unknown kind %q; choose one of: %s", name, strings.Join(Kinds(), ", ")))
 	}
 	return k, nil
 }
