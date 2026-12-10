@@ -171,15 +171,15 @@ func TestShape_ManifestListsScan(t *testing.T) {
 			if v.Kind != "plumbing" || v.Usage != "[<path>...]" {
 				t.Fatalf("shape scan = %+v", v)
 			}
-		case "shape validate", "shape extract":
+		case "shape validate", "shape extract", "shape close":
 			found[v.Name] = true
 			if v.Kind != "plumbing" {
 				t.Fatalf("%s = %+v", v.Name, v)
 			}
 		}
 	}
-	if !found["shape scan"] || !found["shape validate"] || !found["shape extract"] {
-		t.Fatalf("the manifest lists %v, want shape scan, shape validate and shape extract", found)
+	if !found["shape scan"] || !found["shape validate"] || !found["shape extract"] || !found["shape close"] {
+		t.Fatalf("the manifest lists %v, want shape scan, shape validate, shape extract and shape close", found)
 	}
 
 	// The parent alone prints its help and exits 0.
@@ -437,5 +437,147 @@ func TestShapeExtract_Findings(t *testing.T) {
 	}
 	if e := parseErrorEnvelope(t, j.stderr); e.Error.Code != "shape.findings-present" {
 		t.Fatalf("code = %q", e.Error.Code)
+	}
+}
+
+type shapeClosePayload struct {
+	SchemaVersion   int      `json:"schemaVersion"`
+	Root            string   `json:"root"`
+	Deleted         []string `json:"deleted"`
+	ManifestEntries []string `json:"manifestEntries"`
+	Readmes         []struct {
+		Path   string   `json:"path"`
+		Status string   `json:"status"`
+		Pages  []string `json:"pages"`
+	} `json:"readmes"`
+	Workspace string `json:"workspace"`
+	Links     []struct {
+		Page   string `json:"page"`
+		Line   int    `json:"line"`
+		Source string `json:"source"`
+	} `json:"links"`
+}
+
+// TestShapeClose walks the whole route: init, a source, scan, entries,
+// extract, close and check.
+func TestShapeClose(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	initWrite(t, root, "engineering/specs/notes.md", "# Notes\n\n## Decision\nUse Go.\n\n## Login\nA user logs in.\n")
+	if r := runFrom(t, root, env, "shape", "scan", "engineering/specs/notes.md"); r.exitCode != 0 {
+		t.Fatalf("scan: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	shapeEntries(t, root, `entries:
+  - id: use-go
+    from:
+      - {file: engineering/specs/notes.md, lines: 3-4}
+    to: engineering/decisions/0001-use-go.md
+    title: Use Go
+    confidence: high
+    reason: chooses a language
+  - id: login
+    from:
+      - {file: engineering/specs/notes.md, lines: 6-7}
+    to: engineering/specs/login.md
+    confidence: medium
+    reason: describes a feature`, `excluded:
+  - {file: engineering/specs/notes.md, lines: 1, reason: the old title}`)
+
+	// close before extract: exit 3, nothing deleted.
+	early := runFrom(t, root, env, "shape", "close")
+	if early.exitCode != 3 || early.stdout != "" || !strings.Contains(early.stderr, "run lds shape extract first") {
+		t.Fatalf("close before extract: exit=%d stdout=%q stderr=%q", early.exitCode, early.stdout, early.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(root, "engineering", "specs", "notes.md")); err != nil {
+		t.Fatalf("a refused close deleted the source: %v", err)
+	}
+
+	if r := runFrom(t, root, env, "shape", "extract"); r.exitCode != 0 {
+		t.Fatalf("extract: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	// A reshaped page that links the source.
+	initWrite(t, root, "engineering/decisions/0001-use-go.md", "# Use Go\n\nUse Go, as the [notes](../specs/notes.md) say.\n")
+	if c := runFrom(t, root, env, "check"); strings.Contains(c.stdout, "link.broken") || strings.Contains(c.stdout, "index.") {
+		t.Fatalf("check before close: exit=%d stdout=%q", c.exitCode, c.stdout)
+	}
+
+	r := runFrom(t, root, env, "shape", "close")
+	want := "deleted engineering/specs/notes.md\nupdated engineering/specs/README.md\ndeleted .lds/shape/manifest.yaml\nremoved .lds/shape/\n"
+	if r.exitCode != 0 || r.stdout != want ||
+		r.stderr != "lds: shape close: engineering/decisions/0001-use-go.md:3: links to deleted engineering/specs/notes.md\n" {
+		t.Fatalf("close: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	for _, rel := range []string{"engineering/specs/notes.md", ".lds/shape"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); !os.IsNotExist(err) {
+			t.Fatalf("%s is still there: %v", rel, err)
+		}
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, "engineering", "specs", "README.md")); strings.Contains(string(data), "notes.md") {
+		t.Fatalf("the README still links the source:\n%s", data)
+	}
+
+	// check reports the link to the deleted source, and no index problem.
+	c := runFrom(t, root, env, "check")
+	if c.exitCode != 1 || !strings.Contains(c.stdout, "engineering/decisions/0001-use-go.md:3: error: link.broken:") || strings.Contains(c.stdout, "index.") {
+		t.Fatalf("check after close: exit=%d stdout=%q", c.exitCode, c.stdout)
+	}
+	if i := runFrom(t, root, env, "init"); i.exitCode != 0 || i.stdout != "lds init: already current\n" {
+		t.Fatalf("init: exit=%d stdout=%q stderr=%q", i.exitCode, i.stdout, i.stderr)
+	}
+
+	// A second close has no shape manifest.
+	again := runFrom(t, root, env, "shape", "close", "--json")
+	if e := parseErrorEnvelope(t, again.stderr); again.exitCode != 1 || again.stdout != "" || e.Error.Code != "not-found.shape-manifest" {
+		t.Fatalf("close again: exit=%d stdout=%q error=%+v", again.exitCode, again.stdout, e.Error)
+	}
+}
+
+// TestShapeClose_JSON checks the JSON payload, and a refusal on a
+// finding.
+func TestShapeClose_JSON(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	initWrite(t, root, "notes.md", "# Notes\nUse Go.\n")
+	if r := runFrom(t, root, env, "shape", "scan", "notes.md"); r.exitCode != 0 {
+		t.Fatalf("scan: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	shapeEntries(t, root, `entries:
+  - id: use-go
+    from:
+      - {file: notes.md, lines: 1-2}
+    to: engineering/specs/use-go.md
+    confidence: high
+    reason: a test`, "excluded: []")
+	if r := runFrom(t, root, env, "shape", "extract"); r.exitCode != 0 {
+		t.Fatalf("extract: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+
+	// A source edited after scan: the validate output, exit 3.
+	initWrite(t, root, "notes.md", "# Notes\nUse Go.\nLate.\n")
+	v := runFrom(t, root, env, "shape", "validate")
+	f := runFrom(t, root, env, "shape", "close")
+	if f.exitCode != 3 || f.stdout != v.stdout || !strings.Contains(f.stdout, "shape.source-stale") ||
+		!strings.Contains(f.stderr, "notes.md changed after lds shape scan, and deleting it would lose its changes") {
+		t.Fatalf("stale: exit=%d stdout=%q stderr=%q", f.exitCode, f.stdout, f.stderr)
+	}
+	fj := runFrom(t, root, env, "shape", "close", "--json")
+	var vp shapeValidatePayload
+	if err := json.Unmarshal([]byte(fj.stdout), &vp); err != nil || fj.exitCode != 3 || len(vp.Findings) != 1 {
+		t.Fatalf("stale --json: exit=%d err=%v stdout=%q", fj.exitCode, err, fj.stdout)
+	}
+	if e := parseErrorEnvelope(t, fj.stderr); e.Error.Code != "refusal.shape-open" {
+		t.Fatalf("code = %q", e.Error.Code)
+	}
+
+	initWrite(t, root, "notes.md", "# Notes\nUse Go.\n")
+	j := runFrom(t, root, env, "shape", "close", "--json")
+	var p shapeClosePayload
+	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil || j.exitCode != 0 || j.stderr != "" {
+		t.Fatalf("close --json: exit=%d err=%v stdout=%q stderr=%q", j.exitCode, err, j.stdout, j.stderr)
+	}
+	if p.SchemaVersion != 1 || p.Root != root || len(p.Deleted) != 1 || p.Deleted[0] != "notes.md" ||
+		p.ManifestEntries == nil || len(p.ManifestEntries) != 0 || len(p.Readmes) != 1 || p.Readmes[0].Status != "none" ||
+		p.Workspace != "removed" || p.Links == nil || len(p.Links) != 0 {
+		t.Fatalf("payload = %+v", p)
 	}
 }

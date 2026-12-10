@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 
@@ -42,7 +41,7 @@ const (
 // such as an appendices folder. The others are the scaffold.Index*
 // values.
 const (
-	ReadmeNone            = "none"
+	ReadmeNone            = scaffold.IndexNone
 	ReadmeUpdated         = scaffold.IndexUpdated
 	ReadmeCurrent         = scaffold.IndexCurrent
 	ReadmeKeptModified    = scaffold.IndexKeptModified
@@ -69,17 +68,9 @@ type Target struct {
 }
 
 // Readme is the README index of the new pages in one or more folders.
-type Readme struct {
-	// Path is the README, or "" when Status is ReadmeNone.
-	Path string `json:"path"`
-	// Status is one of the Readme* values.
-	Status string `json:"status"`
-	// Warning tells why the README was kept, or that it is missing, and
-	// how to link the pages. It is "" for the other statuses.
-	Warning string `json:"warning,omitempty"`
-	// Pages are the new pages that the index covers, in manifest order.
-	Pages []string `json:"pages"`
-}
+// Its Status is one of the Readme* values, and its Pages are in manifest
+// order.
+type Readme = scaffold.IndexResult
 
 // Result is the outcome of one run, and the --json payload.
 type Result struct {
@@ -183,7 +174,7 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 		res.Targets = append(res.Targets, target(t, StateCreated))
 	}
 
-	if res.Readmes, err = updateIndexes(w, proj.Config, pending); err != nil {
+	if res.Readmes, err = scaffold.UpdateIndexes(w, proj.Config, pending, scaffold.PagesAdded); err != nil {
 		return nil, w.Fail(err)
 	}
 
@@ -213,71 +204,4 @@ func targetExists(paths []string) error {
 	return ldserr.New(CodeTargetExists, fmt.Sprintf(
 		"%s %s with other bytes than lds shape extract writes, and lds shape extract never replaces a page; move or delete each one, or change its entry's to",
 		strings.Join(paths, ", "), be))
-}
-
-// group is the new pages of one README index, or of one folder that no
-// README indexes.
-type group struct {
-	readme  scaffold.Readme
-	folders []scaffold.Folder
-	indexed bool
-	pages   []string
-}
-
-// updateIndexes rebuilds the README index of each folder of the pages,
-// once for each folder, and adds each README's new entry to w.Entries.
-// A README that indexes several folders, such as the user README, gets
-// one update for each of them. Pages in a folder that no README indexes
-// give a ReadmeNone Readme for that folder.
-func updateIndexes(w *scaffold.Writer, cfg *project.Config, pages []string) ([]Readme, error) {
-	readmes := scaffold.Readmes(w.Root, cfg)
-	var groups []*group
-	byKey := map[string]*group{}
-	for _, p := range pages {
-		dir := path.Dir(p)
-		r, f, ok := scaffold.IndexOf(readmes, dir)
-		key := "dir:" + dir
-		if ok {
-			key = "readme:" + r.Path
-		}
-		g := byKey[key]
-		if g == nil {
-			g = &group{readme: r, indexed: ok}
-			byKey[key] = g
-			groups = append(groups, g)
-		}
-		if ok && !slices.ContainsFunc(g.folders, func(x scaffold.Folder) bool { return x.Dir == f.Dir }) {
-			g.folders = append(g.folders, f)
-		}
-		g.pages = append(g.pages, p)
-	}
-
-	// cur is the manifest with each README update so far, so that a
-	// second update of one README finds its new entry. w.Manifest stays
-	// as it was read, for WriteManifest.
-	cur := &project.Manifest{Version: w.Manifest.Version, Files: slices.Clone(w.Manifest.Files)}
-	out := make([]Readme, 0, len(groups))
-	for _, g := range groups {
-		if !g.indexed {
-			out = append(out, Readme{Status: ReadmeNone, Pages: g.pages})
-			continue
-		}
-		pageList := strings.Join(g.pages, ", ")
-		readme := Readme{Path: g.readme.Path, Pages: g.pages}
-		for _, f := range g.folders {
-			u, err := scaffold.UpdateIndex(w.Root, verb, cur, g.readme, f, pageList)
-			if err != nil {
-				return out, err
-			}
-			if readme.Status != ReadmeUpdated {
-				readme.Status, readme.Warning = u.Status, u.Warning
-			}
-			if u.Status == ReadmeUpdated {
-				cur.Merge([]project.Entry{u.Entry})
-				w.Entries = append(w.Entries, u.Entry)
-			}
-		}
-		out = append(out, readme)
-	}
-	return out, nil
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/iostreams"
 	"github.com/procrastivity/lds/internal/shape"
+	closeverb "github.com/procrastivity/lds/internal/verbs/shape/close"
 	"github.com/procrastivity/lds/internal/verbs/shape/extract"
 	"github.com/procrastivity/lds/internal/verbs/shape/scan"
 	"github.com/procrastivity/lds/internal/verbs/shape/validate"
@@ -23,7 +24,8 @@ their lines that go into each page or stay out.
 
 lds shape scan records the source files. lds shape validate checks the
 manifest's coverage, ranges and targets. lds shape extract writes the
-pages from the ranges.
+pages from the ranges. After the extract and reshape commits, lds shape
+close deletes the sources and the shape manifest.
 
 lds shape alone prints this help. An unknown subcommand is a usage
 error.`
@@ -37,7 +39,8 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 		Long:  long(),
 		Example: `  lds shape scan notes.md
   lds shape validate
-  lds shape extract`,
+  lds shape extract
+  lds shape close`,
 		// NoArgs and a RunE that prints the help make an unknown
 		// subcommand a usage error. Without a RunE, Cobra prints the help
 		// for it and exits 0.
@@ -49,5 +52,6 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 	cmd.AddCommand(scan.Command(streams))
 	cmd.AddCommand(validate.Command(streams))
 	cmd.AddCommand(extract.Command(streams))
+	cmd.AddCommand(closeverb.Command(streams))
 	return cmd
 }

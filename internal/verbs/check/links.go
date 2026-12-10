@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/procrastivity/lds/internal/markdown"
+	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 )
 
@@ -159,14 +160,60 @@ func localTarget(source, target string) (candidate, fragment string, hasFragment
 // fragments dropped. Undefined references and skipped links name no path.
 func linkedPaths(source string, p *markdown.Page) map[string]bool {
 	out := map[string]bool{}
+	for _, l := range localLinks(source, p) {
+		out[l.Target] = true
+	}
+	return out
+}
+
+// LocalLink is one link on a page whose target is a path below the
+// project root.
+type LocalLink struct {
+	// Page is the page that holds the link, relative to the root.
+	Page string
+	// Line is the link's 1-based line on Page.
+	Line int
+	// Target is the linked path, relative to the root, with the fragment
+	// dropped. It need not exist.
+	Target string
+}
+
+// localLinks returns the links of page source whose target is a local
+// path, in the page's order. Undefined references and skipped links are
+// not in it.
+func localLinks(source string, p *markdown.Page) []LocalLink {
+	var out []LocalLink
 	links, _ := p.Links()
 	for _, l := range links {
 		if l.Kind == markdown.Undefined {
 			continue
 		}
 		if candidate, _, _, code, _ := localTarget(source, l.Target); code == "" {
-			out[candidate] = true
+			out = append(out, LocalLink{Page: source, Line: l.Line, Target: candidate})
 		}
 	}
 	return out
+}
+
+// LocalLinks lists the local links of the pages that lds check examines:
+// the root README.md, and every .md file below the track roots and the
+// layer folders that the config moves outside them. The pages are in
+// path order. A page that lds check skips, such as a symlink, gives no
+// link. lds shape close uses it to find the links to a deleted source.
+func LocalLinks(root *safefs.Root, cfg *project.Config) ([]LocalLink, error) {
+	ps, err := scanPages(NewReport(root.Path()), root, cfg)
+	if err != nil {
+		return nil, err
+	}
+	var out []LocalLink
+	for _, rel := range ps.scanned {
+		p, err := ps.get(rel)
+		if err != nil {
+			return nil, err
+		}
+		if p.parsed != nil {
+			out = append(out, localLinks(rel, p.parsed)...)
+		}
+	}
+	return out, nil
 }

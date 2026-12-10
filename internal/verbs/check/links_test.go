@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/safefs"
 )
 
 // runFixture copies testdata/<name> to a temp dir, lets prepare change it,
@@ -157,5 +159,44 @@ func TestScanRoots(t *testing.T) {
 	}
 	if got, want := scanRoots(cfg), []string{"docs", "engineering", "features"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("scanRoots = %v, want %v", got, want)
+	}
+}
+
+// TestLocalLinks checks the links that lds shape close reads: the pages
+// that check scans, in path order, with the local targets and no
+// fragment. A page outside the tracks gives no link.
+func TestLocalLinks(t *testing.T) {
+	proj, err := project.Open(filepath.Join("testdata", "links"), filepath.Join("testdata", "links"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := safefs.New(proj.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, err := LocalLinks(root, proj.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []LocalLink{
+		{"README.md", 3, "engineering"},
+		{"README.md", 3, "engineering/decisions/0001-use-lds.md"},
+		{"README.md", 4, "evidence/notes.md"},
+	}
+	if len(links) < len(want) || !reflect.DeepEqual(links[:len(want)], want) {
+		t.Fatalf("links = %+v", links)
+	}
+	pages := map[string]bool{}
+	for _, l := range links {
+		pages[l.Page] = true
+		if strings.Contains(l.Target, "#") {
+			t.Errorf("link %+v keeps its fragment", l)
+		}
+	}
+	if pages["evidence/notes.md"] || !pages["engineering/product/vision.md"] {
+		t.Fatalf("pages = %v", pages)
+	}
+	if !slices.Contains(links, LocalLink{"engineering/product/vision.md", 5, "engineering/product/nope.md"}) {
+		t.Fatal("the broken link of vision.md is not listed")
 	}
 }

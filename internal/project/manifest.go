@@ -221,3 +221,13 @@ func (m *Manifest) Merge(entries []Entry) bool {
 	}
 	return changed
 }
+
+// Remove takes the entry for path out of m. It reports whether m had one.
+func (m *Manifest) Remove(path string) bool {
+	i := slices.IndexFunc(m.Files, func(f Entry) bool { return f.Path == path })
+	if i < 0 {
+		return false
+	}
+	m.Files = slices.Delete(m.Files, i, i+1)
+	return true
+}
