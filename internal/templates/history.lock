@@ -5,6 +5,13 @@
 # Never remove a line. When a template changes, keep this line, copy the
 # old bytes to history/<old sha256>, and add a line for the new hash. The
 # tests in this package check all three.
+templates/adr-madr-full.md a6aa7e114721e1c842b9214ea746a62a1408bc35c170d275ecb4177b4a98536d
+templates/adr-madr-minimal.md 085d6dfff6ec0608d83ca986baba810c597285d1c1f28c89bdf61cc38c4d6ed0
+templates/adr-y-statement.md 5279d7393bdaa208aca510fac014fc4d8ba37c8bac955e702e5ad3f19379c22c
+templates/prd-epic-based.md ca32f4d0a4fb02b0aaedc5dd86499392bdcc8048ba956ba89fb68aa71dc0250d
+templates/prd-lean.md 51bc1c68140f2d6f9fe1101a1f3a8df9c4c5eb767920a6aba33665369b57127b
+templates/product-comparison.md 1fde393de5cee7365e2bee0c7b8e8363126770088b842005cd8c2a50ab63649a
+templates/product-roadmap.md 59a3dce43905cf5acdfda225cd6deb1f336e9452250c8fb59034de097ccbdc5d
 templates/readme-architecture.md 3dff1d44a8dbcb62da5e610379ba76e4ae868e3bd4ca20887d0ec198b5e9af9d
 templates/readme-behaviors.md 5360e9cc6acafe3b2b733aae2ffc1b2e999a32b0327702e664e56e03cf7111f0
 templates/readme-decisions.md 873d4c54ac67f07317a6e2e94e9de5fcda54c4b2f4e204a09eddeb09dfd071d3
