@@ -1,0 +1,11 @@
+version: 1
+tracks:
+  engineering: eng
+layers:
+  decisions: {template: adr-madr-minimal}
+  product: skip
+  architecture: skip
+  specs: skip
+  reference: skip
+  behaviors: {template: behaviors-gherkin, path: features}
+  implementation: skip
