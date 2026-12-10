@@ -128,3 +128,38 @@ whether `check` treats a root page differently.
 
 **Source.** `internal/verbs/init`, from step 5 of the
 [init plan](init-plan.md).
+
+## `check` misses three index problems
+
+`check` does not report three index problems. A trial of `init` and
+`check` on a copy of a real project found two of them. Step 6 of the
+[init plan](init-plan.md) found the third:
+
+- **Layer folders that no index links.** `init` keeps an existing
+  engineering README and creates the layer READMEs. When the kept README
+  does not link the layer folders, nothing links them. The index rule
+  covers pages only. Example: an `engineering/README.md` that holds only
+  `# Eng`, then `lds init`, then `lds check`, gives 0 findings.
+- **Pages in the user-track type folders.** A page such as
+  `docs/reference/usage.md`, with no `docs/reference/README.md` and no
+  link from `docs/README.md`, gives no `index.*` finding. The index rule
+  covers only the track roots and the engineering layer folders.
+- **A README that differs from its manifest entry.** `init` keeps an
+  existing README and does not compare it with the `rendered` hash in
+  `.lds/manifest.yaml`. So a README that a person or a hook changed passes
+  `make docs-check`. A deleted README in a layer folder with no pages also
+  gives no `check` finding. Only `init` catches it, because it creates the
+  file again. Decision 2 of the [restart brief](restart-brief.md) already
+  gives `check` the job of reporting stale manifest entries.
+
+Decide which of these `check` reports, and at which severity. For the
+first one, `init` could also say when it keeps a root README that does not
+link the folders it created.
+
+## Small output and text fixes
+
+- `check` prints line `0` for a finding on a folder or a whole page
+  (`path:0: …`). Some editors and quickfix parsers handle line 0 badly.
+  Leave the line out, or use 1.
+- The engineering README's authority order always lists Behaviors, also
+  when the config skips that layer. Decide whether `init` leaves it out.
