@@ -202,8 +202,13 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 	if guidance == 0 {
 		t.Errorf("%s gives no content.guidance finding; a page template needs guidance", pagePath)
 	}
-	if len(report.Skipped) != 0 {
-		t.Errorf("skipped: %+v", report.Skipped)
+	// A template may keep a fixed external link from its source (arc42's
+	// "Based on" line). check does not fetch it, so it is a skip, not a
+	// finding. Every other skip fails the test.
+	for _, s := range report.Skipped {
+		if s.Path != pagePath || s.Code != "link.external" {
+			t.Errorf("skipped: %s:%d: %s: %s", s.Path, s.Line, s.Code, s.Reason)
+		}
 	}
 	if !strings.HasPrefix(string(page), "# ") {
 		t.Errorf("the rendered page does not start with an H1")

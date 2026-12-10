@@ -77,18 +77,13 @@ func TestOptions_Copy(t *testing.T) {
 	}
 }
 
-// TestUnported pins the page templates that have no file yet: 9 layer
-// templates and 6 fixed templates. Step 4 of the `new` plan ports them,
-// so this list shrinks to empty. See
+// TestUnported pins the page templates that have no file yet: 6 fixed
+// templates, which are the 4 user-track templates, the root README and the
+// appendix. Step 4 of the `new` plan ports them, so this list shrinks to empty. See
 // engineering/implementation/backlog.md, item "Port the page templates".
 // When you port one, remove it here.
 func TestUnported(t *testing.T) {
 	want := []string{
-		"architecture-c4-lite", "architecture-arc42",
-		"spec-feature", "spec-rfc",
-		"reference-cli", "reference-config", "reference-error-catalog",
-		"behavior-gherkin",
-		"implementation-tech-stack",
 		"user-getting-started", "user-guide", "user-explanation", "user-reference",
 		"root-readme",
 		"appendix",
