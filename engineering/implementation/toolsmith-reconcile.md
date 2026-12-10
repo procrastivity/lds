@@ -224,7 +224,7 @@ help text of `check` says so.
 
 The init plan adds two readers that read project assets:
 
-- **`asset` (plan item M, step 4).** It uses the same walk-up as `check`.
+- **`asset` ([plan item M](init-plan.md), step 4).** It uses the same walk-up as `check`.
   A missing project is not a refusal: `asset` then resolves without the
   project layer, through `ResolveIn("", name)`.
 - **`init` (plan item L, step 5).** Its root is `--project-root` when it
