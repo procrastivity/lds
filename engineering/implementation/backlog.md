@@ -4,91 +4,46 @@ This page lists deferred work. Each item gives enough detail that a later
 session can pick it up alone, without the other items. An item leaves this
 page when its work merges.
 
-## Port the page templates
+## The ADR change policy goes into the skill
 
-The [new plan](new-plan.md) settles the open questions of this item, in
-its items A and E.
+lds-old's `templates/adr-policy.md` gives the ADR change policy: the
+status values, and when to amend, supersede or extend an ADR. The three lds-old ADR templates started with the same policy in an HTML
+comment. The port removed that comment (item E6 of the
+[new plan](new-plan.md)), so no lds file gives the policy now.
 
-The [init plan](init-plan.md) ships only the README templates. Its step 3
-adds a catalog in `internal/templates`. The catalog names every selectable
-page template, and a test pins the names that have no template file
-yet. This item ports them.
+Put the policy in the skill's guide for page creation, with the rule for
+ADR numbers from item C of the new plan: never use a number again.
 
-**Source.** lds-old has 17 files in
-`content/simensen/layered-documentation-system/templates/`. 16 of them are
-page templates:
+## `check` scans `.feature` files
 
-- decisions: `adr-madr-minimal.md`, `adr-y-statement.md`, `adr-madr-full.md`;
-- product: `prd-lean.md`, `prd-epic-based.md`, `product-comparison.md`,
-  `product-roadmap.md`;
-- architecture: `architecture-c4-lite.md`, `architecture-arc42.md`;
-- specs: `spec-feature.md`, `spec-rfc.md`;
-- reference: `reference-cli.md`, `reference-config.md`,
-  `reference-error-catalog.md`;
-- behaviors: `behavior-gherkin.feature`;
-- implementation: `implementation-tech-stack.md`.
+`lds new behavior` writes `<slug>.feature` in the behaviors folder, and the
+behaviors README index lists `.feature` files. `check` scans `.md` files
+only. So a `.feature` page that no README links gives no `index.*`
+finding, and the `# lds:` guidance in it gives no `content.guidance`
+finding.
 
-The 17th file, `adr-policy.md`, is a policy page, not a template. Do not
-port it as a template.
+Decide which index and content rules apply to a `.feature` file, and add
+them to `check`.
 
-The source is not uniform:
+**Source.** Item F of the [new plan](new-plan.md).
 
-- `behavior-gherkin.feature` is Gherkin, not Markdown. Its guidance is in
-  `#` comments.
-- Most templates use `{snake_case}` placeholders. `product-comparison.md`
-  and `product-roadmap.md` use `{PROJECT_NAME}` and `{Title Case}`
-  placeholders, such as `{Alternative 1}`. Some templates also use
-  free-text placeholders, such as `{brief title}` in the ADR templates.
-- The three ADR templates start with an HTML comment that gives the ADR
-  change policy.
+## Fixed page names as skill guidance
 
-**Target.** Each template becomes plain Markdown under
-`assets/templates/`, with `{{name}}` placeholders and `<!-- lds: … -->`
-guidance comments. This is item C of the
-[first-steps plan](first-steps-plan.md) and item I of the init plan. Give
-each placeholder a `{{snake_case}}` name. Add each template to
-`internal/templates/history.lock` (init plan item H).
+lds-old used fixed file names for some pages, such as `vision.md`,
+`tech-stack.md`, `cli.md` and `comparison.md`. `lds new` makes the file
+name from the title, and `--slug` sets another name (item A of the
+[new plan](new-plan.md)). Put the lds-old names in the skill as guidance,
+so that an agent passes the usual `--slug` for these pages.
 
-**User-track templates.** Port the five templates from decision 11 of the
-[restart brief](restart-brief.md). They come from the rules in lds-old
-`migrate-to-two-track.md`:
+## The parent's manifest entry after `new appendix`
 
-- `getting-started`, `guide` and `explanation`: headings and guidance. A
-  missing fact is a `TODO:` stub, never an invented fact.
-- `reference`: a short narrative summary, with no full flag or variable
-  tables. It ends with a `**Full detail**` link into the engineering
-  reference.
-- `readme`: the root README signpost. Its sections, in this order: intro,
-  Install, Quick Start, What you get, Documentation (links to both
-  tracks), Development, License. The target is about 80 lines.
+`lds new appendix` adds a link line to the parent page, and does not change
+the parent's manifest entry (item G of the [new plan](new-plan.md)). So
+when lds rendered the parent, the parent no longer matches the `rendered`
+hash of its entry.
 
-Each user-track type has one template, with no alternatives.
-
-**Open questions.** Settle these before the port:
-
-- lds-old let a user select "Both" for Specs, and a combination for
-  Reference. The config holds one template for each layer. Decide whether
-  a layer can hold more than one template, or whether `new` takes a kind
-  for each page.
-- The product extras, `comparison` and `roadmap`, are extra page kinds,
-  not selections. Decide how the catalog and `new` name them.
-- Decide how lds handles a `.feature` page: `check` scans `.md` files only.
-
-**Done when** every catalog entry has a template file, and the pinned list
-of unported names in `internal/templates` is empty.
-
-## `new` updates a README's index and its manifest entry
-
-The [new plan](new-plan.md) settles this item, in its item F.
-
-`init` records the `{{index}}` variable of each README in
-`.lds/manifest.yaml` (init plan item J and step 5). The manifest entry also
-holds the `rendered` hash. When `new` adds a link to a README, the README
-no longer matches its `rendered` hash.
-
-Decide how `new` updates the recorded `vars` and the `rendered` hash. Keep
-this rule true: `render(template, vars)` rebuilds the file exactly. Also
-decide what `new` does when a person changed the README by hand.
+Decide how lds records this change: update the entry, mark it, or let
+`check` accept it.
 
 ## Override templates as merge bases
 
