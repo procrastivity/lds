@@ -1,4 +1,4 @@
-package initverb
+package scaffold
 
 import (
 	"errors"
@@ -14,21 +14,22 @@ import (
 	"github.com/procrastivity/lds/internal/templates"
 )
 
-// maxPageBytes is the largest page init reads for a title, the limit that
-// check also uses. A larger page is indexed by its file name.
+// maxPageBytes is the largest page that Pages reads for a title, the
+// limit that check also uses. A larger page is indexed by its file name.
 const maxPageBytes = 1 << 20
 
-const readmeName = "README.md"
+// ReadmeName is the file name of a folder's README.
+const ReadmeName = "README.md"
 
-// pages returns the index entries of the folder dir: one for each regular
+// Pages returns the index entries of the folder dir: one for each regular
 // .md file directly in it, except README.md and hidden files, the pages
 // that check's index rule asks the folder's README to link. Each File is
 // prefix joined with the file name. A folder that does not exist, or that
 // is a symlink, has no pages; symlinks in the folder are not listed.
-func pages(root *safefs.Root, dir, prefix string) ([]templates.Entry, error) {
+func Pages(root *safefs.Root, dir, prefix string) ([]templates.Entry, error) {
 	des, err := root.ReadDir(dir)
 	switch {
-	case isNotExist(err), errors.Is(err, safefs.ErrSymlink):
+	case IsNotExist(err), errors.Is(err, safefs.ErrSymlink):
 		return nil, nil
 	case err != nil:
 		return nil, err
@@ -36,11 +37,11 @@ func pages(root *safefs.Root, dir, prefix string) ([]templates.Entry, error) {
 	var out []templates.Entry
 	for _, de := range des {
 		name := de.Name()
-		if strings.HasPrefix(name, ".") || name == readmeName || !de.Type().IsRegular() ||
+		if strings.HasPrefix(name, ".") || name == ReadmeName || !de.Type().IsRegular() ||
 			!strings.HasSuffix(strings.ToLower(name), ".md") {
 			continue
 		}
-		title, err := pageTitle(root, path.Join(dir, name), name)
+		title, err := PageTitle(root, path.Join(dir, name), name)
 		if err != nil {
 			return nil, err
 		}
@@ -49,12 +50,12 @@ func pages(root *safefs.Root, dir, prefix string) ([]templates.Entry, error) {
 	return out, nil
 }
 
-// pageTitle is the index title of the page rel: the text of its first H1.
+// PageTitle is the index title of the page rel: the text of its first H1.
 // It falls back to the file name when the page has no H1, cannot be read
 // as a page, or has an H1 that would not stay one link in the index (a
 // "[", "]" or backslash) or that check would report (a placeholder or a
 // guidance comment).
-func pageTitle(root *safefs.Root, rel, name string) (string, error) {
+func PageTitle(root *safefs.Root, rel, name string) (string, error) {
 	data, err := root.ReadFile(rel, maxPageBytes)
 	switch {
 	case errors.Is(err, safefs.ErrTooLarge), errors.Is(err, safefs.ErrNotRegular), errors.Is(err, safefs.ErrSymlink):
@@ -91,9 +92,9 @@ func layerTitle(layer string) string {
 	return strings.ToUpper(layer[:1]) + layer[1:]
 }
 
-// relDir returns the path of to relative to from, two clean relative paths
+// RelDir returns the path of to relative to from, two clean relative paths
 // with forward slashes below the same root.
-func relDir(from, to string) string {
+func RelDir(from, to string) string {
 	f, t := strings.Split(from, "/"), strings.Split(to, "/")
 	n := 0
 	for n < len(f) && n < len(t) && f[n] == t[n] {
@@ -110,23 +111,23 @@ func relDir(from, to string) string {
 	return strings.Join(parts, "/")
 }
 
-// layerList is the engineering README's VarLayers value: a link to each
+// LayerList is the engineering README's VarLayers value: a link to each
 // used layer folder, relative to the engineering root, in display order.
-func layerList(cfg *project.Config) string {
+func LayerList(cfg *project.Config) string {
 	var entries []templates.Entry
 	for _, l := range cfg.Layers {
 		if l.Skip {
 			continue
 		}
 		entries = append(entries, templates.Entry{
-			File:  relDir(cfg.Tracks.Engineering, cfg.LayerDir(l)) + "/",
+			File:  RelDir(cfg.Tracks.Engineering, cfg.LayerDir(l)) + "/",
 			Title: layerTitle(l.Name),
 		})
 	}
 	return templates.LayerList(entries)
 }
 
-// isNotExist reports a missing path, including a path through a file.
-func isNotExist(err error) bool {
+// IsNotExist reports a missing path, including a path through a file.
+func IsNotExist(err error) bool {
 	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
 }
