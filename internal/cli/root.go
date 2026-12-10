@@ -16,6 +16,7 @@ import (
 	initverb "github.com/procrastivity/lds/internal/verbs/init"
 	installverb "github.com/procrastivity/lds/internal/verbs/install"
 	manifestverb "github.com/procrastivity/lds/internal/verbs/manifest"
+	newverb "github.com/procrastivity/lds/internal/verbs/new"
 	uninstallverb "github.com/procrastivity/lds/internal/verbs/uninstall"
 	versionverb "github.com/procrastivity/lds/internal/verbs/version"
 )
@@ -56,7 +57,7 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 
 	root.PersistentFlags().Bool("json", false, "emit the success payload as one JSON value")
 	root.PersistentFlags().BoolP("verbose", "v", false, "extra diagnostic lines on stderr")
-	root.PersistentFlags().String("project-root", "", "name the project root: the folder whose documents check reads and init sets up, and whose .lds/assets/ overrides shipped assets")
+	root.PersistentFlags().String("project-root", "", "name the project root: the folder whose documents check reads, init sets up and new writes into, and whose .lds/assets/ overrides shipped assets")
 
 	root.AddCommand(versionverb.Command(streams, build))
 	root.AddCommand(manifestverb.Command(streams, build, root))
@@ -70,6 +71,7 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 	root.AddCommand(checkverb.Command(streams))
 	root.AddCommand(assetverb.Command(streams))
 	root.AddCommand(initverb.Command(streams))
+	root.AddCommand(newverb.Command(streams))
 
 	return root
 }
