@@ -1,0 +1,219 @@
+package scaffold
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/templates"
+	assetverb "github.com/procrastivity/lds/internal/verbs/asset"
+)
+
+// Status values of a manifest write. A verb's result can use them too.
+const (
+	StatusCreated = "created"
+	StatusCurrent = "current"
+	StatusUpdated = "updated"
+)
+
+// Created is one file that a verb created, with the sha256 of its bytes in
+// lowercase hex.
+type Created struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+// Readme is one README that a verb renders.
+type Readme struct {
+	// Path is the README, relative to the root.
+	Path     string
+	Template templates.Readme
+	// Folders lists the folders whose page index the README holds, one
+	// for each index variable. Readmes fills it.
+	Folders []Folder
+	// Values returns the value of each variable that the verb can fill
+	// for this README.
+	Values func() (map[string]string, error)
+}
+
+// Pending is a file to create: its bytes and its manifest entry.
+type Pending struct {
+	Data  []byte
+	Entry project.Entry
+}
+
+// RenderReadme resolves r's template through the asset chain, so a
+// project or user override applies. Then it renders the template with
+// exactly the template's variables. A placeholder that r has no value for
+// is a CodeTemplateInvalid failure. verb is the verb's name, such as
+// "init".
+func RenderReadme(rootPath, verb string, r Readme) (Pending, error) {
+	resolved, err := assetverb.Resolve(rootPath, r.Template.Asset)
+	if err != nil {
+		return Pending{}, err
+	}
+	tmpl := resolved.Bytes()
+	where := r.Template.Asset
+	if resolved.Path != "" {
+		where += " (" + resolved.Path + ")"
+	}
+	names, err := templates.Placeholders(tmpl)
+	if err != nil {
+		return Pending{}, ldserr.New(CodeTemplateInvalid, fmt.Sprintf("%s: %s", where, strings.TrimPrefix(err.Error(), "template: ")))
+	}
+	values, err := r.Values()
+	if err != nil {
+		return Pending{}, err
+	}
+	vars := map[string]string{}
+	var unknown []string
+	for _, name := range names {
+		v, ok := values[name]
+		if !ok {
+			unknown = append(unknown, fmt.Sprintf("{{%s}}", name))
+			continue
+		}
+		vars[name] = v
+	}
+	if len(unknown) > 0 {
+		known := slices.Sorted(func(yield func(string) bool) {
+			for k := range values {
+				if !yield("{{" + k + "}}") {
+					return
+				}
+			}
+		})
+		return Pending{}, ldserr.New(CodeTemplateInvalid, fmt.Sprintf("%s: lds %s has no value for %s; this README takes %s",
+			where, verb, strings.Join(unknown, ", "), strings.Join(known, ", ")))
+	}
+	out, err := templates.Render(tmpl, vars)
+	if err != nil {
+		return Pending{}, fmt.Errorf("%s: rendering %s: %w", verb, where, err)
+	}
+	return Pending{Data: out, Entry: project.Entry{
+		Path:     r.Path,
+		Asset:    r.Template.Asset,
+		Source:   resolved.Source.String(),
+		Template: project.HashPrefix + templates.Hash(tmpl),
+		Vars:     vars,
+		Rendered: project.HashPrefix + templates.Hash(out),
+	}}, nil
+}
+
+// Writer creates files below the root, and records each one that it
+// creates. It adds the manifest entries of the files that it creates to
+// the manifest.
+type Writer struct {
+	Root *safefs.Root
+	// Verb is the verb's name, such as "init", for the messages.
+	Verb string
+	// Manifest is the project manifest, as LoadManifest returns it.
+	Manifest *project.Manifest
+	// ManifestPresent tells whether .lds/manifest.yaml exists.
+	ManifestPresent bool
+	// ManifestStatus is the manifest's status: StatusCreated,
+	// StatusUpdated or StatusCurrent. It is empty until the caller or Fail
+	// sets it. Fail writes the manifest only while it is empty.
+	ManifestStatus string
+	// Created lists the files created, in the order the Writer wrote them.
+	Created []Created
+	// Kept lists the files that CreateFile found there already.
+	Kept []string
+	// Entries holds the manifest entries of the files created so far.
+	Entries []project.Entry
+}
+
+// Create makes rel's folder and creates rel with data.
+func (w *Writer) Create(rel string, data []byte) error {
+	if err := w.Root.MkdirAll(path.Dir(rel)); err != nil {
+		return WriteError(w.Verb, rel, err)
+	}
+	if err := w.Root.CreateExclusive(rel, data); err != nil {
+		return WriteError(w.Verb, rel, err)
+	}
+	w.Created = append(w.Created, Created{Path: rel, SHA256: templates.Hash(data)})
+	return nil
+}
+
+// CreateFile creates a pending file and records its manifest entry. A
+// file that appeared since the plan was made is kept as is.
+func (w *Writer) CreateFile(p Pending) error {
+	err := w.Create(p.Entry.Path, p.Data)
+	var lerr *ldserr.Error
+	switch {
+	case err == nil:
+		w.Entries = append(w.Entries, p.Entry)
+		return nil
+	case !errors.As(err, &lerr) && errors.Is(err, fs.ErrExist):
+		w.Kept = append(w.Kept, p.Entry.Path)
+		return nil
+	default:
+		return err
+	}
+}
+
+// WriteManifest adds the entries to the manifest and writes it. It uses
+// CreateExclusive for a new file and ReplaceAtomic for an existing one.
+// It does not write when the entries are there already. It returns the
+// manifest's status.
+func (w *Writer) WriteManifest() (string, error) {
+	if !w.Manifest.Merge(w.Entries) {
+		return StatusCurrent, nil
+	}
+	data, err := w.Manifest.Encode()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", w.Verb, err)
+	}
+	if !w.ManifestPresent {
+		if err := w.Create(project.ManifestFile, data); err != nil {
+			return "", err
+		}
+		return StatusCreated, nil
+	}
+	if err := w.Root.ReplaceAtomic(project.ManifestFile, data); err != nil {
+		return "", WriteError(w.Verb, project.ManifestFile, err)
+	}
+	return StatusUpdated, nil
+}
+
+// Fail is the error path of a write. It records the files created so far
+// in the manifest when it can. It does this once: it does not retry a
+// failed manifest write. It sets ManifestStatus, sorts Kept, and returns
+// an error that names every file created before the failure.
+func (w *Writer) Fail(cause error) error {
+	var notes []string
+	if len(w.Entries) > 0 && w.ManifestStatus == "" {
+		w.ManifestStatus = StatusCurrent
+		if status, err := w.WriteManifest(); err != nil {
+			notes = append(notes, fmt.Sprintf("%s was not written: %v", project.ManifestFile, err))
+		} else {
+			w.ManifestStatus = status
+		}
+	}
+	if w.ManifestStatus == "" {
+		w.ManifestStatus = StatusCurrent
+	}
+	slices.Sort(w.Kept)
+	if len(w.Created) > 0 {
+		paths := make([]string, len(w.Created))
+		for i, c := range w.Created {
+			paths[i] = c.Path
+		}
+		notes = append(notes, "created before the failure: "+strings.Join(paths, ", "))
+	}
+	if len(notes) == 0 {
+		return cause
+	}
+	suffix := "; " + strings.Join(notes, "; ")
+	var lerr *ldserr.Error
+	if errors.As(cause, &lerr) {
+		return ldserr.New(lerr.Code, lerr.Message+suffix)
+	}
+	return fmt.Errorf("%w%s", cause, suffix)
+}

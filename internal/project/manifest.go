@@ -1,4 +1,4 @@
-package initverb
+package project
 
 import (
 	"bytes"
@@ -13,12 +13,11 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/procrastivity/lds/internal/ldserr"
-	"github.com/procrastivity/lds/internal/project"
 )
 
 // ManifestFile is the project manifest's path below the root (brief,
 // decision 2).
-const ManifestFile = project.MarkerDir + "/manifest.yaml"
+const ManifestFile = MarkerDir + "/manifest.yaml"
 
 // ManifestVersion is the only manifest schema version this build reads
 // and writes.
@@ -87,7 +86,7 @@ func ParseManifest(file string, data []byte) (*Manifest, error) {
 	seen := map[string]bool{}
 	for i, e := range m.Files {
 		where := fmt.Sprintf("files[%d]", i)
-		if err := project.CheckPath(where+".path", e.Path); err != nil {
+		if err := CheckPath(where+".path", e.Path); err != nil {
 			return nil, fail("%v", err)
 		}
 		if seen[e.Path] {
@@ -113,7 +112,8 @@ func ParseManifest(file string, data []byte) (*Manifest, error) {
 // Encode writes m with its entries sorted by path, and each entry's vars
 // sorted by name. A multi-line value is a literal block scalar. Encode
 // reads its output back and fails when that does not give m again, so a
-// written manifest always rebuilds each file exactly.
+// written manifest always rebuilds each file exactly. Its errors have no
+// verb prefix: the caller adds one.
 func (m *Manifest) Encode() ([]byte, error) {
 	files := slices.Clone(m.Files)
 	slices.SortFunc(files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
@@ -163,20 +163,20 @@ func (m *Manifest) Encode() ([]byte, error) {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(&yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{top}}); err != nil {
-		return nil, fmt.Errorf("init: encoding the manifest: %w", err)
+		return nil, fmt.Errorf("encoding the manifest: %w", err)
 	}
 	if err := enc.Close(); err != nil {
-		return nil, fmt.Errorf("init: encoding the manifest: %w", err)
+		return nil, fmt.Errorf("encoding the manifest: %w", err)
 	}
 	data := buf.Bytes()
 
 	back, err := ParseManifest(ManifestFile, data)
 	if err != nil {
-		return nil, fmt.Errorf("init: the encoded manifest does not parse: %w", err)
+		return nil, fmt.Errorf("the encoded manifest does not parse: %w", err)
 	}
 	want := &Manifest{Version: m.Version, Files: files}
 	if !equalManifest(back, want) {
-		return nil, errors.New("init: the encoded manifest does not read back as written")
+		return nil, errors.New("the encoded manifest does not read back as written")
 	}
 	return data, nil
 }
@@ -188,23 +188,25 @@ func equalManifest(a, b *Manifest) bool {
 		return false
 	}
 	for i := range a.Files {
-		if !equalEntry(a.Files[i], b.Files[i]) {
+		if !EqualEntry(a.Files[i], b.Files[i]) {
 			return false
 		}
 	}
 	return true
 }
 
-func equalEntry(a, b Entry) bool {
+// EqualEntry compares two entries, with a nil and an empty vars map as
+// equal.
+func EqualEntry(a, b Entry) bool {
 	if len(a.Vars) == 0 && len(b.Vars) == 0 {
 		a.Vars, b.Vars = nil, nil
 	}
 	return reflect.DeepEqual(a, b)
 }
 
-// merge adds each of the entries to m, or replaces m's entry for the same
+// Merge adds each of the entries to m, or replaces m's entry for the same
 // path. It reports whether m changed.
-func (m *Manifest) merge(entries []Entry) bool {
+func (m *Manifest) Merge(entries []Entry) bool {
 	changed := false
 	for _, e := range entries {
 		i := slices.IndexFunc(m.Files, func(f Entry) bool { return f.Path == e.Path })
@@ -212,7 +214,7 @@ func (m *Manifest) merge(entries []Entry) bool {
 		case i < 0:
 			m.Files = append(m.Files, e)
 			changed = true
-		case !equalEntry(m.Files[i], e):
+		case !EqualEntry(m.Files[i], e):
 			m.Files[i] = e
 			changed = true
 		}

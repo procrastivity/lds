@@ -110,7 +110,7 @@ func (r *Root) createExclusive(rel string, parts []string, data []byte) error {
 	return nil
 }
 
-func (r *Root) replaceAtomic(rel string, parts []string, data []byte) error {
+func (r *Root) replaceAtomic(rel string, parts []string, data []byte, keepMode bool) error {
 	if _, err := r.walk(parts[:len(parts)-1], true); err != nil {
 		return err
 	}
@@ -121,6 +121,13 @@ func (r *Root) replaceAtomic(rel string, parts []string, data []byte) error {
 		return &fs.PathError{Op: "create", Path: rel, Err: unwrapPathErr(err)}
 	}
 	scratch := f.Name()
+	if info, err := os.Lstat(full); keepMode && err == nil && info.Mode().IsRegular() {
+		if err := f.Chmod(info.Mode().Perm()); err != nil {
+			_ = f.Close()
+			_ = os.Remove(scratch)
+			return &fs.PathError{Op: "chmod", Path: rel, Err: unwrapPathErr(err)}
+		}
+	}
 	if err := writeSyncClose(f, data); err != nil {
 		_ = os.Remove(scratch)
 		return &fs.PathError{Op: "write", Path: rel, Err: err}

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -193,5 +194,60 @@ func TestCreateExclusive_Mode(t *testing.T) {
 		if info.Mode().Perm() != want {
 			t.Fatalf("%s mode = %v, want %v", rel, info.Mode().Perm(), want)
 		}
+	}
+}
+
+func TestReplaceAtomicKeepMode(t *testing.T) {
+	r, dir := newRoot(t)
+	old := unix.Umask(0o022)
+	defer unix.Umask(old)
+	for _, tt := range []struct {
+		name   string
+		exists bool
+		mode   fs.FileMode
+		keep   bool
+		want   fs.FileMode
+	}{
+		{"keeps 0600", true, 0o600, true, 0o600},
+		{"keeps 0664 past the umask", true, 0o664, true, 0o664},
+		{"keeps 0755", true, 0o755, true, 0o755},
+		{"keeps 0400", true, 0o400, true, 0o400},
+		{"new file", false, 0, true, 0o644},
+		{"ReplaceAtomic does not keep", true, 0o600, false, 0o644},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rel := strings.ReplaceAll(tt.name, " ", "-") + ".md"
+			file := filepath.Join(dir, rel)
+			if tt.exists {
+				if err := os.WriteFile(file, []byte("old\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Chmod(file, tt.mode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			replace := r.ReplaceAtomic
+			if tt.keep {
+				replace = r.ReplaceAtomicKeepMode
+			}
+			if err := replace(rel, []byte("new\n")); err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Stat(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != tt.want {
+				t.Fatalf("mode = %v, want %v", info.Mode().Perm(), tt.want)
+			}
+			if data, err := os.ReadFile(file); err != nil || string(data) != "new\n" {
+				t.Fatalf("content = %q, %v", data, err)
+			}
+			for _, n := range names(t, dir, "") {
+				if strings.HasPrefix(n, ".") {
+					t.Fatalf("scratch file %s is left", n)
+				}
+			}
+		})
 	}
 }

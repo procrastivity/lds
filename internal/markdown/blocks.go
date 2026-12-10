@@ -23,9 +23,11 @@ type Table struct {
 
 // List is one list at one nesting level. Start is the 1-based line of its
 // first item. Items counts the items of this list only: a nested list's
-// items count toward the nested list.
+// items count toward the nested list. End is the 1-based last non-blank
+// line of the list: of its last item, with that item's continuation
+// lines, nested lists and fenced code blocks.
 type List struct {
-	Start, Items int
+	Start, Items, End int
 }
 
 var (
@@ -140,9 +142,9 @@ func cellCount(row string) int {
 //   - an indented code block ends every open list.
 func (p *Page) Lists() []List {
 	type open struct {
-		marker        string
-		contentIndent int
-		start, items  int
+		marker            string
+		contentIndent     int
+		start, items, end int
 	}
 	var (
 		out       []List
@@ -151,12 +153,18 @@ func (p *Page) Lists() []List {
 	)
 	closeTop := func() {
 		top := stack[len(stack)-1]
-		out = append(out, List{Start: top.start, Items: top.items})
+		out = append(out, List{Start: top.start, Items: top.items, End: top.end})
 		stack = stack[:len(stack)-1]
 	}
 	closeLeftOf := func(indent int) {
 		for len(stack) > 0 && indent < stack[len(stack)-1].contentIndent {
 			closeTop()
+		}
+	}
+	// extend makes line the last line of every open list.
+	extend := func(line int) {
+		for k := range stack {
+			stack[k].end = line
 		}
 	}
 	fenceEnd := map[int]int{}
@@ -167,6 +175,7 @@ func (p *Page) Lists() []List {
 	for i := frontMatterEnd(p.Lines); i < len(p.Lines); i++ {
 		if end, ok := fenceEnd[i+1]; ok {
 			closeLeftOf(indentWidth(StripQuote(p.Lines[i])))
+			extend(end)
 			i = end - 1
 			prevBlank = false
 			continue
@@ -212,6 +221,7 @@ func (p *Page) Lists() []List {
 			if !placed {
 				stack = append(stack, open{marker: marker, contentIndent: content, start: i + 1, items: 1})
 			}
+			extend(i + 1)
 			prevBlank = false
 			continue
 		}
@@ -219,6 +229,7 @@ func (p *Page) Lists() []List {
 		if prevBlank || thematicBreak(rest) || atxHeading.MatchString(rest) {
 			closeLeftOf(indent)
 		}
+		extend(i + 1)
 		prevBlank = false
 	}
 	for len(stack) > 0 {

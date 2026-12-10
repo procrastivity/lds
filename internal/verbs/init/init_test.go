@@ -14,6 +14,7 @@ import (
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/templates"
 	"github.com/procrastivity/lds/internal/verbs/check"
 )
@@ -139,24 +140,24 @@ func checkClean(t *testing.T, root string) {
 // by hash, and its vars: the result must be the file on disk, and its hash
 // the recorded one (decision 2: render(template, vars) rebuilds the file).
 // Entries from an override are checked against the file's hash only.
-func checkManifest(t *testing.T, root string) *Manifest {
+func checkManifest(t *testing.T, root string) *project.Manifest {
 	t.Helper()
-	m, err := ParseManifest(ManifestFile, []byte(read(t, root, ManifestFile)))
+	m, err := project.ParseManifest(project.ManifestFile, []byte(read(t, root, project.ManifestFile)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.IsSortedFunc(m.Files, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) }) {
+	if !slices.IsSortedFunc(m.Files, func(a, b project.Entry) int { return strings.Compare(a.Path, b.Path) }) {
 		t.Error("manifest entries are not sorted by path")
 	}
 	for _, e := range m.Files {
 		file := read(t, root, e.Path)
-		if got := HashPrefix + templates.Hash([]byte(file)); got != e.Rendered {
+		if got := project.HashPrefix + templates.Hash([]byte(file)); got != e.Rendered {
 			t.Errorf("%s: file hash %s, manifest rendered %s", e.Path, got, e.Rendered)
 		}
 		if e.Source != "embedded" {
 			continue
 		}
-		tmpl, ok := templates.ByHash(strings.TrimPrefix(e.Template, HashPrefix))
+		tmpl, ok := templates.ByHash(strings.TrimPrefix(e.Template, project.HashPrefix))
 		if !ok {
 			t.Errorf("%s: template %s not found by hash", e.Path, e.Template)
 			continue
@@ -186,7 +187,7 @@ var defaultReadmes = []string{
 
 func withConfigAndManifest(readmes []string) []string {
 	out := append([]string{project.ConfigFile}, readmes...)
-	return append(out, ManifestFile)
+	return append(out, project.ManifestFile)
 }
 
 func TestRun_Fresh(t *testing.T) {
@@ -421,44 +422,32 @@ func TestRun_Index(t *testing.T) {
 	checkClean(t, root)
 }
 
-func TestPageTitle(t *testing.T) {
-	tests := []struct {
-		name, file, body, want string
-	}{
-		{"h1", "a.md", "# Title\n", "Title"},
-		{"closing hashes", "a.md", "# Title ##\n", "Title"},
-		{"first h1 only", "a.md", "## Sub\n\n# One\n\n# Two\n", "One"},
-		{"inline markup kept", "a.md", "# The `x` *flag*\n", "The `x` *flag*"},
-		{"no h1", "a.md", "text\n", "a.md"},
-		{"empty h1", "a.md", "#\n", "a.md"},
-		{"setext", "a.md", "Title\n=====\n", "a.md"},
-		{"in code", "a.md", "```\n# no\n```\n", "a.md"},
-		{"bracket", "b.md", "# A ] b\n", "b.md"},
-		{"open bracket", "b.md", "# A [b\n", "b.md"},
-		{"backslash", "b.md", "# A \\* b\n", "b.md"},
-		{"placeholder", "b.md", "# {{name}}\n", "b.md"},
-		{"guidance", "b.md", "# x <!-- lds: y -->\n", "b.md"},
-		{"name with brackets", "[draft].md", "text\n", "(draft).md"},
-		{"name with placeholder", "{{x}}.md", "text\n", "{ {x}}.md"},
-		{"invalid utf-8", "c.md", "# \xff\n", "c.md"},
+// TestRun_IndexFeature indexes the .feature files of the behaviors
+// folder, titled from their Feature: line, next to its .md pages. Other
+// folders list .md pages only.
+func TestRun_IndexFeature(t *testing.T) {
+	isolate(t)
+	root := tempRoot(t, "")
+	write(t, root, "engineering/behaviors/login.feature", "# lds: a comment\n@tag\n  Feature:   Log in  \n\n  Scenario: ok\n")
+	write(t, root, "engineering/behaviors/bare.feature", "Scenario: no feature line\n")
+	write(t, root, "engineering/behaviors/odd.FEATURE", "Feature: A [b]\n")
+	write(t, root, "engineering/behaviors/notes.md", "# Notes\n")
+	write(t, root, "engineering/specs/login.feature", "Feature: Log in\n")
+	if _, err := Run(root, Options{Layers: []string{"behaviors=behavior-gherkin"}}); err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			root := tempRoot(t, "")
-			write(t, root, tt.file, tt.body)
-			r, err := safefsRoot(root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, err := pageTitle(r, tt.file, tt.file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want {
-				t.Fatalf("title = %q, want %q", got, tt.want)
-			}
-		})
+	wantIndex := "\n- [bare.feature](bare.feature)\n" +
+		"- [Log in](login.feature)\n" +
+		"- [Notes](notes.md)\n" +
+		"- [odd.FEATURE](odd.FEATURE)\n"
+	if got := read(t, root, "engineering/behaviors/README.md"); !strings.HasSuffix(got, wantIndex) {
+		t.Fatalf("behaviors README:\n%s\nwant it to end with:\n%s", got, wantIndex)
 	}
+	if got := read(t, root, "engineering/specs/README.md"); !strings.HasSuffix(got, "\nNo pages yet.\n") {
+		t.Fatalf("specs README:\n%s", got)
+	}
+	checkManifest(t, root)
+	checkClean(t, root)
 }
 
 // TestRun_OddNamesPassCheck indexes pages whose names need a special link
@@ -544,7 +533,7 @@ func TestRun_ExistingConfig(t *testing.T) {
 				"engineering/product/README.md",
 				"engineering/reference/README.md",
 				"engineering/specs/README.md",
-				ManifestFile,
+				project.ManifestFile,
 			}
 			if res.Config != StatusCurrent || res.Status != StatusCreated || !slices.Equal(createdPaths(res), want) {
 				t.Fatalf("result = %+v, created %q", res, createdPaths(res))
@@ -592,30 +581,32 @@ func TestRun_InvalidState(t *testing.T) {
 		},
 		{
 			name:  "manifest not YAML",
-			setup: func(t *testing.T, root string) { write(t, root, ManifestFile, "version: [\n") },
-			code:  CodeManifestInvalid, msg: "manifest.yaml: not a valid manifest",
+			setup: func(t *testing.T, root string) { write(t, root, project.ManifestFile, "version: [\n") },
+			code:  project.CodeManifestInvalid, msg: "manifest.yaml: not a valid manifest",
 		},
 		{
-			name:  "manifest unknown key",
-			setup: func(t *testing.T, root string) { write(t, root, ManifestFile, "version: 1\nfiles: []\nextra: 1\n") },
-			code:  CodeManifestInvalid, msg: "field extra not found",
+			name: "manifest unknown key",
+			setup: func(t *testing.T, root string) {
+				write(t, root, project.ManifestFile, "version: 1\nfiles: []\nextra: 1\n")
+			},
+			code: project.CodeManifestInvalid, msg: "field extra not found",
 		},
 		{
 			name:  "manifest version",
-			setup: func(t *testing.T, root string) { write(t, root, ManifestFile, "version: 3\nfiles: []\n") },
-			code:  CodeManifestInvalid, msg: "version 3 is not supported",
+			setup: func(t *testing.T, root string) { write(t, root, project.ManifestFile, "version: 3\nfiles: []\n") },
+			code:  project.CodeManifestInvalid, msg: "version 3 is not supported",
 		},
 		{
 			name: "manifest bad hash",
 			setup: func(t *testing.T, root string) {
-				write(t, root, ManifestFile, "version: 1\nfiles:\n  - path: a/README.md\n    asset: templates/readme-user.md\n    source: embedded\n    template: abc\n    vars: {}\n    rendered: abc\n")
+				write(t, root, project.ManifestFile, "version: 1\nfiles:\n  - path: a/README.md\n    asset: templates/readme-user.md\n    source: embedded\n    template: abc\n    vars: {}\n    rendered: abc\n")
 			},
-			code: CodeManifestInvalid, msg: `template "abc" is not sha256:`,
+			code: project.CodeManifestInvalid, msg: `template "abc" is not sha256:`,
 		},
 		{
 			name:  "manifest empty",
-			setup: func(t *testing.T, root string) { write(t, root, ManifestFile, "") },
-			code:  CodeManifestInvalid, msg: "the file is empty",
+			setup: func(t *testing.T, root string) { write(t, root, project.ManifestFile, "") },
+			code:  project.CodeManifestInvalid, msg: "the file is empty",
 		},
 		{
 			name: "override with an unknown placeholder",
@@ -624,14 +615,14 @@ func TestRun_InvalidState(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			code: CodeTemplateInvalid, msg: "lds init has no value for {{owner}}; this README takes {{index}}",
+			code: scaffold.CodeTemplateInvalid, msg: "lds init has no value for {{owner}}; this README takes {{index}}",
 		},
 		{
 			name: "override with an invalid placeholder",
 			setup: func(t *testing.T, root string) {
 				write(t, root, ".lds/assets/templates/readme-specs.md", "# Specs\n\n{{a-b}}\n")
 			},
-			code: CodeTemplateInvalid, msg: `invalid placeholder name(s) "a-b"`,
+			code: scaffold.CodeTemplateInvalid, msg: `invalid placeholder name(s) "a-b"`,
 		},
 	}
 	for _, tt := range tests {
@@ -703,7 +694,7 @@ func TestRun_Override(t *testing.T) {
 		wantSource := "embedded"
 		if e.Path == "engineering/decisions/README.md" {
 			wantSource = "project"
-			if e.Template != HashPrefix+templates.Hash([]byte(tmpl)) {
+			if e.Template != project.HashPrefix+templates.Hash([]byte(tmpl)) {
 				t.Errorf("template hash %s is not the override's", e.Template)
 			}
 		}
@@ -759,8 +750,8 @@ func TestRun_UnsafePath(t *testing.T) {
 			tt.setup(t, root, elsewhere)
 			before := tree(t, root)
 			_, err := Run(root, Options{})
-			if codeOf(err) != CodeUnsafePath || err.Error() != tt.path+" "+tt.why+messageTail(tt.why) {
-				t.Fatalf("err = %v (%s), want %s: %s %s", err, codeOf(err), CodeUnsafePath, tt.path, tt.why)
+			if codeOf(err) != scaffold.CodeUnsafePath || err.Error() != tt.path+" "+tt.why+messageTail(tt.why) {
+				t.Fatalf("err = %v (%s), want %s: %s %s", err, codeOf(err), scaffold.CodeUnsafePath, tt.path, tt.why)
 			}
 			if !mapsEqual(tree(t, root), before) {
 				t.Fatal("a refused run changed the tree")
@@ -810,14 +801,14 @@ func TestRun_ManifestUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	m, err := ParseManifest(ManifestFile, []byte(read(t, root, ManifestFile)))
+	m, err := project.ParseManifest(project.ManifestFile, []byte(read(t, root, project.ManifestFile)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := Entry{
+	other := project.Entry{
 		Path: "engineering/product/vision.md", Asset: "templates/prd-lean.md", Source: "embedded",
-		Template: HashPrefix + strings.Repeat("a", 64), Vars: map[string]string{"title": "Vision"},
-		Rendered: HashPrefix + strings.Repeat("b", 64),
+		Template: project.HashPrefix + strings.Repeat("a", 64), Vars: map[string]string{"title": "Vision"},
+		Rendered: project.HashPrefix + strings.Repeat("b", 64),
 	}
 	write(t, root, "engineering/product/vision.md", "# Vision\n")
 	m.Files = append(m.Files, other)
@@ -825,7 +816,7 @@ func TestRun_ManifestUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, root, ManifestFile, string(data))
+	write(t, root, project.ManifestFile, string(data))
 
 	res, err := Run(root, Options{})
 	if err != nil {
@@ -848,7 +839,7 @@ func TestRun_ManifestUpdate(t *testing.T) {
 	if res.Manifest != StatusUpdated || res.Status != StatusCreated || !slices.Equal(createdPaths(res), []string{"engineering/specs/README.md"}) {
 		t.Fatalf("result = %+v", res)
 	}
-	m2, err := ParseManifest(ManifestFile, []byte(read(t, root, ManifestFile)))
+	m2, err := project.ParseManifest(project.ManifestFile, []byte(read(t, root, project.ManifestFile)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -858,11 +849,11 @@ func TestRun_ManifestUpdate(t *testing.T) {
 			found = e.Vars["index"] == "- [Login](login.md)"
 		}
 		if e.Path == other.Path {
-			kept = equalEntry(e, other)
+			kept = project.EqualEntry(e, other)
 		}
 	}
 	if !found || !kept {
-		t.Fatalf("manifest after update: found=%v kept=%v\n%s", found, kept, read(t, root, ManifestFile))
+		t.Fatalf("manifest after update: found=%v kept=%v\n%s", found, kept, read(t, root, project.ManifestFile))
 	}
 }
 
@@ -891,7 +882,7 @@ func TestRun_PartialFailure(t *testing.T) {
 		"engineering/architecture/README.md",
 		"engineering/decisions/README.md",
 		"engineering/implementation/README.md",
-		ManifestFile,
+		project.ManifestFile,
 	}
 	if !slices.Equal(createdPaths(res), want) {
 		t.Fatalf("created %q, want %q", createdPaths(res), want)
@@ -985,52 +976,6 @@ func TestYAMLString(t *testing.T) {
 	}
 }
 
-func TestManifest_EncodeRoundTrip(t *testing.T) {
-	m := &Manifest{Version: 1, Files: []Entry{
-		{
-			Path: "b/README.md", Asset: "templates/readme-user.md", Source: "embedded",
-			Template: HashPrefix + strings.Repeat("1", 64), Rendered: HashPrefix + strings.Repeat("2", 64),
-			Vars: map[string]string{
-				"index":   "- [A](a.md)\n- [B: c](<b c.md>)",
-				"one":     "No pages yet.",
-				"quote":   `"x" 'y' #z`,
-				"lead":    "  leading spaces\nsecond",
-				"trail":   "trailing space \nline",
-				"newline": "ends with a newline\n",
-				"blank":   "a\n\nb",
-				"empty":   "",
-				"tab":     "a\tb\nc",
-				"unicode": "Diátaxis\n✓",
-			},
-		},
-		{
-			Path: "a/README.md", Asset: "templates/readme-engineering.md", Source: "project",
-			Template: HashPrefix + strings.Repeat("3", 64), Rendered: HashPrefix + strings.Repeat("4", 64),
-			Vars: map[string]string{},
-		},
-	}}
-	data, err := m.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	back, err := ParseManifest(ManifestFile, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if back.Files[0].Path != "a/README.md" {
-		t.Fatal("entries are not sorted by path")
-	}
-	for _, e := range m.Files {
-		i := slices.IndexFunc(back.Files, func(f Entry) bool { return f.Path == e.Path })
-		if i < 0 || !equalEntry(back.Files[i], e) {
-			t.Fatalf("entry %s does not round-trip:\n%s", e.Path, data)
-		}
-	}
-	if !strings.Contains(string(data), "      index: |-\n        - [A](a.md)\n") {
-		t.Fatalf("a multi-line value is not a block scalar:\n%s", data)
-	}
-}
-
 // TestReadmeTemplatesAreKnown keeps init's README list in step with the
 // templates package: each README init writes has an embedded template.
 func TestReadmeTemplatesAreKnown(t *testing.T) {
@@ -1042,13 +987,13 @@ func TestReadmeTemplatesAreKnown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := readmes(r, cfg.cfg)
+	list := scaffold.Readmes(r, cfg.cfg)
 	if len(list) != len(templates.Readmes()) {
 		t.Fatalf("init writes %d READMEs, templates has %d", len(list), len(templates.Readmes()))
 	}
 	for _, rd := range list {
-		if _, err := rootassets.FS.ReadFile(rd.template.Asset); err != nil {
-			t.Errorf("%s: %v", rd.path, err)
+		if _, err := rootassets.FS.ReadFile(rd.Template.Asset); err != nil {
+			t.Errorf("%s: %v", rd.Path, err)
 		}
 	}
 }
