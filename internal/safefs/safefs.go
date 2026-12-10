@@ -31,6 +31,10 @@ var ErrNotRegular = errors.New("not a regular file")
 // the caller's size limit.
 var ErrTooLarge = errors.New("file is over the size limit")
 
+// ErrNotEmpty marks a folder that RemoveEmptyDir did not remove because it
+// holds an entry.
+var ErrNotEmpty = errors.New("folder is not empty")
+
 // ErrInvalidPath marks a path that is not a clean relative path below the
 // root: it is absolute, has an empty, "." or ".." component, or (on systems
 // other than unix) a component that is not a local file name.
@@ -173,6 +177,38 @@ func (r *Root) ReplaceAtomic(rel string, data []byte) error {
 // ReplaceAtomic, on the files that it may replace, apply.
 func (r *Root) ReplaceAtomicKeepMode(rel string, data []byte) error {
 	return r.replace(rel, data, true)
+}
+
+// Remove removes the regular file rel. It returns ErrSymlink when rel or
+// any folder on its way is a symlink, and ErrNotRegular when rel is a
+// folder or another file that is not regular. When rel does not exist, the
+// error satisfies errors.Is(err, fs.ErrNotExist). It never removes the
+// target of a symlink.
+func (r *Root) Remove(rel string) error {
+	parts, err := components(rel)
+	if err != nil {
+		return err
+	}
+	if len(parts) == 0 {
+		return &fs.PathError{Op: "remove", Path: rel, Err: ErrInvalidPath}
+	}
+	return r.remove(rel, parts, false)
+}
+
+// RemoveEmptyDir removes the folder rel when it is empty. It returns
+// ErrNotEmpty when the folder holds an entry, ErrSymlink when rel or any
+// folder on its way is a symlink, and an ENOTDIR error when rel is not a
+// folder. When rel does not exist, the error satisfies
+// errors.Is(err, fs.ErrNotExist). It does not remove the root.
+func (r *Root) RemoveEmptyDir(rel string) error {
+	parts, err := components(rel)
+	if err != nil {
+		return err
+	}
+	if len(parts) == 0 {
+		return &fs.PathError{Op: "remove", Path: rel, Err: ErrInvalidPath}
+	}
+	return r.remove(rel, parts, true)
 }
 
 func (r *Root) replace(rel string, data []byte, keepMode bool) error {

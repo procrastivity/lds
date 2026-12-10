@@ -251,3 +251,114 @@ func TestReplaceAtomicKeepMode(t *testing.T) {
 		})
 	}
 }
+
+func TestRemove(t *testing.T) {
+	tests := []struct {
+		name      string
+		do        func(r *Root) error
+		wantErr   []error
+		wantFiles map[string]string
+		wantGone  []string
+		wantLink  []string
+	}{
+		{
+			name:     "regular file",
+			do:       func(r *Root) error { return r.Remove("real/a.md") },
+			wantGone: []string{"real/a.md"},
+		},
+		{
+			name:      "symlinked leaf",
+			do:        func(r *Root) error { return r.Remove("real/leaf.md") },
+			wantErr:   []error{ErrSymlink},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+			wantLink:  []string{"real/leaf.md"},
+		},
+		{
+			name:     "dangling symlink",
+			do:       func(r *Root) error { return r.Remove("dangling") },
+			wantErr:  []error{ErrSymlink},
+			wantLink: []string{"dangling"},
+		},
+		{
+			name:      "folder",
+			do:        func(r *Root) error { return r.Remove("real") },
+			wantErr:   []error{ErrNotRegular},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+		},
+		{
+			name:    "missing file",
+			do:      func(r *Root) error { return r.Remove("real/nope.md") },
+			wantErr: []error{fs.ErrNotExist},
+		},
+		{
+			name:      "through a symlinked folder",
+			do:        func(r *Root) error { return r.Remove("link/a.md") },
+			wantErr:   []error{ErrSymlink},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+		},
+		{
+			name:    "the root",
+			do:      func(r *Root) error { return r.Remove("") },
+			wantErr: []error{ErrInvalidPath},
+		},
+		{
+			name:    "dot-dot",
+			do:      func(r *Root) error { return r.Remove("../x") },
+			wantErr: []error{ErrInvalidPath},
+		},
+		{
+			name:      "empty folder",
+			do:        func(r *Root) error { return r.RemoveEmptyDir("empty") },
+			wantGone:  []string{"empty"},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+		},
+		{
+			name:      "non-empty folder",
+			do:        func(r *Root) error { return r.RemoveEmptyDir("real") },
+			wantErr:   []error{ErrNotEmpty},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+		},
+		{
+			name:      "symlinked folder",
+			do:        func(r *Root) error { return r.RemoveEmptyDir("link") },
+			wantErr:   []error{ErrSymlink},
+			wantFiles: map[string]string{"real/a.md": "alpha\n"},
+			wantLink:  []string{"link"},
+		},
+		{
+			name:    "a file as a folder",
+			do:      func(r *Root) error { return r.RemoveEmptyDir("real/a.md") },
+			wantErr: []error{unix.ENOTDIR},
+		},
+		{
+			name:    "missing folder",
+			do:      func(r *Root) error { return r.RemoveEmptyDir("nope") },
+			wantErr: []error{fs.ErrNotExist},
+		},
+		{
+			name:      "folder through a symlinked folder",
+			do:        func(r *Root) error { return r.RemoveEmptyDir("link/sub") },
+			wantErr:   []error{ErrSymlink},
+			wantFiles: map[string]string{"real/sub": ""},
+		},
+		{
+			name:    "the root folder",
+			do:      func(r *Root) error { return r.RemoveEmptyDir(".") },
+			wantErr: []error{ErrInvalidPath},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, dir := symlinkTree(t)
+			put(t, dir, map[string]string{"empty/": "", "real/sub/": ""})
+			checkErr(t, tt.do(r), tt.wantErr...)
+			assertTree(t, dir, tt.wantFiles, tt.wantGone, nil)
+			for _, rel := range tt.wantLink {
+				info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
+				if err != nil || info.Mode()&fs.ModeSymlink == 0 {
+					t.Fatalf("%s: Lstat = %v, %v; want a symlink", rel, info, err)
+				}
+			}
+		})
+	}
+}
