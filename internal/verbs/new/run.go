@@ -54,10 +54,17 @@ const (
 // SchemaVersion is the version of the --json payload.
 const SchemaVersion = 1
 
-// ReadmeNone is the README status of a run that does not change a README.
-// In this version every run has it (new plan, step 5); step 6 adds the
-// other values.
-const ReadmeNone = "none"
+// README status values of a Result (new plan, item F). ReadmeNone is a
+// page in a folder that has no README index: the root README.
+const (
+	ReadmeNone            = "none"
+	ReadmeUpdated         = scaffold.IndexUpdated
+	ReadmeCurrent         = scaffold.IndexCurrent
+	ReadmeKeptModified    = scaffold.IndexKeptModified
+	ReadmeKeptUnmanaged   = scaffold.IndexKeptUnmanaged
+	ReadmeKeptBaseUnknown = scaffold.IndexKeptBaseUnknown
+	ReadmeMissing         = scaffold.IndexMissing
+)
 
 // DateLayout is the form of {{date}} and of --date.
 const DateLayout = "2006-01-02"
@@ -89,8 +96,12 @@ type Options struct {
 type Readme struct {
 	// Path is the README that indexes the page, or "".
 	Path string `json:"path"`
-	// Status is ReadmeNone in this version.
+	// Status is one of the Readme* values.
 	Status string `json:"status"`
+	// Warning tells why the README was kept, or that it is missing, and
+	// how to link the page. It is "" when the README was updated, was
+	// current, or there is none.
+	Warning string `json:"warning,omitempty"`
 }
 
 // Result is the outcome of one run, and the --json payload.
@@ -119,8 +130,11 @@ func Kinds() []string {
 // Run makes one page in proj. It checks every argument and flag, finds
 // the folder, the file name and the template, renders the page, and
 // probes its path, all before it writes anything. Then it creates the
-// page and writes the manifest. When the manifest write fails, the error
-// names the page that Run created.
+// page, adds it to its folder's README index (scaffold.UpdateIndex), and
+// writes the manifest once, with the page's entry and the README's. A
+// README that it cannot update is kept, with a warning in the Result.
+// When the README or manifest write fails, the error names the page that
+// Run created, and the manifest records only what is on disk.
 func Run(proj *project.Project, opts Options) (*Result, error) {
 	k, err := kind(opts.Kind)
 	if err != nil {
@@ -205,6 +219,19 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 		return nil, err
 	}
 	w.Entries = append(w.Entries, page.Entry)
+
+	readme := Readme{Status: ReadmeNone}
+	if r, f, ok := scaffold.IndexOf(scaffold.Readmes(root, cfg), dir); ok {
+		u, err := scaffold.UpdateIndex(root, verb, manifest, r, f, rel)
+		if err != nil {
+			return nil, w.Fail(err)
+		}
+		readme = Readme{Path: u.Path, Status: u.Status, Warning: u.Warning}
+		if u.Status == ReadmeUpdated {
+			w.Entries = append(w.Entries, u.Entry)
+		}
+	}
+
 	// Fail must not write the manifest again after WriteManifest failed.
 	w.ManifestStatus = scaffold.StatusCurrent
 	status, err := w.WriteManifest()
@@ -218,7 +245,7 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 		Template:      tmplName,
 		Source:        source,
 		Created:       w.Created[0],
-		Readme:        Readme{Status: ReadmeNone},
+		Readme:        readme,
 		Manifest:      status,
 	}, nil
 }

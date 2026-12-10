@@ -276,3 +276,18 @@ func ForKind(kind string) []string {
 		return Options(k.Folder)
 	}
 }
+
+// PageExts returns the file extensions of the pages that a folder's index
+// lists: ".md", and the extension of each kind that writes into the folder
+// (".feature" for the behaviors layer). place and folder are as in
+// KindInfo. The result is sorted.
+func PageExts(place Place, folder string) []string {
+	out := []string{".md"}
+	for _, k := range kinds {
+		if k.Place == place && k.Folder == folder && !slices.Contains(out, k.Ext) {
+			out = append(out, k.Ext)
+		}
+	}
+	slices.Sort(out)
+	return out
+}

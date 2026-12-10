@@ -21,8 +21,9 @@ type newPayload struct {
 		SHA256 string `json:"sha256"`
 	} `json:"created"`
 	Readme struct {
-		Path   string `json:"path"`
-		Status string `json:"status"`
+		Path    string  `json:"path"`
+		Status  string  `json:"status"`
+		Warning *string `json:"warning"`
 	} `json:"readme"`
 	Manifest string `json:"manifest"`
 }
@@ -46,7 +47,7 @@ func TestNew_Created(t *testing.T) {
 
 	// Human mode, from a folder below the root: new finds the root.
 	r := runFrom(t, filepath.Join(root, "sub"), env, "new", "decision", "Use SQLite", "--date", "2026-12-10")
-	if r.exitCode != 0 || r.stdout != "created engineering/decisions/0001-use-sqlite.md\n" || r.stderr != "" {
+	if r.exitCode != 0 || r.stdout != "created engineering/decisions/0001-use-sqlite.md\nupdated engineering/decisions/README.md\n" || r.stderr != "" {
 		t.Fatalf("new: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
 	}
 	page, err := os.ReadFile(filepath.Join(root, "engineering", "decisions", "0001-use-sqlite.md"))
@@ -73,14 +74,72 @@ func TestNew_Created(t *testing.T) {
 	sum := sha256.Sum256(data)
 	if p.SchemaVersion != 1 || p.Root != root || p.Kind != "spec" || p.Template != "spec-rfc" || p.Source != "embedded" ||
 		p.Created.Path != "engineering/specs/login.md" || p.Created.SHA256 != hex.EncodeToString(sum[:]) ||
-		p.Readme.Path != "" || p.Readme.Status != "none" || p.Manifest != "updated" {
+		p.Readme.Path != "engineering/specs/README.md" || p.Readme.Status != "updated" || p.Readme.Warning != nil || p.Manifest != "updated" {
 		t.Fatalf("payload = %+v", p)
 	}
 
 	// -v names the root on stderr.
 	v := runFrom(t, root, env, "new", "guide", "Send logs to a file", "-v")
-	if v.exitCode != 0 || v.stdout != "created docs/guides/send-logs-to-a-file.md\n" || v.stderr != "new: project root "+root+"\n" {
+	if v.exitCode != 0 || v.stdout != "created docs/guides/send-logs-to-a-file.md\nupdated docs/README.md\n" || v.stderr != "new: project root "+root+"\n" {
 		t.Fatalf("new -v: exit=%d stdout=%q stderr=%q", v.exitCode, v.stdout, v.stderr)
+	}
+
+	// The root README is in no index.
+	rd := runFrom(t, root, env, "new", "readme", "Demo", "--json")
+	var rp newPayload
+	if err := json.Unmarshal([]byte(rd.stdout), &rp); err != nil || rd.exitCode != 0 {
+		t.Fatalf("new readme: exit=%d stdout=%q stderr=%q", rd.exitCode, rd.stdout, rd.stderr)
+	}
+	if rp.Readme.Path != "" || rp.Readme.Status != "none" || rp.Readme.Warning != nil {
+		t.Fatalf("readme = %+v", rp.Readme)
+	}
+}
+
+// TestNew_KeptReadme checks a hand-edited README: new creates the page,
+// keeps the README, warns on stderr, and exits 0.
+func TestNew_KeptReadme(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	readme := filepath.Join(root, "engineering", "specs", "README.md")
+	f, err := os.OpenFile(readme, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("\nA person's note.\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(readme)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r := runFrom(t, root, env, "new", "spec", "Login")
+	warning := "kept engineering/specs/README.md: it differs from its manifest entry; link engineering/specs/login.md by hand"
+	if r.exitCode != 0 || r.stdout != "created engineering/specs/login.md\n" || r.stderr != "lds: new: "+warning+"\n" {
+		t.Fatalf("new: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	after, err := os.ReadFile(readme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Fatal("the README changed")
+	}
+
+	j := runFrom(t, root, env, "new", "spec", "Logout", "--json")
+	if j.exitCode != 0 || j.stderr != "" {
+		t.Fatalf("new --json: exit=%d stderr=%q", j.exitCode, j.stderr)
+	}
+	var p newPayload
+	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil {
+		t.Fatalf("stdout is not one JSON value: %v; %q", err, j.stdout)
+	}
+	wantWarning := "kept engineering/specs/README.md: it differs from its manifest entry; link engineering/specs/logout.md by hand"
+	if p.Readme.Path != "engineering/specs/README.md" || p.Readme.Status != "kept-modified" || p.Readme.Warning == nil || *p.Readme.Warning != wantWarning {
+		t.Fatalf("readme = %+v", p.Readme)
 	}
 }
 

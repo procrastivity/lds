@@ -298,3 +298,19 @@ func TestPorted_ChecksTheAssetFile(t *testing.T) {
 		t.Fatal("Ported(readme-decisions) = false")
 	}
 }
+
+func TestPageExts(t *testing.T) {
+	for _, tt := range []struct {
+		place  Place
+		folder string
+		want   []string
+	}{
+		{PlaceLayer, "behaviors", []string{".feature", ".md"}},
+		{PlaceLayer, "specs", []string{".md"}},
+		{PlaceUser, "guides", []string{".md"}},
+	} {
+		if got := PageExts(tt.place, tt.folder); !slices.Equal(got, tt.want) {
+			t.Errorf("PageExts(%s, %s) = %v, want %v", tt.place, tt.folder, got, tt.want)
+		}
+	}
+}

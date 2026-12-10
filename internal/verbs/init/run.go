@@ -2,16 +2,13 @@ package initverb
 
 import (
 	"fmt"
-	"path"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/scaffold"
-	"github.com/procrastivity/lds/internal/templates"
 )
 
 // verb is init's name in the messages of package scaffold.
@@ -105,7 +102,7 @@ func Run(rootPath string, opts Options) (*Result, error) {
 	// The READMEs: keep each one that exists, render each one that does
 	// not.
 	var todo []scaffold.Pending
-	for _, r := range readmes(root, cfg) {
+	for _, r := range scaffold.Readmes(root, cfg) {
 		present, err := scaffold.Probe(root, verb, r.Path)
 		if err != nil {
 			return nil, err
@@ -151,57 +148,6 @@ func Run(rootPath string, opts Options) (*Result, error) {
 		res.Status = StatusCreated
 	}
 	return res, nil
-}
-
-// readmes lists the READMEs of the config's tracks and used layers, sorted
-// by path: the engineering README, one for each used layer, and the user
-// README when the project has a user track.
-func readmes(root *safefs.Root, cfg *project.Config) []scaffold.Readme {
-	eng := cfg.Tracks.Engineering
-	out := []scaffold.Readme{{
-		Path:     path.Join(eng, scaffold.ReadmeName),
-		Template: templates.EngineeringReadme(),
-		Values: func() (map[string]string, error) {
-			return map[string]string{templates.VarLayers: scaffold.LayerList(cfg)}, nil
-		},
-	}}
-	for _, l := range cfg.Layers {
-		if l.Skip {
-			continue
-		}
-		t, _ := templates.LayerReadme(l.Name)
-		dir := cfg.LayerDir(l)
-		out = append(out, scaffold.Readme{
-			Path:     path.Join(dir, scaffold.ReadmeName),
-			Template: t,
-			Values: func() (map[string]string, error) {
-				entries, err := scaffold.Pages(root, dir, "")
-				if err != nil {
-					return nil, err
-				}
-				return map[string]string{templates.VarIndex: templates.Index(entries)}, nil
-			},
-		})
-	}
-	if user := cfg.Tracks.User; user != "" {
-		out = append(out, scaffold.Readme{
-			Path:     path.Join(user, scaffold.ReadmeName),
-			Template: templates.UserReadme(),
-			Values: func() (map[string]string, error) {
-				vals := map[string]string{templates.VarEngineering: templates.Dest(scaffold.RelDir(user, eng) + "/")}
-				for _, f := range templates.UserFolders {
-					entries, err := scaffold.Pages(root, path.Join(user, f.Folder), f.Folder)
-					if err != nil {
-						return nil, err
-					}
-					vals[f.Var] = templates.Index(entries)
-				}
-				return vals, nil
-			},
-		})
-	}
-	slices.SortFunc(out, func(a, b scaffold.Readme) int { return strings.Compare(a.Path, b.Path) })
-	return out
 }
 
 // fail is the error path of a write. It lets the Writer record the

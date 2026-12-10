@@ -175,8 +175,7 @@ func checkRebuild(t *testing.T, root, rel string) project.Entry {
 
 // TestRun_EveryKind renders every template of every kind into a project
 // that init set up, and runs check on it. The page gets only the findings
-// that a writer clears, and a layer page is unlinked until the README
-// index update (new plan, step 6) links it.
+// that a writer clears: its folder's README index links it.
 func TestRun_EveryKind(t *testing.T) {
 	isolate(t)
 	for _, kind := range Kinds() {
@@ -194,6 +193,7 @@ func TestRun_EveryKind(t *testing.T) {
 				}
 
 				var want string
+				wantReadme := Readme{Status: ReadmeNone}
 				switch k.Place {
 				case templates.PlaceLayer:
 					l, _ := proj.Config.Layer(k.Folder)
@@ -202,8 +202,10 @@ func TestRun_EveryKind(t *testing.T) {
 						file = "0001-" + file
 					}
 					want = path.Join(proj.Config.LayerDir(l), file)
+					wantReadme = Readme{Path: path.Join(proj.Config.LayerDir(l), "README.md"), Status: ReadmeUpdated}
 				case templates.PlaceUser:
 					want = path.Join("docs", k.Folder, "use-sqlite.md")
+					wantReadme = Readme{Path: "docs/README.md", Status: ReadmeUpdated}
 				case templates.PlaceRoot:
 					want = "README.md"
 				}
@@ -211,7 +213,7 @@ func TestRun_EveryKind(t *testing.T) {
 					t.Fatalf("created %+v, want %s with its hash", res.Created, want)
 				}
 				if res.SchemaVersion != 1 || res.Root != proj.Root || res.Kind != kind || res.Template != tmpl ||
-					res.Source != "embedded" || res.Readme != (Readme{Status: ReadmeNone}) || res.Manifest != scaffold.StatusUpdated {
+					res.Source != "embedded" || res.Readme != wantReadme || res.Manifest != scaffold.StatusUpdated {
 					t.Fatalf("result = %+v", res)
 				}
 
@@ -230,6 +232,12 @@ func TestRun_EveryKind(t *testing.T) {
 					t.Fatalf("entry = %+v, want asset %s and vars %v", e, templates.Asset(tmpl), wantVars)
 				}
 
+				if wantReadme.Path != "" {
+					checkRebuild(t, proj.Root, wantReadme.Path)
+					if !strings.Contains(read(t, proj.Root, wantReadme.Path), "](") {
+						t.Fatalf("%s links nothing", wantReadme.Path)
+					}
+				}
 				checkPage(t, proj, kind, want)
 			})
 		}
@@ -237,11 +245,11 @@ func TestRun_EveryKind(t *testing.T) {
 }
 
 // checkPage runs check on proj and allows only the findings that a
-// writer clears on the page rel, and index.page-unlinked on a layer page.
-// check reads .md files only, so a .feature page gets no finding.
+// writer clears on the page rel. No page is unlinked: new adds each page
+// to its folder's README index. check reads .md files only, so a
+// .feature page gets no finding.
 func checkPage(t *testing.T, proj *project.Project, kind, rel string) {
 	t.Helper()
-	k, _ := templates.Kind(kind)
 	report, err := check.Run(proj)
 	if err != nil {
 		t.Fatal(err)
@@ -250,23 +258,10 @@ func checkPage(t *testing.T, proj *project.Project, kind, rel string) {
 	if kind == "user-reference" {
 		allowed = append(allowed, "user-reference.no-engineering-link")
 	}
-	// Step 6 links a layer page from its folder README, and then this
-	// finding goes away.
-	wantUnlinked := k.Place == templates.PlaceLayer && k.Ext == ".md"
-	if wantUnlinked {
-		allowed = append(allowed, "index.page-unlinked")
-	}
-	unlinked := false
 	for _, f := range report.Findings {
-		if f.Path == rel && f.Code == "index.page-unlinked" {
-			unlinked = true
-		}
 		if f.Path != rel || !slices.Contains(allowed, f.Code) {
 			t.Errorf("%s:%d: %s: %s: %s", f.Path, f.Line, f.Severity, f.Code, f.Message)
 		}
-	}
-	if unlinked != wantUnlinked {
-		t.Errorf("index.page-unlinked on %s: %v, want %v", rel, unlinked, wantUnlinked)
 	}
 	for _, s := range report.Skipped {
 		if s.Path != rel || s.Code != "link.external" {
@@ -528,10 +523,17 @@ func TestRun_Manifest(t *testing.T) {
 			t.Fatalf("%d entries, want %d", len(after.Files), len(before.Files)+1)
 		}
 		for _, e := range before.Files {
+			if e.Path == "engineering/specs/README.md" {
+				continue
+			}
 			if !project.EqualEntry(entry(t, after, e.Path), e) {
 				t.Errorf("entry %s changed", e.Path)
 			}
 		}
+		if res.Readme.Status != ReadmeUpdated {
+			t.Fatalf("readme = %+v", res.Readme)
+		}
+		checkRebuild(t, proj.Root, "engineering/specs/README.md")
 		e := checkRebuild(t, proj.Root, "engineering/specs/login.md")
 		want := project.Entry{
 			Path: "engineering/specs/login.md", Asset: "templates/spec-feature.md", Source: "embedded",

@@ -34,6 +34,9 @@ type Readme struct {
 	// Path is the README, relative to the root.
 	Path     string
 	Template templates.Readme
+	// Folders lists the folders whose page index the README holds, one
+	// for each index variable. Readmes fills it.
+	Folders []Folder
 	// Values returns the value of each variable that the verb can fill
 	// for this README.
 	Values func() (map[string]string, error)

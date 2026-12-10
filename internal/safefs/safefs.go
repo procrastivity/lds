@@ -144,8 +144,11 @@ func (r *Root) CreateExclusive(rel string, data []byte) error {
 // On any failure before the rename it removes the scratch file. The new file
 // has mode 0644 (before the umask); the old file's mode is not kept.
 //
-// Use ReplaceAtomic only for lds's own state files under .lds/, never for
-// pages: it overwrites whatever is at rel.
+// It overwrites whatever is at rel. Use it only for lds's own state files
+// under .lds/, and for a file that lds rendered and that still matches its
+// manifest entry (its bytes hash to the entry's rendered hash), such as a
+// README whose index a verb rebuilds. Never use it for a page that a
+// person may have changed.
 //
 // The folders on the way must exist, and none may be a symlink. A symlink at
 // rel itself is not followed: the rename replaces the link, not its target.

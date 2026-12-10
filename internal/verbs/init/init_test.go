@@ -422,6 +422,34 @@ func TestRun_Index(t *testing.T) {
 	checkClean(t, root)
 }
 
+// TestRun_IndexFeature indexes the .feature files of the behaviors
+// folder, titled from their Feature: line, next to its .md pages. Other
+// folders list .md pages only.
+func TestRun_IndexFeature(t *testing.T) {
+	isolate(t)
+	root := tempRoot(t, "")
+	write(t, root, "engineering/behaviors/login.feature", "# lds: a comment\n@tag\n  Feature:   Log in  \n\n  Scenario: ok\n")
+	write(t, root, "engineering/behaviors/bare.feature", "Scenario: no feature line\n")
+	write(t, root, "engineering/behaviors/odd.FEATURE", "Feature: A [b]\n")
+	write(t, root, "engineering/behaviors/notes.md", "# Notes\n")
+	write(t, root, "engineering/specs/login.feature", "Feature: Log in\n")
+	if _, err := Run(root, Options{Layers: []string{"behaviors=behavior-gherkin"}}); err != nil {
+		t.Fatal(err)
+	}
+	wantIndex := "\n- [bare.feature](bare.feature)\n" +
+		"- [Log in](login.feature)\n" +
+		"- [Notes](notes.md)\n" +
+		"- [odd.FEATURE](odd.FEATURE)\n"
+	if got := read(t, root, "engineering/behaviors/README.md"); !strings.HasSuffix(got, wantIndex) {
+		t.Fatalf("behaviors README:\n%s\nwant it to end with:\n%s", got, wantIndex)
+	}
+	if got := read(t, root, "engineering/specs/README.md"); !strings.HasSuffix(got, "\nNo pages yet.\n") {
+		t.Fatalf("specs README:\n%s", got)
+	}
+	checkManifest(t, root)
+	checkClean(t, root)
+}
+
 // TestRun_OddNamesPassCheck indexes pages whose names need a special link
 // destination, and runs check: every page is linked, and no link breaks.
 func TestRun_OddNamesPassCheck(t *testing.T) {
@@ -959,7 +987,7 @@ func TestReadmeTemplatesAreKnown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := readmes(r, cfg.cfg)
+	list := scaffold.Readmes(r, cfg.cfg)
 	if len(list) != len(templates.Readmes()) {
 		t.Fatalf("init writes %d READMEs, templates has %d", len(list), len(templates.Readmes()))
 	}

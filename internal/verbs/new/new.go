@@ -1,7 +1,8 @@
 // Package newverb implements `lds new <kind> <title>`: it renders one page
 // from its kind's template, writes it where the kind puts it, and records
-// it in .lds/manifest.yaml. It never changes a file that exists, and in
-// this version it does not change a README (new plan, step 5).
+// it in .lds/manifest.yaml. It never changes a page that exists. It adds
+// the page to its folder's README index when that README still matches
+// its manifest entry (new plan, item F).
 package newverb
 
 import (
@@ -79,15 +80,25 @@ number: the highest NNNN- prefix in the decisions folder, plus one. lds
 new never fills a gap in the numbers. The date is today, in local time,
 or --date.
 
-lds new never changes a file that exists (refusal.page-exists). It does
-not follow a symlink on a path that it writes (refusal.unsafe-path). It
-does not add the page to a README index: check reports the page as
-unlinked until a person links it.
+lds new never changes a page that exists (refusal.page-exists). It does
+not follow a symlink on a path that it writes (refusal.unsafe-path).
 
-The run prints "created <path>". With --json, stdout is one JSON value:
-the root, the kind, the template and its source, the created page with
-its sha256, the README status, and the manifest status (created or
-updated).`
+lds new adds the page to its folder's README index: the layer folder's
+README for a layer kind, and the user track root README for a user kind.
+It does this only when the README still matches its manifest entry, and
+it renders the README with the template version that the entry records,
+so a template change never reaches the README through lds new. When the
+README differs from its entry, has no entry, has a template version that
+lds cannot get, or does not exist, lds new keeps it as is and writes a
+warning on stderr: link the page by hand, or run lds init to create a
+missing README. The run still exits 0. The root README is in no index.
+
+The run prints "created <path>", and "updated <readme>" when it updated
+the README index. With --json, stdout is one JSON value: the root, the
+kind, the template and its source, the created page with its sha256, the
+README (its path, its status: updated, current, kept-modified,
+kept-unmanaged, kept-base-unknown, missing or none, and a warning when it
+was kept or is missing), and the manifest status (created or updated).`
 }
 
 // Command constructs the `lds new` verb.
@@ -131,7 +142,10 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 			if flags.JSON {
 				return WriteJSON(streams.Out, res)
 			}
-			return WriteText(streams.Out, res)
+			if err := WriteText(streams.Out, res); err != nil {
+				return err
+			}
+			return WriteWarning(streams.Err, res)
 		},
 	}
 	cmd.Flags().StringVar(&opts.Template, "template", "", "use this template of the kind's layer, not the config's template (layer kinds only)")
@@ -152,9 +166,26 @@ func args(cmd *cobra.Command, args []string) error {
 	return cobra.ExactArgs(2)(cmd, args)
 }
 
-// WriteText writes the "created <path>" line.
+// WriteText writes the "created <path>" line, and an "updated <readme>"
+// line when the run updated the README index.
 func WriteText(w io.Writer, res *Result) error {
-	_, err := fmt.Fprintf(w, "created %s\n", res.Created.Path)
+	if _, err := fmt.Fprintf(w, "created %s\n", res.Created.Path); err != nil {
+		return err
+	}
+	if res.Readme.Status != ReadmeUpdated {
+		return nil
+	}
+	_, err := fmt.Fprintf(w, "updated %s\n", res.Readme.Path)
+	return err
+}
+
+// WriteWarning writes the README warning, when there is one, as one
+// "lds: new: <warning>" line.
+func WriteWarning(w io.Writer, res *Result) error {
+	if res.Readme.Warning == "" {
+		return nil
+	}
+	_, err := fmt.Fprintf(w, "lds: new: %s\n", res.Readme.Warning)
 	return err
 }
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -22,11 +23,13 @@ const maxPageBytes = 1 << 20
 const ReadmeName = "README.md"
 
 // Pages returns the index entries of the folder dir: one for each regular
-// .md file directly in it, except README.md and hidden files, the pages
-// that check's index rule asks the folder's README to link. Each File is
-// prefix joined with the file name. A folder that does not exist, or that
-// is a symlink, has no pages; symlinks in the folder are not listed.
-func Pages(root *safefs.Root, dir, prefix string) ([]templates.Entry, error) {
+// file directly in it whose extension is in exts, except README.md and
+// hidden files, the pages that check's index rule asks the folder's
+// README to link. The extension match ignores case. Each File is prefix
+// joined with the file name. A folder that does not exist, or that is a
+// symlink, has no pages; symlinks in the folder are not listed. A .feature
+// file is titled by FeatureTitle, any other page by PageTitle.
+func Pages(root *safefs.Root, dir, prefix string, exts []string) ([]templates.Entry, error) {
 	des, err := root.ReadDir(dir)
 	switch {
 	case IsNotExist(err), errors.Is(err, safefs.ErrSymlink):
@@ -37,17 +40,66 @@ func Pages(root *safefs.Root, dir, prefix string) ([]templates.Entry, error) {
 	var out []templates.Entry
 	for _, de := range des {
 		name := de.Name()
-		if strings.HasPrefix(name, ".") || name == ReadmeName || !de.Type().IsRegular() ||
-			!strings.HasSuffix(strings.ToLower(name), ".md") {
+		ext := strings.ToLower(path.Ext(name))
+		if strings.HasPrefix(name, ".") || name == ReadmeName || !de.Type().IsRegular() || !slices.Contains(exts, ext) {
 			continue
 		}
-		title, err := PageTitle(root, path.Join(dir, name), name)
+		title := PageTitle
+		if ext == featureExt {
+			title = FeatureTitle
+		}
+		t, err := title(root, path.Join(dir, name), name)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, templates.Entry{File: path.Join(prefix, name), Title: title})
+		out = append(out, templates.Entry{File: path.Join(prefix, name), Title: t})
 	}
 	return out, nil
+}
+
+// featureExt is the extension of a Gherkin page.
+const featureExt = ".feature"
+
+// FeatureTitle is the index title of the Gherkin page rel: the text after
+// the first "Feature:" keyword at the start of a line (leading spaces and
+// tabs allowed), trimmed. It falls back to the file name as PageTitle
+// does: when there is no such line, the page cannot be read as text, or
+// the title is not usable in an index.
+func FeatureTitle(root *safefs.Root, rel, name string) (string, error) {
+	data, ok, err := readPage(root, rel)
+	switch {
+	case err != nil:
+		return "", err
+	case !ok:
+		return fileTitle(name), nil
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		rest, found := strings.CutPrefix(strings.TrimLeft(line, " \t"), "Feature:")
+		if !found {
+			continue
+		}
+		if t := strings.TrimSpace(rest); usableTitle(t) {
+			return t, nil
+		}
+		break
+	}
+	return fileTitle(name), nil
+}
+
+// readPage reads the page rel for its title. ok is false when the page
+// cannot be read as a page: too large, not a regular file, a symlink, or
+// not UTF-8.
+func readPage(root *safefs.Root, rel string) ([]byte, bool, error) {
+	data, err := root.ReadFile(rel, maxPageBytes)
+	switch {
+	case errors.Is(err, safefs.ErrTooLarge), errors.Is(err, safefs.ErrNotRegular), errors.Is(err, safefs.ErrSymlink):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	case !utf8.Valid(data):
+		return nil, false, nil
+	}
+	return data, true, nil
 }
 
 // PageTitle is the index title of the page rel: the text of its first H1.
@@ -56,13 +108,11 @@ func Pages(root *safefs.Root, dir, prefix string) ([]templates.Entry, error) {
 // "[", "]" or backslash) or that check would report (a placeholder or a
 // guidance comment).
 func PageTitle(root *safefs.Root, rel, name string) (string, error) {
-	data, err := root.ReadFile(rel, maxPageBytes)
-	switch {
-	case errors.Is(err, safefs.ErrTooLarge), errors.Is(err, safefs.ErrNotRegular), errors.Is(err, safefs.ErrSymlink):
-		return fileTitle(name), nil
-	case err != nil:
+	data, ok, err := readPage(root, rel)
+	if err != nil {
 		return "", err
-	case !utf8.Valid(data):
+	}
+	if !ok {
 		return fileTitle(name), nil
 	}
 	h1, ok := markdown.Parse(string(data)).FirstH1()
