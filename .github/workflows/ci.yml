@@ -39,6 +39,8 @@ jobs:
         run: nix develop --command pre-commit run --all-files
       - name: Checks
         run: nix develop --command make check
+      - name: Check lds's own docs
+        run: nix develop --command make docs-check
       - name: Race detector
         run: nix develop --command make race
 

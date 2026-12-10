@@ -19,7 +19,7 @@ LDFLAGS := -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DA
 # contrib/publish-unstable.
 SHELLCHECK_FILES := .envrc contrib/check-commit-msg contrib/check-gofumpt contrib/lib/binary-flake.sh contrib/promote-stable contrib/publish-unstable contrib/release scripts/install.sh
 
-.PHONY: fmt lint test race check hooks build cross-compile changelog release-notes
+.PHONY: fmt lint test race check docs-check hooks build cross-compile changelog release-notes
 
 fmt:
 	gofumpt -w .
@@ -36,6 +36,12 @@ race:
 	CGO_ENABLED=1 go test -race ./...
 
 check: lint test
+
+# lds documents itself with LDS (brief, decision 10): check its own docs
+# with the binary built from this checkout. An error finding exits 1;
+# advisory findings never fail the run. CI runs it as its own step.
+docs-check:
+	CGO_ENABLED=0 go run ./cmd/lds check
 
 # Both hook types on purpose (C6.6): the commit-msg hook does not install
 # with the default stage.
