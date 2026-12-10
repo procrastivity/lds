@@ -10,6 +10,7 @@ import (
 	"github.com/procrastivity/lds/internal/buildinfo"
 	"github.com/procrastivity/lds/internal/cliflags"
 	"github.com/procrastivity/lds/internal/iostreams"
+	assetverb "github.com/procrastivity/lds/internal/verbs/asset"
 	checkverb "github.com/procrastivity/lds/internal/verbs/check"
 	doctorverb "github.com/procrastivity/lds/internal/verbs/doctor"
 	installverb "github.com/procrastivity/lds/internal/verbs/install"
@@ -66,6 +67,7 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 	// internal/verbs/ (C1.4). Every Command constructor ends with
 	// surface.Annotate — the manifest walk hard-errors without it (C3.2).
 	root.AddCommand(checkverb.Command(streams))
+	root.AddCommand(assetverb.Command(streams))
 
 	return root
 }
