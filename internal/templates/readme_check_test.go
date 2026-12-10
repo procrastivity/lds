@@ -100,7 +100,7 @@ func TestReadmes_PassCheck(t *testing.T) {
 			write(t, root, "engineering/README.md", render(t, templates.EngineeringReadme(),
 				map[string]string{templates.VarLayers: templates.LayerList(layers)}))
 
-			vars := map[string]string{}
+			vars := map[string]string{templates.VarEngineering: "../engineering/"}
 			for _, f := range templates.UserFolders {
 				var index []templates.Entry
 				if p, ok := sampleUserPages[f.Folder]; ok && withPages {

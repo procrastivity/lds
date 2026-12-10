@@ -32,7 +32,7 @@ func TestReadmes_Names(t *testing.T) {
 	if _, ok := LayerReadme("features"); ok {
 		t.Fatal("LayerReadme accepts an unknown layer")
 	}
-	if got := UserReadme().Vars; !slices.Equal(got, []string{"explanation", "getting_started", "guides", "reference"}) {
+	if got := UserReadme().Vars; !slices.Equal(got, []string{"engineering", "explanation", "getting_started", "guides", "reference"}) {
 		t.Fatalf("UserReadme().Vars = %v", got)
 	}
 }
@@ -72,9 +72,16 @@ func TestReadmes_Templates(t *testing.T) {
 			if bytes.Contains(data, []byte("\r")) || bytes.Contains(data, []byte(" \n")) {
 				t.Fatal("the template has a carriage return or trailing spaces")
 			}
-			// Each variable stands on a line of its own, so a multi-line
-			// value renders as whole lines.
+			// Each index variable stands on a line of its own, so a
+			// multi-line value renders as whole lines. VarEngineering is a
+			// link destination inside a line.
 			for _, v := range r.Vars {
+				if v == VarEngineering {
+					if !bytes.Contains(data, []byte("]({{"+v+"}})")) {
+						t.Fatalf("{{%s}} is not a link destination", v)
+					}
+					continue
+				}
 				if !bytes.Contains(data, []byte("\n\n{{"+v+"}}\n")) {
 					t.Fatalf("{{%s}} is not on a line of its own after a blank line", v)
 				}
@@ -96,7 +103,8 @@ func TestIndex(t *testing.T) {
 			{"a.md", "Z title"},
 			{"0001-x.md", "X"},
 		}, "- [X](0001-x.md)\n- [Z title](a.md)\n- [A title](b.md)"},
-		{"as is", []Entry{{"getting-started/a b.md", "[x] & *y*"}}, "- [[x] & *y*](getting-started/a b.md)"},
+		{"title as is, file as a destination", []Entry{{"getting-started/a b.md", "x & *y*"}}, "- [x & *y*](<getting-started/a b.md>)"},
+		{"sorted by file, not by destination", []Entry{{"b.md", "B"}, {"a b.md", "A"}}, "- [A](<a b.md>)\n- [B](b.md)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -137,6 +145,9 @@ func TestReadmes_RenderEndsWithOneNewline(t *testing.T) {
 			vars := map[string]string{}
 			for _, v := range r.Vars {
 				vars[v] = value
+				if v == VarEngineering {
+					vars[v] = "../engineering/"
+				}
 			}
 			out, err := Render(data, vars)
 			if err != nil {
@@ -145,6 +156,32 @@ func TestReadmes_RenderEndsWithOneNewline(t *testing.T) {
 			if !strings.HasSuffix(string(out), "\n") || strings.HasSuffix(string(out), "\n\n") {
 				t.Fatalf("%s: rendered file does not end with exactly one newline", r.Asset)
 			}
+		}
+	}
+}
+
+func TestDest(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"vision.md", "vision.md"},
+		{"../engineering/", "../engineering/"},
+		{"Diátaxis.md", "Diátaxis.md"},
+		{"[draft].md", "[draft].md"},
+		{"a b.md", "<a b.md>"},
+		{"my docs/a b.md", "<my docs/a b.md>"},
+		{"a(1).md", "a%281%29.md"},
+		{"a (1).md", "a%20%281%29.md"},
+		{"<x>.md", "%3Cx%3E.md"},
+		{"100%.md", "100%25.md"},
+		{"c#.md", "c%23.md"},
+		{"why?.md", "why%3F.md"},
+		{"a:b.md", "a%3Ab.md"},
+		{`a\b.md`, "a%5Cb.md"},
+		{"{{x}}.md", "%7B%7Bx%7D%7D.md"},
+		{"tab\there.md", "tab%09here.md"},
+	}
+	for _, tt := range tests {
+		if got := Dest(tt.in); got != tt.want {
+			t.Errorf("Dest(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }

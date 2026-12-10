@@ -250,13 +250,34 @@ func (p parser) relPath(v *yaml.Node, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.ContainsAny(s, "\\\x00") || path.Clean(s) != s || !filepath.IsLocal(filepath.FromSlash(s)) || s == "." {
-		return "", p.fail(v, "%s %q must be a clean relative path inside the project root, such as \"engineering\"", name, s)
-	}
-	if s == MarkerDir || strings.HasPrefix(s, MarkerDir+"/") {
-		return "", p.fail(v, "%s %q must not be inside %s/", name, s, MarkerDir)
+	if err := CheckPath(name, s); err != nil {
+		return "", p.fail(v, "%s", err.Error())
 	}
 	return s, nil
+}
+
+// CheckPath applies the config's rule for a track or layer path to s: a
+// clean relative path inside the project root, with forward slashes, and
+// not inside MarkerDir. name labels s in the error, such as
+// "tracks.user" or a flag name. init uses it to check its flags by the
+// loader's rule.
+func CheckPath(name, s string) error {
+	if s == "" {
+		return fmt.Errorf("%s must not be empty", name)
+	}
+	if strings.ContainsAny(s, "\\\x00") || path.Clean(s) != s || !filepath.IsLocal(filepath.FromSlash(s)) || s == "." {
+		return fmt.Errorf("%s %q must be a clean relative path inside the project root, such as \"engineering\"", name, s)
+	}
+	if s == MarkerDir || strings.HasPrefix(s, MarkerDir+"/") {
+		return fmt.Errorf("%s %q must not be inside %s/", name, s, MarkerDir)
+	}
+	return nil
+}
+
+// Overlaps reports whether one clean relative path is the other or lies
+// inside it. Two track roots must not overlap.
+func Overlaps(a, b string) bool {
+	return overlaps(a, b)
 }
 
 func (p parser) tracks(v *yaml.Node, t *Tracks) error {

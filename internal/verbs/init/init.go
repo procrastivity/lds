@@ -1,0 +1,163 @@
+// Package initverb implements `lds init`: it writes a project's
+// .lds/config.yaml from the selection flags, scaffolds a README in each
+// track root and each used layer folder, and records each file it renders
+// in .lds/manifest.yaml. It creates only missing files and never changes
+// an existing one, so a second run reports "already current".
+package initverb
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/procrastivity/lds/internal/cliflags"
+	"github.com/procrastivity/lds/internal/iostreams"
+	"github.com/procrastivity/lds/internal/surface"
+	"github.com/procrastivity/lds/internal/templates"
+)
+
+// AlreadyCurrent is the human output of a run that wrote nothing.
+const AlreadyCurrent = "lds init: already current"
+
+func long() string {
+	var layers strings.Builder
+	for _, name := range templates.Layers() {
+		def, skip := templates.Default(name)
+		if skip {
+			def = templates.Skip
+		}
+		fmt.Fprintf(&layers, "  %-15s %s (default: %s)\n", name, strings.Join(templates.Options(name), ", "), def)
+	}
+	return `Set up LDS in a project: write its config, and write a README in each
+track root and each layer folder that it uses.
+
+lds init works in the current folder, or in the folder that
+--project-root names. It does not look in the folders above. When that
+folder has no .lds/ but a folder above it has one, lds init refuses
+(refusal.nested-project), so that it never starts a project inside
+another project.
+
+lds init does these steps:
+
+  1. When .lds/config.yaml does not exist, it writes the config from the
+     flags and the defaults. When the config exists, it reads it, and it
+     compares the config with each flag that you give. A flag that
+     disagrees refuses (refusal.config-differs). lds init never changes
+     the config.
+  2. It writes a README.md in the engineering track root, in each layer
+     folder that the config uses, and in the user track root. Each
+     README tells what the folder is for, and lists the pages that are
+     in the folder already. A template in .lds/assets/templates/
+     replaces the shipped template.
+  3. It records each README that it writes in .lds/manifest.yaml, with
+     the template and the values that rebuild the file.
+
+lds init writes only the files that do not exist. It never changes a
+file that exists, whatever its content. It does not follow a symlink on
+a path that it writes (refusal.unsafe-path). When it wrote nothing, it
+prints "` + AlreadyCurrent + `" and exits 0.
+
+Layers and templates (--layer <layer>=<template>, or <layer>=skip):
+
+` + layers.String() + `
+Each run prints one "created <path>" line for each file that it
+creates. With -v, stderr also gets one "kept <path>" line for each
+README that exists already. With --json, stdout is one JSON value:
+the root, the status (created or current), the config status, the
+created files with their sha256, the kept READMEs, and the manifest
+status (created, updated or current).`
+}
+
+// Command constructs the `lds init` verb.
+func Command(streams *iostreams.Streams) *cobra.Command {
+	var opts Options
+	cmd := &cobra.Command{
+		Use:   "init",
+		Short: "write the project's config and scaffold a README in each track and layer folder",
+		Long:  long(),
+		Example: `  lds init
+  lds init --layer specs=spec-rfc --layer behaviors=behavior-gherkin
+  lds init --engineering docs/engineering --user docs/user
+  lds init --no-user-track --project-root ../other-project`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			flags := cliflags.FromContext(cmd.Context())
+			opts.EngineeringSet = cmd.Flags().Changed("engineering")
+			opts.UserSet = cmd.Flags().Changed("user")
+
+			cwd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			root, err := FindRoot(cwd, flags.ProjectRoot)
+			if err != nil {
+				return err
+			}
+			if flags.Verbose && !flags.JSON {
+				if _, err := fmt.Fprintf(streams.Err, "init: project root %s\n", root); err != nil {
+					return err
+				}
+			}
+			res, err := Run(root, opts)
+			if err != nil {
+				// C2.2: on failure stdout stays empty. The error message
+				// names the files created before it.
+				return err
+			}
+			if flags.JSON {
+				return WriteJSON(streams.Out, res)
+			}
+			if flags.Verbose {
+				if err := WriteKept(streams.Err, res); err != nil {
+					return err
+				}
+			}
+			return WriteText(streams.Out, res)
+		},
+	}
+	cmd.Flags().StringArrayVar(&opts.Layers, "layer", nil, "select a layer's template, as <layer>=<template> or <layer>=skip (repeatable)")
+	cmd.Flags().StringVar(&opts.Engineering, "engineering", DefaultEngineering, "the engineering track root, relative to the project root")
+	cmd.Flags().StringVar(&opts.User, "user", DefaultUser, "the user track root, relative to the project root")
+	cmd.Flags().BoolVar(&opts.NoUserTrack, "no-user-track", false, "set up no user track")
+	surface.Annotate(cmd, surface.Plumbing)
+	return cmd
+}
+
+// WriteText writes one "created <path>" line for each created file, or
+// AlreadyCurrent when the run created nothing.
+func WriteText(w io.Writer, res *Result) error {
+	if res.Status == StatusCurrent {
+		_, err := fmt.Fprintln(w, AlreadyCurrent)
+		return err
+	}
+	for _, c := range res.Created {
+		if _, err := fmt.Fprintf(w, "created %s\n", c.Path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteKept writes one "kept <path>" line for each README that existed.
+func WriteKept(w io.Writer, res *Result) error {
+	for _, p := range res.Kept {
+		if _, err := fmt.Fprintf(w, "kept %s\n", p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteJSON writes res as one JSON value.
+func WriteJSON(w io.Writer, res *Result) error {
+	b, err := json.Marshal(res)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, string(b))
+	return err
+}

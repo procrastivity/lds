@@ -25,7 +25,15 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	binPath = filepath.Join(tmpDir, "lds")
+	// The binary sits at <tmp>/bin/lds, so the installed-share layer of the
+	// asset chain (<prefix>/share/lds/assets, C5.1) is <tmp>/share/lds/assets:
+	// inside this private folder, not in the shared temp folder.
+	binPath = filepath.Join(tmpDir, "bin", "lds")
+	if err := os.MkdirAll(filepath.Dir(binPath), 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		_ = os.RemoveAll(tmpDir)
+		os.Exit(1)
+	}
 
 	build := exec.Command("go", "build", "-o", binPath, "github.com/procrastivity/lds/cmd/lds")
 	if out, err := build.CombinedOutput(); err != nil {

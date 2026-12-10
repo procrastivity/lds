@@ -267,3 +267,22 @@ func isAlnum(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 func isASCIIPunct(c byte) bool {
 	return strings.IndexByte("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", c) >= 0
 }
+
+// FirstH1 returns the raw text of the page's first level-1 ATX heading
+// outside code and outside a blockquote, without its closing hashes, and
+// false when the page has none. Unlike Headings, it does not give up on
+// constructs outside the subset: a Setext title is not found, and the
+// caller falls back to another title.
+func (p *Page) FirstH1() (string, bool) {
+	for i, line := range p.Lines {
+		if p.Code[i] {
+			continue
+		}
+		m := atxHeading.FindStringSubmatch(line)
+		if m == nil || len(m[1]) != 1 {
+			continue
+		}
+		return strings.TrimSpace(closingHashes.ReplaceAllString(m[2], "")), true
+	}
+	return "", false
+}

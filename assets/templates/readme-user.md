@@ -35,4 +35,4 @@ the design.
 {{explanation}}
 
 To contribute to this project, read the
-[engineering documentation](../engineering/).
+[engineering documentation]({{engineering}}).

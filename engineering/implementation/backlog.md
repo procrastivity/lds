@@ -115,10 +115,3 @@ section E5 of the
 
 Contract v1.8 does not require these forms. Port them before the first
 release.
-
-## The help text of the global `--project-root` flag
-
-The help text in [`internal/cli/root.go`](../../internal/cli/root.go) says
-"select the project root for runtime asset reads". But `check` uses the
-flag to select the document root, and `init` will do the same (init plan
-item L). Change the help text when `init` lands.

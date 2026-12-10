@@ -1,8 +1,10 @@
 package templates
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Readme names a README template and the variables it takes (init plan
@@ -24,6 +26,11 @@ const (
 	VarGuides         = "guides"
 	VarReference      = "reference"
 	VarExplanation    = "explanation"
+	// VarEngineering is the user README's link to the engineering track
+	// root: a link destination, relative to the user track root, with a
+	// trailing "/". It stands inside a link on a line of prose, not on a
+	// line of its own.
+	VarEngineering = "engineering"
 )
 
 // UserFolders maps each user-track folder to its index variable in the
@@ -57,12 +64,14 @@ func EngineeringReadme() Readme {
 }
 
 // UserReadme returns the README template of the user track root. It takes
-// one index variable for each user-track folder (UserFolders).
+// one index variable for each user-track folder (UserFolders), and
+// VarEngineering.
 func UserReadme() Readme {
-	vars := make([]string, 0, len(UserFolders))
+	vars := make([]string, 0, len(UserFolders)+1)
 	for _, f := range UserFolders {
 		vars = append(vars, f.Var)
 	}
+	vars = append(vars, VarEngineering)
 	slices.Sort(vars)
 	return Readme{Asset: "templates/readme-user.md", Vars: vars}
 }
@@ -88,8 +97,9 @@ type Entry struct {
 // Index builds an index value (init plan item J): one "- [title](file)"
 // line for each entry, sorted by file, joined with "\n", or EmptyIndex
 // when there are no entries. The value has no trailing newline; each
-// template puts its variable on a line of its own. Titles and files are
-// inserted as is, with no escaping.
+// template puts its variable on a line of its own. Titles are inserted as
+// is, with no escaping: the caller gives a title with no "[", "]" or "\\".
+// Each file is written as Dest(file).
 func Index(entries []Entry) string {
 	sorted := slices.Clone(entries)
 	slices.SortStableFunc(sorted, func(a, b Entry) int { return strings.Compare(a.File, b.File) })
@@ -110,7 +120,47 @@ func list(entries []Entry, empty string) string {
 	}
 	lines := make([]string, len(entries))
 	for i, e := range entries {
-		lines[i] = "- [" + e.Title + "](" + e.File + ")"
+		lines[i] = "- [" + e.Title + "](" + Dest(e.File) + ")"
 	}
 	return strings.Join(lines, "\n")
+}
+
+// Dest writes a relative path as a Markdown link destination that both
+// CommonMark and `lds check` read back as the same path. A path with none
+// of the characters below is returned as is. A path with a space, and no
+// other such character, is put in angle brackets: <a b.md>. A path with
+// "(", ")", "<", ">", "%", "#", "?", ":", "{", "}", a backslash or a
+// control character has each of those characters, and each space,
+// percent-encoded: check's link scanner does not accept them in angle
+// brackets, and it decodes percent escapes.
+func Dest(p string) string {
+	needsEscape, hasSpace := false, false
+	for _, r := range p {
+		switch {
+		case r == ' ':
+			hasSpace = true
+		case escapeInDest(r):
+			needsEscape = true
+		}
+	}
+	switch {
+	case needsEscape:
+		var b strings.Builder
+		for _, c := range []byte(p) {
+			if c == ' ' || (c < utf8.RuneSelf && escapeInDest(rune(c))) {
+				fmt.Fprintf(&b, "%%%02X", c)
+				continue
+			}
+			b.WriteByte(c)
+		}
+		return b.String()
+	case hasSpace:
+		return "<" + p + ">"
+	default:
+		return p
+	}
+}
+
+func escapeInDest(r rune) bool {
+	return strings.ContainsRune("()<>%#?:\\{}", r) || r < 0x20 || r == 0x7f
 }

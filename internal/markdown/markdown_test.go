@@ -197,3 +197,28 @@ func TestLinks_Undefined(t *testing.T) {
 		t.Fatalf("links = %+v, want two undefined references", links)
 	}
 }
+
+func TestFirstH1(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+		ok   bool
+	}{
+		{"# Title\n", "Title", true},
+		{"   # Indented three ##\n", "Indented three", true},
+		{"## Two\n# One\n# Again\n", "One", true},
+		{"---\ntitle: x\n---\n# After front matter\n", "After front matter", true},
+		{"```\n# code\n```\n", "", false},
+		{"    # indented code\n", "", false},
+		{"> # quoted\n", "", false},
+		{"Setext\n===\n", "", false},
+		{"#\n", "", true},
+		{"#hashtag\n", "", false},
+	}
+	for _, tt := range tests {
+		got, ok := Parse(tt.in).FirstH1()
+		if got != tt.want || ok != tt.ok {
+			t.Errorf("FirstH1(%q) = %q, %v; want %q, %v", tt.in, got, ok, tt.want, tt.ok)
+		}
+	}
+}
