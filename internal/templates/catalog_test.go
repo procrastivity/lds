@@ -77,23 +77,16 @@ func TestOptions_Copy(t *testing.T) {
 	}
 }
 
-// TestUnported pins the page templates that have no file yet: 6 fixed
-// templates, which are the 4 user-track templates, the root README and the
-// appendix. Step 4 of the `new` plan ports them, so this list shrinks to empty. See
+// TestUnported checks that every page template has a file. Step 4 of the
+// `new` plan ported them all, so the list is empty. See
 // engineering/implementation/backlog.md, item "Port the page templates".
-// When you port one, remove it here.
 func TestUnported(t *testing.T) {
-	want := []string{
-		"user-getting-started", "user-guide", "user-explanation", "user-reference",
-		"root-readme",
-		"appendix",
+	if got := Unported(); len(got) != 0 {
+		t.Fatalf("Unported() = %v, want none", got)
 	}
-	if got := Unported(); !slices.Equal(got, want) {
-		t.Fatalf("Unported() = %v, want %v", got, want)
-	}
-	for _, name := range want {
-		if Ported(name) {
-			t.Fatalf("Ported(%q) = true", name)
+	for _, p := range pages {
+		if !Ported(p.name) {
+			t.Fatalf("Ported(%q) = false", p.name)
 		}
 	}
 }

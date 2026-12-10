@@ -15,18 +15,28 @@ import (
 
 // sampleVars holds one sample value for each page-template variable. A
 // kind takes only its own vars from it (Render rejects unused vars). The
-// ADR number is 0001, so check finds no ADR number gap in the tree.
+// ADR number is 0001, so check finds no ADR number gap in the tree. The
+// appendix's parent is the sample parent page, and the root README's
+// documentation list links both track folders of the test tree.
 var sampleVars = map[string]string{
 	templates.VarTitle:         "Use SQLite",
 	templates.VarDate:          "2026-12-10",
 	templates.VarNumber:        "0001",
-	templates.VarParent:        "../../use-sqlite.md",
-	templates.VarParentTitle:   "Use SQLite",
-	templates.VarDocumentation: "- [Engineering documentation](engineering/README.md)",
+	templates.VarParent:        "../../" + parentBase + ".md",
+	templates.VarParentTitle:   parentTitle,
+	templates.VarDocumentation: "- [User documentation](docs/)\n- [Engineering documentation](engineering/)",
 }
 
 // sampleSlug is the slug of the sample title.
 const sampleSlug = "use-sqlite"
+
+// The sample parent page of an appendix: a page in the parentLayer folder,
+// with the file name parentBase.md and the H1 parentTitle.
+const (
+	parentLayer = "specs"
+	parentBase  = "login"
+	parentTitle = "Login"
+)
 
 // allowedFindings are the finding codes that a freshly rendered page may
 // give: the guidance comments and TODO: stubs that a writer replaces. A
@@ -46,11 +56,11 @@ type pageTemplate struct {
 	name string
 }
 
-// portedPageTemplates lists each ported page template with its kind, in
-// the kind order. A layer template belongs to its layer's kind; a fixed
-// template belongs to its one kind. Unported templates are left out: the
-// later slices of the new plan's step 4 port them.
-func portedPageTemplates(t *testing.T) []pageTemplate {
+// pageTemplates lists each page template with its kind, in the kind
+// order. A layer template belongs to its layer's kind; a fixed template
+// belongs to its one kind. Every page template has a file: step 4 of the
+// new plan ported them all, so an unported one fails the test.
+func pageTemplates(t *testing.T) []pageTemplate {
 	t.Helper()
 	var out []pageTemplate
 	for _, name := range templates.Kinds() {
@@ -59,9 +69,10 @@ func portedPageTemplates(t *testing.T) []pageTemplate {
 			t.Fatalf("Kind(%q): not found", name)
 		}
 		for _, tmpl := range templates.ForKind(name) {
-			if templates.Ported(tmpl) {
-				out = append(out, pageTemplate{kind: k, name: tmpl})
+			if !templates.Ported(tmpl) {
+				t.Fatalf("page template %s of kind %s has no file at %s", tmpl, name, templates.Asset(tmpl))
 			}
+			out = append(out, pageTemplate{kind: k, name: tmpl})
 		}
 	}
 	return out
@@ -81,18 +92,20 @@ func kindVars(t *testing.T, k templates.KindInfo) map[string]string {
 	return vars
 }
 
-// TestPageTemplates_PassCheck renders every ported page template with
-// sample vars, as `lds new` will, and runs lds check on a full project
-// tree that holds the page and a folder README that links it. Only the
-// findings that a writer clears are allowed, and each Markdown template
-// must give at least one content.guidance finding. The test also pins
-// each template's placeholders to its kind's vars (new plan, item E).
+// TestPageTemplates_PassCheck renders every page template with sample
+// vars, as `lds new` will, and runs lds check on a full project tree that
+// holds the page where `new` puts it. A folder page has a folder README
+// that links it, the root README is the project's README.md, and an
+// appendix has a parent page that links it. Only the findings that a
+// writer clears are allowed, and each Markdown template must give at
+// least one content.guidance finding. The test also pins each template's
+// placeholders to its kind's vars (new plan, item E).
 func TestPageTemplates_PassCheck(t *testing.T) {
-	ported := portedPageTemplates(t)
-	if len(ported) == 0 {
-		t.Fatal("no ported page template")
+	all := pageTemplates(t)
+	if len(all) == 0 {
+		t.Fatal("no page template")
 	}
-	for _, pt := range ported {
+	for _, pt := range all {
 		t.Run(pt.name, func(t *testing.T) {
 			tmpl, err := rootassets.FS.ReadFile(templates.Asset(pt.name))
 			if err != nil {
@@ -131,8 +144,8 @@ func TestPageTemplates_PassCheck(t *testing.T) {
 }
 
 // checkRenderedPage writes page into a project tree with every layer and
-// both tracks, where `lds new` puts it, links it from its folder README,
-// and runs check on the tree.
+// both tracks, where `lds new` puts it, links it from its folder README or
+// its parent page, and runs check on the tree.
 func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 	t.Helper()
 	root := t.TempDir()
@@ -151,6 +164,10 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 		if pt.kind.Place == templates.PlaceLayer && pt.kind.Folder == layer {
 			pagePath = path.Join(dir, file)
 			index = append(index, templates.Entry{File: file, Title: sampleVars[templates.VarTitle]})
+		}
+		if pt.kind.Place == templates.PlaceAppendix && layer == parentLayer {
+			pagePath = writeAppendixParent(t, root, dir, file)
+			index = append(index, templates.Entry{File: parentBase + ".md", Title: parentTitle})
 		}
 		r, ok := templates.LayerReadme(layer)
 		if !ok {
@@ -174,10 +191,13 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 	}
 	write(t, root, "docs/README.md", render(t, templates.UserReadme(), userVars))
 
+	if pt.kind.Place == templates.PlaceRoot {
+		// check scans the project's README.md, and the documentation
+		// list links both track folders.
+		pagePath = "README.md"
+	}
 	if pagePath == "" {
-		// PlaceRoot (root-readme) and PlaceAppendix (appendix) need their
-		// own tree: add them with the slice that ports those templates.
-		t.Fatalf("the test cannot place a page of kind %s (place %s) yet", pt.kind.Name, pt.kind.Place)
+		t.Fatalf("the test cannot place a page of kind %s (place %s)", pt.kind.Name, pt.kind.Place)
 	}
 	write(t, root, pagePath, page)
 
@@ -213,4 +233,21 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 	if !strings.HasPrefix(string(page), "# ") {
 		t.Errorf("the rendered page does not start with an H1")
 	}
+}
+
+// writeAppendixParent writes the sample parent page in the layer folder
+// dir, with a link to the appendix file, and returns the appendix's path:
+// dir/appendices/<parent base>/file (brief, decision 7). The parent var
+// must be the link from the appendix back to the parent page.
+func writeAppendixParent(t *testing.T, root, dir, file string) string {
+	t.Helper()
+	parent := path.Join(dir, parentBase+".md")
+	appendix := path.Join(dir, "appendices", parentBase, file)
+	if got := path.Join(path.Dir(appendix), sampleVars[templates.VarParent]); got != parent {
+		t.Fatalf("the parent var %q leads to %s, want %s", sampleVars[templates.VarParent], got, parent)
+	}
+	link := path.Join("appendices", parentBase, file)
+	write(t, root, parent, []byte("# "+parentTitle+"\n\nThe full detail is in the appendix ["+
+		sampleVars[templates.VarTitle]+"]("+link+").\n"))
+	return appendix
 }
