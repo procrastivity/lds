@@ -40,8 +40,15 @@ check: lint test
 # lds documents itself with LDS (brief, decision 10): check its own docs
 # with the binary built from this checkout. An error finding exits 1;
 # advisory findings never fail the run. CI runs it as its own step.
+# The second line fails unless `lds init` reports "already current", so the
+# committed READMEs and .lds/manifest.yaml match what init renders. It
+# compares init's output, not `git status`, so other uncommitted work in a
+# developer's tree does not fail it. When it fails, init has created the
+# missing files: review them and commit them.
 docs-check:
 	CGO_ENABLED=0 go run ./cmd/lds check
+	@out=$$(CGO_ENABLED=0 go run ./cmd/lds init) && test "$$out" = "lds init: already current" \
+		|| { echo "$$out"; echo "docs-check: lds init is not current" >&2; exit 1; }
 
 # Both hook types on purpose (C6.6): the commit-msg hook does not install
 # with the default stage.
