@@ -1,0 +1,5 @@
+# ADR
+
+- **Status**: rejected
+
+## Context

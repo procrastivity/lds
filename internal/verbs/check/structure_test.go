@@ -1,0 +1,144 @@
+package check
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+type findingKey struct {
+	Path     string
+	Line     int
+	Severity Severity
+	Code     string
+}
+
+func findingKeys(r *Report) []findingKey {
+	keys := []findingKey{}
+	for _, f := range r.Findings {
+		keys = append(keys, findingKey{f.Path, f.Line, f.Severity, f.Code})
+	}
+	return keys
+}
+
+func TestStructure_Fixtures(t *testing.T) {
+	adr := "engineering/decisions/"
+	arch := "engineering/architecture/appendices/"
+	tests := []struct {
+		fixture string
+		want    []findingKey
+	}{
+		{"clean", []findingKey{}},
+		{"structure-layout", []findingKey{
+			{"engineering/behaviors", 0, Advisory, codeLayoutSkippedLayer},
+			{"engineering/maintenance/audit.md", 0, Error, codeMaintenanceCopy},
+			{"engineering/maintenance/refine.md", 0, Error, codeMaintenanceCopy},
+			{"engineering/maintenance/sync.md", 0, Error, codeMaintenanceCopy},
+			{"engineering/maintenance/update.md", 0, Error, codeMaintenanceCopy},
+			{"engineering/notes", 0, Error, codeLayoutUnknownFolder},
+			// A page in the engineering root breaks the layout rule, and the
+			// engineering README does not index it.
+			{"engineering/stray.md", 0, Error, codeIndexPageUnlinked},
+			{"engineering/stray.md", 0, Error, codeLayoutUnknownFolder},
+		}},
+		{"structure-moved", []findingKey{
+			{"engineering/specs", 0, Error, codeLayoutUnknownFolder},
+			{"specs-root/logout.md", 0, Error, codeIndexPageUnlinked},
+		}},
+		{"structure-adr", []findingKey{
+			{adr + "0001-second.md", 0, Error, codeADRDuplicateNumber},
+			{adr + "0004-gap.md", 0, Advisory, codeADRNumberGap},
+			{adr + "0004-gap.md", 0, Advisory, codeADRNumberGap},
+			{adr + "0005-no-status.md", 0, Error, codeADRStatusMissing},
+			{adr + "0006-draft.md", 3, Error, codeADRStatusUnknown},
+			{adr + "0008-superseded-no-link.md", 3, Error, codeADRStatusUnknown},
+			{adr + "0010-status-in-code.md", 0, Error, codeADRStatusMissing},
+			{adr + "Bad_Name.md", 0, Error, codeADRBadName},
+			{adr + "appendices", 0, Error, codeADRAppendix},
+		}},
+		{"structure-appendix", []findingKey{
+			{arch + "ghost/orphan.md", 0, Error, codeAppendixParentMissing},
+			{arch + "loose.md", 0, Error, codeAppendixParentMissing},
+			{arch + "overview/in-code.md", 0, Error, codeAppendixUnlinked},
+			{arch + "overview/unlinked.md", 0, Error, codeAppendixUnlinked},
+		}},
+		{"structure-index", []findingKey{
+			{"docs/install.md", 0, Error, codeIndexPageUnlinked},
+			{"engineering/implementation", 0, Advisory, codeIndexReadmeMissing},
+			{"engineering/product/roadmap.md", 0, Error, codeIndexPageUnlinked},
+			{"engineering/specs", 0, Advisory, codeIndexReadmeMissing},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.fixture, func(t *testing.T) {
+			r := runFixture(t, tt.fixture, nil)
+			if got := findingKeys(r); !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("findings =\n%+v\nwant\n%+v\nall: %+v", got, tt.want, r.Findings)
+			}
+		})
+	}
+}
+
+func TestStructure_ADRGapNumbers(t *testing.T) {
+	r := runFixture(t, "structure-adr", nil)
+	var msgs []string
+	for _, f := range r.Findings {
+		if f.Code == codeADRNumberGap {
+			msgs = append(msgs, f.Message)
+		}
+	}
+	want := []string{
+		"ADR number 0002 is missing before this ADR",
+		"ADR number 0003 is missing before this ADR",
+	}
+	if !reflect.DeepEqual(msgs, want) {
+		t.Fatalf("gap messages = %q, want %q", msgs, want)
+	}
+}
+
+func TestStructure_ADRStatusValues(t *testing.T) {
+	tests := []struct {
+		line string
+		ok   bool
+	}{
+		{"accepted", true},
+		{"Proposed", true},
+		{"REJECTED", true},
+		{"deprecated", true},
+		{"Superseded by [ADR-0002](0002-x.md)", true},
+		{"superseded by [ADR-0002][adr2]", true},
+		{"superseded by [ADR-0002](0002-x.md) on 2026-12-09", true},
+		{"superseded by 0002", false},
+		{"accepted, mostly", false},
+		{"draft", false},
+		{"", false},
+	}
+	for _, tt := range tests {
+		if got := adrStatusValue.MatchString(tt.line); got != tt.ok {
+			t.Errorf("status %q: match = %v, want %v", tt.line, got, tt.ok)
+		}
+	}
+}
+
+// TestStructure_Symlinks checks that a symlinked folder under the
+// engineering root is skipped by the scan, and is never a layout finding.
+func TestStructure_Symlinks(t *testing.T) {
+	r := runFixture(t, "clean", func(root string) {
+		if err := os.Symlink(filepath.Join(root, "engineering", "decisions"), filepath.Join(root, "engineering", "elsewhere")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if got := findingKeys(r); len(got) != 0 {
+		t.Fatalf("findings = %+v, want none", got)
+	}
+	found := false
+	for _, s := range r.Skipped {
+		if s.Path == "engineering/elsewhere" && s.Code == skipScanSymlink {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("skips = %+v, want scan.symlink for engineering/elsewhere", r.Skipped)
+	}
+}

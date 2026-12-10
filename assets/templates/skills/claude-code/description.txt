@@ -1,0 +1,1 @@
+Use when a project's documentation is set up, written, reshaped or checked with layered documentation (engineering/ and docs/), or when a project has a .lds/ folder.

@@ -1,0 +1,86 @@
+package markdown
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestCodeBlocks(t *testing.T) {
+	for _, tc := range []struct {
+		name, content string
+		want          []CodeBlock
+	}{
+		{"none", "Text\n", nil},
+		{"closed fence", "Text\n```sh\na\nb\n```\n", []CodeBlock{{Start: 2, Lines: 2, Fenced: true}}},
+		{"empty fence", "~~~\n~~~\n", []CodeBlock{{Start: 1, Lines: 0, Fenced: true}}},
+		{"unclosed fence", "```\na\nb\nc\n", []CodeBlock{{Start: 1, Lines: 3, Fenced: true}}},
+		{"indented with inner blank", "Para\n\n    a\n\n    b\n\nAfter\n", []CodeBlock{{Start: 3, Lines: 3}}},
+		{"indented trailing blank", "Para\n\n    a\n    b\n\n", []CodeBlock{{Start: 3, Lines: 2}}},
+		{"front matter is not code", "---\na: 1\n---\nText\n", nil},
+		{"fence in list item", "- item\n\n  ```\n  x\n  ```\n", []CodeBlock{{Start: 3, Lines: 1, Fenced: true}}},
+		{"two blocks in order", "    a\n\n```\nb\n```\n", []CodeBlock{{Start: 1, Lines: 1}, {Start: 3, Lines: 1, Fenced: true}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Parse(tc.content).CodeBlocks(); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("CodeBlocks() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTables(t *testing.T) {
+	for _, tc := range []struct {
+		name, content string
+		want          []Table
+	}{
+		{"none", "a | b\n", nil},
+		{"basic", "| a | b |\n| --- | :-: |\n| 1 | 2 |\n| 3 | 4 |\n\nText\n", []Table{{Start: 1, Rows: 2}}},
+		{"no outer pipes", "a | b\n--- | ---\n1 | 2\n", []Table{{Start: 1, Rows: 1}}},
+		{"header only", "| a |\n| --- |\n", []Table{{Start: 1, Rows: 0}}},
+		{"cell count mismatch", "| a | b |\n| --- |\n| 1 | 2 |\n", nil},
+		{"setext is not a table", "a | b\n---\n", nil},
+		{"pipe in code span", "| a | `x|y` |\n| --- | --- |\n| 1 | `p|q` |\n", []Table{{Start: 1, Rows: 1}}},
+		{"escaped pipe", "| a | b \\| c |\n| --- | --- |\n| 1 | 2 |\n", []Table{{Start: 1, Rows: 1}}},
+		{"in fence", "```\n| a |\n| --- |\n| 1 |\n```\n", nil},
+		{"in blockquote", "> | a |\n> | --- |\n> | 1 |\n", []Table{{Start: 1, Rows: 1}}},
+		{"row without pipe ends", "| a |\n| --- |\n| 1 |\nplain\n| 2 |\n", []Table{{Start: 1, Rows: 1}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Parse(tc.content).Tables(); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("Tables() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLists(t *testing.T) {
+	for _, tc := range []struct {
+		name, content string
+		want          []List
+	}{
+		{"none", "Text\n", nil},
+		{"flat", "- a\n- b\n- c\n", []List{{Start: 1, Items: 3}}},
+		{"ordered", "1. a\n2. b\n10. c\n", []List{{Start: 1, Items: 3}}},
+		{"loose", "- a\n\n- b\n\n- c\n", []List{{Start: 1, Items: 3}}},
+		{"continuation", "- a\n  more\n- b\n", []List{{Start: 1, Items: 2}}},
+		{"lazy continuation", "- a\nlazy\n- b\n", []List{{Start: 1, Items: 2}}},
+		{"nested counts separately", "- a\n  - x\n  - y\n- b\n", []List{{Start: 1, Items: 2}, {Start: 2, Items: 2}}},
+		{"ordered with nested bullets", "1. a\n   - x\n2. b\n   - y\n", []List{{Start: 1, Items: 2}, {Start: 2, Items: 1}, {Start: 4, Items: 1}}},
+		{"marker change starts a new list", "- a\n- b\n+ c\n", []List{{Start: 1, Items: 2}, {Start: 3, Items: 1}}},
+		{"paragraph after blank ends", "- a\n\nPara\n\n- b\n", []List{{Start: 1, Items: 1}, {Start: 5, Items: 1}}},
+		{"heading ends", "- a\n# H\n- b\n", []List{{Start: 1, Items: 1}, {Start: 3, Items: 1}}},
+		{"thematic break is not an item", "- a\n* * *\n- b\n", []List{{Start: 1, Items: 1}, {Start: 3, Items: 1}}},
+		{"fence in item stays", "- a\n\n  ```\n  - not\n  ```\n- b\n", []List{{Start: 1, Items: 2}}},
+		{"fence at column 0 ends", "- a\n```\nx\n```\n- b\n", []List{{Start: 1, Items: 1}, {Start: 5, Items: 1}}},
+		{"in fence is not a list", "```\n- a\n- b\n```\n", nil},
+		{"hyphenated word is not an item", "-a\n-b\n", nil},
+		{"empty item", "-\n- b\n", []List{{Start: 1, Items: 2}}},
+		{"blockquote list", "> - a\n> - b\n", []List{{Start: 1, Items: 2}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Parse(tc.content).Lists(); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("Lists() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
