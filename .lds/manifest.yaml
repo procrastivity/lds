@@ -7,10 +7,12 @@ files:
     vars:
       engineering: ../engineering/
       explanation: No pages yet.
-      getting_started: No pages yet.
+      getting_started: |-
+        - [All pages](getting-started/)
+        - [Set up a new project](getting-started/set-up-a-new-project.md)
       guides: No pages yet.
       reference: No pages yet.
-    rendered: sha256:d8dbfc404927c53df184472e19c4960d046a8417c8d5c21bcfb86270ceed77ce
+    rendered: sha256:22356043f7721f8f5a9cd7439be4997895d317fb3fda9358556420e5ae9777ab
   - path: docs/explanation/README.md
     asset: templates/readme-user-type.md
     source: embedded
@@ -24,9 +26,17 @@ files:
     source: embedded
     template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
     vars:
-      index: No pages yet.
+      index: '- [Set up a new project](set-up-a-new-project.md)'
       title: Getting started
-    rendered: sha256:0b555c5baad3c0ae995659c9520cdc6f5672d8ef295a4c2576cf66072b3891cc
+    rendered: sha256:5d34aba1dbcbd2a20854cc6cbbc152371d693a5c5e273a662f608938595d8811
+  - path: docs/getting-started/set-up-a-new-project.md
+    asset: templates/user-getting-started.md
+    source: embedded
+    template: sha256:c4c0f3844fb47b2cbe8a4ec32d846b21b93dcf3e59e154db3f7cb5255edf6f76
+    vars:
+      date: "2026-12-11"
+      title: Set up a new project
+    rendered: sha256:e98cad2ef824eddceddc102c0ffae1595f8ca462e4170d773e03dbb118a006a4
   - path: docs/guides/README.md
     asset: templates/readme-user-type.md
     source: embedded
