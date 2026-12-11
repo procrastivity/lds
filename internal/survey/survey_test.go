@@ -13,7 +13,7 @@ func TestClassify(t *testing.T) {
 		f    Facts
 		want string
 	}{
-		{"engineering/README.md", Facts{InTrack: true, Cited: true}, KindLDSPage},
+		{"engineering/README.md", Facts{LDSPage: true, Cited: true}, KindLDSPage},
 		{".github/PULL.md", Facts{}, KindToolState},
 		{".wip/x/y.md", Facts{Cited: true}, KindToolState},
 		{"vendor/x/README.md", Facts{FolderHasCode: true}, KindVendored},

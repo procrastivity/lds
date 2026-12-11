@@ -17,6 +17,7 @@ import (
 	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/shape"
 	"github.com/procrastivity/lds/internal/survey"
+	"github.com/procrastivity/lds/internal/templates"
 	checkverb "github.com/procrastivity/lds/internal/verbs/check"
 )
 
@@ -69,6 +70,13 @@ type Entry struct {
 	Lines int    `json:"lines,omitempty"`
 }
 
+// KindChange is a file whose kind changed between two runs.
+type KindChange struct {
+	Path string `json:"path"`
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
 // Next is the next step.
 type Next struct {
 	Step    string `json:"step"`
@@ -93,6 +101,9 @@ type Result struct {
 	New     []Entry `json:"new"`
 	Changed []Entry `json:"changed"`
 	Deleted []Entry `json:"deleted"`
+	// KindChanged are the files whose suggested kind differs from the
+	// last run.
+	KindChanged []KindChange `json:"kindChanged"`
 	// Flagged are the files with a disposition and the changed flag.
 	Flagged []Entry `json:"flagged"`
 	// Undecided are the files that wait for a disposition.
@@ -131,7 +142,7 @@ func Run(opts Options) (*Result, error) {
 	res := &Result{
 		SchemaVersion: SchemaVersion, Root: root, First: old == nil, CheckErrors: -1,
 		Kinds: map[string]int{}, New: []Entry{}, Changed: []Entry{}, Deleted: []Entry{},
-		Flagged: []Entry{}, Undecided: []Entry{}, Warnings: []string{},
+		KindChanged: []KindChange{}, Flagged: []Entry{}, Undecided: []Entry{}, Warnings: []string{},
 	}
 
 	if res.Head, err = head(root); err != nil {
@@ -169,13 +180,14 @@ func Run(opts Options) (*Result, error) {
 		trackedSet[p] = true
 		if !isMarkdown(p) {
 			codeDirs[path.Dir(p)] = true
-			if !inLDS(p) {
+			if !inLDS(p) && !inVendor(p) {
 				codePaths = append(codePaths, p)
 			}
 		}
 	}
 
 	items := map[string]survey.Item{}
+	kept := map[string]bool{}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(mdPaths))) {
 		content, warn, err := readMarkdown(sroot, p)
 		if err != nil {
@@ -183,6 +195,10 @@ func Run(opts Options) (*Result, error) {
 		}
 		if warn != "" {
 			res.Warnings = append(res.Warnings, warn)
+			if prev, ok := stateGet(old, p); ok {
+				items[p] = prev // keep the entry as it was
+				kept[p] = true
+			}
 			continue
 		}
 		if content == nil {
@@ -191,37 +207,72 @@ func Run(opts Options) (*Result, error) {
 		items[p] = survey.Item{SHA256: shape.Hash(content), Lines: shape.CountLines(content)}
 	}
 
-	byExt := map[string][]string{}
+	var md []string
 	for p := range items {
-		ext := strings.ToLower(path.Ext(p))
-		byExt[ext] = append(byExt[ext], p)
+		if !kept[p] {
+			md = append(md, p)
+		}
 	}
+	slices.Sort(md)
+	needles := map[string]map[string][]needle{}
 	cites := map[string]map[string][]int{}
 	for _, c := range codePaths {
 		data, err := sroot.ReadFile(c, maxCitingBytes)
 		if err != nil {
 			continue // a link, a large file or a file that is gone: not a source of citations
 		}
-		for p, lines := range citations(data, byExt) {
+		dir := path.Dir(c)
+		if needles[dir] == nil {
+			needles[dir] = needlesFor(dir, md)
+		}
+		found := citations(data, needles[dir])
+		if path.Ext(c) == ".go" {
+			var below []string
+			for _, p := range md {
+				if dir == "." || strings.HasPrefix(p, dir+"/") {
+					below = append(below, p)
+				}
+			}
+			for p, lines := range embedCitations(data, dir, below) {
+				if found == nil {
+					found = map[string][]int{}
+				}
+				for _, l := range lines {
+					if !slices.Contains(found[p], l) {
+						found[p] = append(found[p], l)
+					}
+				}
+			}
+		}
+		for p, lines := range found {
 			if cites[p] == nil {
 				cites[p] = map[string][]int{}
 			}
+			slices.Sort(lines)
 			cites[p][c] = lines
 		}
 	}
 
 	hasConfig := cfg != nil
 	for p, it := range items {
+		if kept[p] {
+			res.Kinds[it.Kind]++
+			continue
+		}
 		it.CitedBy = citedBy(cites[p])
 		it.Kind = survey.Classify(p, survey.Facts{
 			Cited:         len(it.CitedBy) > 0,
-			InTrack:       hasConfig && inTrack(cfg, p),
+			LDSPage:       hasConfig && isLDSPage(cfg, p),
 			FolderHasCode: codeDirs[path.Dir(p)],
 		})
 		if prev, ok := stateGet(old, p); ok {
-			it.Disposition, it.Track, it.Note, it.Changed = prev.Disposition, prev.Track, prev.Note, prev.Changed
+			it.Disposition, it.Track, it.Note = prev.Disposition, prev.Track, prev.Note
+			it.Changed = prev.Changed && prev.Disposition != ""
+			if prev.Kind != it.Kind {
+				res.KindChanged = append(res.KindChanged, KindChange{Path: p, From: prev.Kind, To: it.Kind})
+			}
 			if prev.SHA256 != it.SHA256 || prev.Lines != it.Lines {
-				it.Changed = true
+				it.Changed = it.Disposition != ""
 				res.Changed = append(res.Changed, Entry{Path: p, Kind: it.Kind, Lines: it.Lines})
 			}
 		} else if old != nil {
@@ -255,6 +306,7 @@ func Run(opts Options) (*Result, error) {
 			res.Flagged = append(res.Flagged, e)
 		}
 	}
+	slices.SortFunc(res.KindChanged, func(a, b KindChange) int { return strings.Compare(a.Path, b.Path) })
 	for _, l := range []*[]Entry{&res.New, &res.Changed, &res.Deleted} {
 		slices.SortFunc(*l, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
 	}
@@ -325,7 +377,12 @@ func findRoot(start, override string) (string, error) {
 		}
 	}
 	if override != "" {
-		return canonical(override)
+		root, err := canonical(override)
+		var le *ldserr.Error
+		if errors.As(err, &le) {
+			return "", ldserr.New(le.Code, "--project-root "+le.Message)
+		}
+		return root, err
 	}
 	root, err := project.FindRoot(start, "")
 	var le *ldserr.Error
@@ -374,7 +431,7 @@ func loadState(sroot *safefs.Root, root string, cfg *project.Config) (*survey.St
 	if err != nil {
 		return nil, err
 	}
-	if err := st.Validate(file, cfg != nil && cfg.Tracks.User != ""); err != nil {
+	if err := st.Validate(file, cfg == nil || cfg.Tracks.User != ""); err != nil {
 		return nil, err
 	}
 	return st, nil
@@ -429,11 +486,35 @@ func inLDS(p string) bool {
 	return p == project.MarkerDir || strings.HasPrefix(p, project.MarkerDir+"/")
 }
 
-// inTrack reports whether p is below a track root of cfg.
-func inTrack(cfg *project.Config, p string) bool {
-	for _, r := range []string{cfg.Tracks.Engineering, cfg.Tracks.User} {
-		if r != "" && (p == r || strings.HasPrefix(p, r+"/")) {
+func inVendor(p string) bool {
+	for _, d := range strings.Split(path.Dir(p), "/") {
+		if d == "vendor" || d == "node_modules" {
 			return true
+		}
+	}
+	return false
+}
+
+// isLDSPage reports whether p is a page that lds manages: a file in a
+// layer folder, in a user type folder or in an other/ folder, or the
+// README of a track root. Other Markdown below a track root is not.
+func isLDSPage(cfg *project.Config, p string) bool {
+	under := func(dir string) bool { return dir != "" && strings.HasPrefix(p, dir+"/") }
+	for _, r := range []string{cfg.Tracks.Engineering, cfg.Tracks.User} {
+		if r != "" && (p == r+"/README.md" || under(r+"/other")) {
+			return true
+		}
+	}
+	for _, l := range cfg.Layers {
+		if !l.Skip && under(cfg.LayerDir(l)) {
+			return true
+		}
+	}
+	if cfg.Tracks.User != "" {
+		for _, f := range templates.UserFolders {
+			if under(path.Join(cfg.Tracks.User, f.Folder)) {
+				return true
+			}
 		}
 	}
 	return false

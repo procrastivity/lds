@@ -66,7 +66,7 @@ A file gets one kind. When more than one kind applies, the first row wins.
 
 | Kind | Rule | Default disposition |
 |------|------|---------------------|
-| `lds-page` | The file is in a track, and `.lds/config.yaml` exists. | none: lds manages it |
+| `lds-page` | `.lds/config.yaml` exists, and the file is in a layer folder, a user type folder or an `other/` folder, or is the `README.md` of a track root. | none: lds manages it |
 | `tool-state` | A folder in the path starts with `.`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
@@ -82,10 +82,17 @@ other kinds do not wait.
 #### Citations
 
 A tracked file that is not Markdown cites a Markdown file when it names
-the path of the file as plain text. The search skips files under
-`.lds/`, files with a NUL byte, and files over 2 MiB. The character before
-the path must not be a letter, a digit, `_`, `-`, `.` or `/`. A path that starts
-with `./` still counts. The state records each citation as `path:line`.
+the path of the file as plain text. It can write the path from the root,
+or from its own folder. A Go file also cites each file that a
+`//go:embed` pattern takes.
+
+The character before and the character after the path must not be a
+letter, a digit, `_`, `-`, `.` or `/`. A dot that ends a sentence is
+fine. A path that starts with `./` still counts.
+
+The search skips files under `.lds/`, `vendor/` and `node_modules/`. It
+also skips files with a NUL byte and files over 2 MiB. The state records
+each citation as `path:line`.
 
 #### The survey state
 
@@ -103,7 +110,7 @@ except `disposition`, `track` and `note`.
 | `cited_by` | Each `path:line` that names the file. |
 | `changed` | The file changed since the run that set its disposition. The skill removes it after it checks the disposition. |
 | `disposition` | `shape`, `move-other`, `stay` or `ignore`. |
-| `track` | `engineering` or `user`. It is required with `move-other`, and it is not allowed with another disposition. `user` needs a user track in the config. |
+| `track` | `engineering` or `user`. It is required with `move-other`, and it is not allowed with another disposition. `user` needs a user track in the config, when the config exists. |
 | `note` | A short reason from the skill. |
 
 A state that does not parse, or that breaks a rule, is
@@ -113,9 +120,10 @@ rule.
 #### Report of a later run
 
 A run keeps the disposition, track and note of each file that still
-exists. It reports the new, changed and deleted files, and sets
-`changed: true` on a changed file. It writes a warning when the git work
-tree has changes. Changes under `.lds/survey/` do not count. Then it
+exists. It reports the new, changed and deleted files, and each file
+whose kind changed. It sets `changed: true` on a changed file that has a
+disposition. It writes a warning when the git work tree has changes.
+Changes under `.lds/survey/` do not count. Then it
 prints the first step that applies:
 
 | Step (`next.step` in JSON) | Message |
@@ -136,9 +144,10 @@ deleted, flagged and undecided file. The last line is `next:`. Warnings
 go to stderr.
 
 JSON output has `schemaVersion: 1`, `root`, `state` (`created`,
-`updated` or `unchanged`), `head`, `dirty`, `first`, `files`, `kinds`,
-the lists `new`, `changed`, `deleted`, `flagged` and `undecided`,
-`checkErrors` (`-1` when the run did not check), `next` and `warnings`.
+`updated` or `unchanged`), `head`, `dirty`, `first`, `files` and
+`kinds`. It has the lists `new`, `changed`, `deleted`, `kindChanged`,
+`flagged` and `undecided`. It ends with `checkErrors` (`-1` when the run did not check), `next`
+and `warnings`.
 
 ---
 

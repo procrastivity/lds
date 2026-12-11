@@ -22,7 +22,8 @@ import (
 func long() string {
 	return `Survey the Markdown files of a project. For each file, the survey
 records its sha256, its line count, a suggested kind, and the tracked
-files that are not Markdown and that name its path. It writes the
+files that are not Markdown and that name its path, or that embed it with
+//go:embed. It writes the
 survey state, ` + survey.File + `. It writes nothing else.
 
 The project root is the nearest folder, from the current folder upward,
@@ -33,7 +34,8 @@ A symbolic link is skipped, with a warning.
 
 The kinds, in the order that decides a tie:
 
-  lds-page      in a track, and .lds/config.yaml exists
+  lds-page      a layer, user type or other/ folder page, or a track
+                README, and .lds/config.yaml exists
   tool-state    a folder in the path starts with "."
   vendored      a folder in the path is vendor or node_modules
   legal         LICENSE*, NOTICE* or COPYING*, or a third-party folder
@@ -48,7 +50,7 @@ cited, root-readme or doc waits for one. The other kinds have a default.
 
 The first run writes the state. A later run keeps each disposition, track
 and note, and compares each file with the state. It reports the new,
-changed and deleted files, and marks a changed file with changed: true.
+changed and deleted files, a file whose kind changed, and marks a changed file with changed: true.
 It warns when the git work tree has changes. Then it prints the next
 step. The first of these that applies:
 
@@ -147,6 +149,11 @@ func WriteText(w io.Writer, res *Result) error {
 			if err := p("%s: %s (%s, %d lines)", l.label, e.Path, e.Kind, e.Lines); err != nil {
 				return err
 			}
+		}
+	}
+	for _, k := range res.KindChanged {
+		if err := p("kind changed: %s (%s to %s)", k.Path, k.From, k.To); err != nil {
+			return err
 		}
 	}
 	return p("next: %s", res.Next.Message)

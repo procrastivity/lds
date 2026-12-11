@@ -149,10 +149,10 @@ func Parse(file string, data []byte) (*State, error) {
 	return &st, nil
 }
 
-// Validate checks the rules of the disposition fields. hasUserTrack tells
-// whether .lds/config.yaml names a user track. file names the state in
-// messages.
-func (s *State) Validate(file string, hasUserTrack bool) error {
+// Validate checks the rules of the disposition fields. userTrackOK tells
+// whether track: user is allowed: .lds/config.yaml names a user track, or
+// does not exist yet. file names the state in messages.
+func (s *State) Validate(file string, userTrackOK bool) error {
 	for _, p := range sortedPaths(s.Files) {
 		it, line := s.Files[p], s.lines[p]
 		switch {
@@ -164,7 +164,7 @@ func (s *State) Validate(file string, hasUserTrack bool) error {
 			return invalid(file, line, p+": track is only for move-other")
 		case it.Track != "" && it.Track != TrackEngineering && it.Track != TrackUser:
 			return invalid(file, line, p+": track must be engineering or user")
-		case it.Track == TrackUser && !hasUserTrack:
+		case it.Track == TrackUser && !userTrackOK:
 			return invalid(file, line, p+": track user needs a user track in .lds/config.yaml")
 		}
 	}

@@ -68,7 +68,7 @@ the first kind in this table wins.
 
 | Kind | Rule | Default disposition |
 | --- | --- | --- |
-| `lds-page` | The file is in a track, and `.lds/config.yaml` exists. | none: lds manages it |
+| `lds-page` | `.lds/config.yaml` exists, and the file is in a layer folder, a user type folder or an `other/` folder, or is the `README.md` of a track root. | none: lds manages it |
 | `tool-state` | A folder in the path starts with `.`, for example `.wip/` or `.github/`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
@@ -80,6 +80,9 @@ the first kind in this table wins.
 The CLI does not write a default disposition into the state. A file of
 the kind `cited`, `root-readme` or `doc` waits for a disposition. A file
 of another kind counts as decided.
+
+Other Markdown in a track, such as `docs/notes.md` after `lds init`, gets
+its normal kind.
 
 A `cited` file can be a runtime asset, such as a file that a `//go:embed`
 line loads. It can also be a doc that a CI file or a code comment points
@@ -126,7 +129,8 @@ summary of the others:
    a kind and no disposition. A changed file keeps its disposition, and
    the run marks it `changed`. The next step is to check each changed
    file that has a disposition. The `changed` mark stays until the skill
-   removes it.
+   removes it. When the kind of a file changes between runs, the run
+   says so.
 3. The files that have no disposition.
 4. `lds init`, when `.lds/config.yaml` does not exist.
 5. `lds shape scan`, when a `shape` or `move-other` file is not in the
@@ -193,7 +197,8 @@ files:
 - `disposition` is one of the four values.
 - `track` is present when the disposition is `move-other`, and absent in
   the other cases.
-- `track: user` needs a user track in `.lds/config.yaml`.
+- `track: user` needs a user track in `.lds/config.yaml`. Before
+  `lds init`, when the config does not exist, the survey accepts it.
 - Each path in `files` is a relative path inside the root, with no `..`.
 
 ---
@@ -303,10 +308,19 @@ for the user before it runs `lds init`.
 ## Implementation Notes
 
 - The citation search reads each tracked file that is not Markdown. It
-  skips a file that holds a NUL byte, a file over 2 MiB, and each file
-  under `.lds/`. It looks for the path as plain text. The path
-  must start a token: the character before it is not a letter, a digit,
-  `_`, `-`, `.` or `/`. A path that starts with `./` still counts.
+  skips a file that holds a NUL byte, a file over 2 MiB, each file
+  under `.lds/`, and each file under `vendor/` or `node_modules/`.
+- The search looks for the path as plain text. The path must start a
+  token: the character before it is not a letter, a digit, `_`, `-`, `.`
+  or `/`. A path that starts with `./` still counts. The same rule
+  applies after the path.
+- A file also names a Markdown file by its path from the folder of the
+  citing file, when the Markdown file is below that folder.
+- A Go file also cites each Markdown file that one of its `//go:embed`
+  patterns takes. The pattern is relative to the folder of the Go file.
+  A folder pattern takes the files below it. Names that start with `.`
+  or `_` need the `all:` prefix. Embed patterns of other languages stay
+  an open question.
 - The search does not find a citation by name, for example "the
   conventions doc". The skill reads the text for those.
 - The survey writes only in `.lds/survey/`.

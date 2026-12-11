@@ -10,9 +10,10 @@ type Facts struct {
 	// Cited is true when a tracked file that is not Markdown names the
 	// path.
 	Cited bool
-	// InTrack is true when .lds/config.yaml exists and the path is below
-	// a track root.
-	InTrack bool
+	// LDSPage is true when .lds/config.yaml exists and the path is a page
+	// that lds manages: in a layer folder, a user type folder or an
+	// other/ folder, or the README of a track root.
+	LDSPage bool
 	// FolderHasCode is true when the folder of the path also holds a
 	// tracked file that is not Markdown.
 	FolderHasCode bool
@@ -28,7 +29,7 @@ func Classify(p string, f Facts) string {
 	}
 	base := path.Base(p)
 	switch {
-	case f.InTrack:
+	case f.LDSPage:
 		return KindLDSPage
 	case anyDir(dirs, func(d string) bool { return strings.HasPrefix(d, ".") }):
 		return KindToolState

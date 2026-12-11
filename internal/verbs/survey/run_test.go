@@ -205,3 +205,155 @@ func TestRun_Untracked(t *testing.T) {
 		t.Errorf("files = %v (res %+v)", st.Paths(), res.Files)
 	}
 }
+
+const layersConfig = "version: 1\ntracks:\n  engineering: engineering\n  user: docs\nlayers:\n  decisions: skip\n  product: skip\n  architecture: skip\n  specs: {template: spec-feature}\n  reference: skip\n  behaviors: skip\n  implementation: skip\n"
+
+func TestRun_LDSPageOnlyInManagedFolders(t *testing.T) {
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":                 layersConfig,
+		"engineering/README.md":            "r\n",
+		"engineering/specs/a.md":           "a\n",
+		"engineering/other/x.md":           "x\n",
+		"engineering/release/HANDOFF.md":   "h\n",
+		"docs/README.md":                   "r\n",
+		"docs/guides/g.md":                 "g\n",
+		"docs/notes.md":                    "n\n",
+		"docs/other/o.md":                  "o\n",
+		"engineering/decisions/skipped.md": "s\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"engineering/README.md":            survey.KindLDSPage,
+		"engineering/specs/a.md":           survey.KindLDSPage,
+		"engineering/other/x.md":           survey.KindLDSPage,
+		"engineering/release/HANDOFF.md":   survey.KindDoc,
+		"docs/README.md":                   survey.KindLDSPage,
+		"docs/guides/g.md":                 survey.KindLDSPage,
+		"docs/notes.md":                    survey.KindDoc,
+		"docs/other/o.md":                  survey.KindLDSPage,
+		"engineering/decisions/skipped.md": survey.KindDoc,
+	}
+	st := load(t, dir)
+	for p, k := range want {
+		if st.Files[p].Kind != k {
+			t.Errorf("%s: kind %q, want %q", p, st.Files[p].Kind, k)
+		}
+	}
+}
+
+func TestRun_EmbedAndRelativeCitations(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"assets/embed.go":         "package assets\n\n//go:embed prompt.md\nvar a string\n\n//go:embed all:tpl\nvar b string\n\n//go:embed docs/*.md \"quoted/q.md\"\nvar c string\n",
+		"assets/prompt.md":        "p\n",
+		"assets/tpl/.hid/h.md":    "h\n",
+		"assets/tpl/sub/s.md":     "s\n",
+		"assets/docs/d.md":        "d\n",
+		"assets/docs/deep/e.md":   "e\n",
+		"assets/quoted/q.md":      "q\n",
+		"assets/other.md":         "o\n",
+		"scripts/run.sh":          "cat ../assets/other.md\nsee other.md or a.mdx\n",
+		"scripts/a.md":            "a\n",
+		"vendor/lib/lib.go":       "// docs/free.md\n",
+		"docs/free.md":            "f\n",
+		"assets/prompt.md.bak.md": "b\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	cited := map[string]bool{
+		"assets/prompt.md":      true,
+		"assets/tpl/.hid/h.md":  true,
+		"assets/tpl/sub/s.md":   true,
+		"assets/docs/d.md":      true,
+		"assets/docs/deep/e.md": false,
+		"assets/quoted/q.md":    true,
+		"assets/other.md":       false, // "../assets/other.md" does not start a path
+		"scripts/a.md":          false, // "a.mdx" is another name
+		"docs/free.md":          false, // only vendored code names it
+	}
+	for p, want := range cited {
+		if got := len(st.Files[p].CitedBy) > 0; got != want {
+			t.Errorf("%s: cited_by %v, want cited %v", p, st.Files[p].CitedBy, want)
+		}
+	}
+	if got := st.Files["assets/prompt.md"].CitedBy; len(got) != 1 || got[0] != "assets/embed.go:3" {
+		t.Errorf("prompt cited_by = %v", got)
+	}
+}
+
+func TestRun_ChangedFlagKindChangeAndSkippedFile(t *testing.T) {
+	dir := repo(t, map[string]string{"a.md": "a\n", "b.md": "b\n", "Makefile": "x\n"})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	// b.md gets a disposition and a note. a.md has none.
+	f := filepath.Join(dir, filepath.FromSlash(survey.File))
+	data, _ := os.ReadFile(f)
+	text := strings.Replace(string(data), "  b.md:\n", "  b.md:\n    disposition: stay\n    note: keep me\n", 1)
+	if err := os.WriteFile(f, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, map[string]string{"a.md": "a2\n", "b.md": "b2\n", "Makefile": "cat a.md\n"})
+	res, err := Run(Options{Cwd: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	if st.Files["a.md"].Changed || !st.Files["b.md"].Changed {
+		t.Errorf("changed flags: a %v, b %v", st.Files["a.md"].Changed, st.Files["b.md"].Changed)
+	}
+	if len(res.Changed) != 2 {
+		t.Errorf("changed = %v", res.Changed)
+	}
+	if len(res.KindChanged) != 1 || res.KindChanged[0].Path != "a.md" || res.KindChanged[0].From != survey.KindDoc || res.KindChanged[0].To != survey.KindCited {
+		t.Errorf("kind changes = %v", res.KindChanged)
+	}
+
+	// b.md becomes a symbolic link: the old entry stays, and it is not deleted.
+	if err := os.Remove(filepath.Join(dir, "b.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("a.md", filepath.Join(dir, "b.md")); err != nil {
+		t.Fatal(err)
+	}
+	res, err = Run(Options{Cwd: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Deleted) != 0 {
+		t.Errorf("deleted = %v", res.Deleted)
+	}
+	if it := load(t, dir).Files["b.md"]; it.Disposition != survey.DispStay || it.Note != "keep me" {
+		t.Errorf("b.md entry = %+v", it)
+	}
+}
+
+func TestRun_TrackUserBeforeInit(t *testing.T) {
+	dir := repo(t, map[string]string{"a.md": "a\n"})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(dir, filepath.FromSlash(survey.File))
+	data, _ := os.ReadFile(f)
+	text := strings.Replace(string(data), "  a.md:\n", "  a.md:\n    disposition: move-other\n    track: user\n", 1)
+	if err := os.WriteFile(f, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatalf("track user before init: %v", err)
+	}
+	put(t, dir, map[string]string{".lds/config.yaml": strings.Replace(layersConfig, "  user: docs\n", "", 1)})
+	if _, err := Run(Options{Cwd: dir}); err == nil || !strings.Contains(err.Error(), "needs a user track") {
+		t.Fatalf("want a refusal, got %v", err)
+	}
+}
+
+func TestRun_ProjectRootErrorNamesFlag(t *testing.T) {
+	_, err := Run(Options{Cwd: t.TempDir(), ProjectRoot: "/nonexistent/x"})
+	if err == nil || !strings.HasPrefix(err.Error(), "--project-root /nonexistent/x") {
+		t.Fatalf("err = %v", err)
+	}
+}
