@@ -76,6 +76,9 @@ type Entry struct {
 	Title      string
 	Confidence string
 	Reason     string
+	// Aliases are the former IDs of the page, such as D12. They are
+	// optional.
+	Aliases []string
 	// Line is the manifest line where the entry starts.
 	Line int
 }

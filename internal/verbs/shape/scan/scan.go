@@ -41,6 +41,18 @@ does. With no path and no --remove, it refreshes every recorded source.
 A recorded source that does not exist now is missing: its manifest entry
 stays as it is. A <path> that does not exist is not-found.path.
 
+When the survey state, .lds/survey/manifest.yaml, exists, lds shape scan
+with no path and no --remove also scans each file that has the
+disposition shape or move-other, as it scans the recorded sources. For
+each move-other file that no entry or exclusion names yet, it adds a
+whole-file entry to the manifest. The entry moves the file into the
+other/ folder of the track that the survey names. The target keeps the
+path of the file below the track root that holds it, or below the project
+root. For example, docs/handoffs/2026-11.md with track user gets
+docs/other/handoffs/2026-11.md. The entry has the confidence high, and
+its id comes from the path. A file with no line gets no entry. A survey
+file that does not exist and is not recorded is left out.
+
 --remove <path> drops a recorded source from the manifest. It does not
 delete the file. Give it once for each source. A path that is not a
 recorded source is validation.shape-remove. You can give paths and
@@ -64,8 +76,8 @@ path. The last line gives the manifest's status: created, updated or
 unchanged.
 
 With --json, stdout is one JSON value. It holds the root, the manifest
-status, the sources (path, status, sha256, lines) and the skipped
-entries (path, reason: hidden, symlink, not-regular or no-markdown).`
+status, the sources (path, status, sha256, lines), the entries that it
+wrote from the survey (id, file, to) and the skipped entries (path, reason: hidden, symlink, not-regular or no-markdown).`
 }
 
 // Command constructs the `lds shape scan` verb.
@@ -115,7 +127,7 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 }
 
 // WriteText writes one "<status> <path> (<n> lines)" line for each
-// source, then one "<status> <manifest>" line.
+// source, one "entry" line for each entry from the survey, then one "<status> <manifest>" line.
 func WriteText(w io.Writer, res *Result) error {
 	for _, s := range res.Sources {
 		unit := "lines"
@@ -123,6 +135,11 @@ func WriteText(w io.Writer, res *Result) error {
 			unit = "line"
 		}
 		if _, err := fmt.Fprintf(w, "%s %s (%d %s)\n", s.Status, s.Path, s.Lines, unit); err != nil {
+			return err
+		}
+	}
+	for _, e := range res.Entries {
+		if _, err := fmt.Fprintf(w, "entry %s: %s -> %s\n", e.ID, e.File, e.To); err != nil {
 			return err
 		}
 	}

@@ -127,3 +127,53 @@ func TestWithSources_Refuses(t *testing.T) {
 		})
 	}
 }
+
+func TestWithEntries_KeepsOldEntriesAndComments(t *testing.T) {
+	data, err := WithSources(nil, map[string]Source{"a.md": {SHA256: hexA, Lines: 3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := strings.Replace(string(data), "entries: []", "entries:\n  # kept\n  - id: first\n    from: [{file: a.md, lines: 1}]\n    to: engineering/specs/a.md\n    confidence: low\n    reason: r\n", 1)
+	got, err := WithEntries([]byte(old), []Entry{{
+		ID:         "second",
+		From:       []Span{{File: "a.md", Lines: Range{Start: 2, End: 3}}},
+		To:         "docs/other/a.md",
+		Confidence: ConfidenceHigh,
+		Reason:     "why",
+		Aliases:    []string{"D12", "7"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "# kept") {
+		t.Errorf("the comment is lost:\n%s", got)
+	}
+	m, err := Parse(File, got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Entries) != 2 || m.Entries[1].ID != "second" || m.Entries[1].From[0].Lines != (Range{Start: 2, End: 3}) {
+		t.Fatalf("entries = %+v", m.Entries)
+	}
+	if !reflect.DeepEqual(m.Entries[1].Aliases, []string{"D12", "7"}) {
+		t.Errorf("aliases = %v", m.Entries[1].Aliases)
+	}
+}
+
+func TestParse_Aliases(t *testing.T) {
+	doc := func(aliases string) []byte {
+		return []byte("version: 1\nsources: {}\nentries:\n  - id: a\n    from: [{file: a.md, lines: 1}]\n    to: x/a.md\n    confidence: high\n    reason: r\n    aliases: " + aliases + "\n")
+	}
+	m, err := Parse("m.yaml", doc("[D12, 7]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(m.Entries[0].Aliases, []string{"D12", "7"}) {
+		t.Errorf("aliases = %v", m.Entries[0].Aliases)
+	}
+	for _, bad := range []string{"[]", "D12", "[\" \"]", "[\"a|b\"]", "[[x]]", "[\" D1\"]"} {
+		if _, err := Parse("m.yaml", doc(bad)); err == nil {
+			t.Errorf("aliases %s: no error", bad)
+		}
+	}
+}

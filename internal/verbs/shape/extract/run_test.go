@@ -591,3 +591,63 @@ func TestRun_OtherFolderOldUserReadme(t *testing.T) {
 	}
 	t.Fatal("no result for docs/README.md")
 }
+
+// aliased renders an entry with aliases.
+func aliased(id, to, aliases string, ranges ...string) string {
+	return strings.TrimSuffix(entry(id, to, "", ranges...), "\n") + "\n    aliases: " + aliases + "\n"
+}
+
+func TestRun_FormerIDs(t *testing.T) {
+	const page = "engineering/reference/former-ids.md"
+	proj := newProject(t, map[string]string{"a.md": "one\n", "b.md": "two\n"},
+		body(aliased("one", "engineering/specs/one.md", "[D1]", "a.md:1"), aliased("two", "engineering/specs/two.md", "[R8, R9]", "b.md:1")))
+	res := run(t, proj)
+	if res.FormerIDs == nil || res.FormerIDs.State != StateCreated || res.FormerIDs.Rows != 3 {
+		t.Fatalf("former IDs = %+v", res.FormerIDs)
+	}
+	text := read(t, proj.Root, page)
+	if strings.Count(text, "\n| ") != 5 { // the header, the rule and three rows
+		t.Errorf("page:\n%s", text)
+	}
+	if !strings.Contains(read(t, proj.Root, "engineering/reference/README.md"), "(former-ids.md)") {
+		t.Error("the reference README does not link the page")
+	}
+	// The page has no manifest entry.
+	if strings.Contains(read(t, proj.Root, ".lds/manifest.yaml"), "path: "+page) {
+		t.Error("the page has a manifest entry")
+	}
+
+	// A second run changes nothing.
+	if res = run(t, proj); res.Wrote() || res.FormerIDs.State != StateCurrent {
+		t.Errorf("second run: %+v", res)
+	}
+
+	// A new alias writes the page again, and the index stays.
+	m := read(t, proj.Root, shape.File)
+	write(t, proj.Root, shape.File, strings.Replace(m, "[D1]", "[D1, D2]", 1))
+	res = run(t, proj)
+	if res.FormerIDs.State != StateUpdated || res.FormerIDs.Rows != 4 || !res.Wrote() {
+		t.Fatalf("third run: %+v", res.FormerIDs)
+	}
+	if strings.Count(read(t, proj.Root, page), "\n| ") != 6 {
+		t.Errorf("page:\n%s", read(t, proj.Root, page))
+	}
+	if len(res.Readmes) != 0 {
+		t.Errorf("readmes = %+v", res.Readmes)
+	}
+}
+
+func TestRun_FormerIDsRefusesForeignPage(t *testing.T) {
+	proj := newProject(t, map[string]string{"a.md": "one\n"}, body(aliased("one", "engineering/specs/one.md", "[D1]", "a.md:1")))
+	write(t, proj.Root, "engineering/reference/former-ids.md", "# Mine\n")
+	_, _, err := Run(proj)
+	if codeOf(err) != CodeTargetExists {
+		t.Fatalf("err = %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(proj.Root, "engineering/specs/one.md")); statErr == nil {
+		t.Error("a page was written before the refusal")
+	}
+	if read(t, proj.Root, "engineering/reference/former-ids.md") != "# Mine\n" {
+		t.Error("the page changed")
+	}
+}

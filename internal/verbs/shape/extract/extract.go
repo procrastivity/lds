@@ -66,20 +66,31 @@ it is, with a warning on stderr; the run still exits 0. A folder with no README 
 appendices folder, gets no index update. Then it writes
 .lds/manifest.yaml once, with the new entries of the READMEs.
 
+When an entry has aliases, lds shape extract also writes the former-ID
+page, engineering/reference/former-ids.md, in the reference layer. The
+page has one table with the columns Former ID, Source and Page, and one
+row for each alias of the manifest, in the order of the entries. It is a
+plain page: it has no template and no entry in .lds/manifest.yaml, and
+each run writes it again from all the aliases. A new page goes into the
+README index of the reference layer. A page that exists and does not
+start with the heading "# Former IDs" is refusal.target-exists.
+
 lds shape extract never changes the shape manifest and never deletes a
 file. Review the pages and commit them. Then reshape the pages in a
 separate commit, so the extract commit holds only copied lines.
 
 The run prints one line for each entry: "created <page> (<n> lines)" or
-"current <page>". Then it prints "created <readme>" or "updated <readme>"
-for each README index that it created or updated. When it created no
+"current <page>". With aliases, it prints "created <page> (<n> rows)" or
+"updated <page> (<n> rows)" for the former-ID page. Then it prints "created <readme>" or "updated <readme>"
+for each README index that it created or updated. When it wrote no
 page, it prints "` + AlreadyCurrent + `".
 
 With --json, stdout is one JSON value. It holds the root, the targets
 (id, to, state: created or current, sha256, lines), the READMEs (path,
 status: created, updated, current, kept-modified, kept-unmanaged,
 kept-base-unknown, missing or none, a warning, and the pages), and the
-status of .lds/manifest.yaml (updated or unchanged). With a finding,
+status of .lds/manifest.yaml (updated or unchanged). With aliases, it also
+holds formerIds (path, state: created, updated or current, rows). With a finding,
 stdout is the JSON value of lds shape validate.`
 }
 
@@ -146,7 +157,7 @@ func writeReport(w io.Writer, report *validate.Report, asJSON bool) error {
 // for each README index. It writes AlreadyCurrent when the run created
 // no page.
 func WriteText(w io.Writer, res *Result) error {
-	if !res.Created() {
+	if !res.Wrote() {
 		_, err := fmt.Fprintln(w, AlreadyCurrent)
 		return err
 	}
@@ -162,6 +173,11 @@ func WriteText(w io.Writer, res *Result) error {
 			_, err = fmt.Fprintf(w, "current %s\n", t.To)
 		}
 		if err != nil {
+			return err
+		}
+	}
+	if f := res.FormerIDs; f != nil && f.State != StateCurrent {
+		if _, err := fmt.Fprintf(w, "%s %s (%d rows)\n", f.State, f.Path, f.Rows); err != nil {
 			return err
 		}
 	}

@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -35,6 +36,9 @@ const (
 	StateCreated = "created"
 	// StateCurrent is a page that held the composed bytes already.
 	StateCurrent = "current"
+	// StateUpdated is the former-ID page that the run wrote again, because
+	// the aliases changed.
+	StateUpdated = "updated"
 )
 
 // README status values. ReadmeNone is a folder that no README indexes,
@@ -83,11 +87,28 @@ type Result struct {
 	Readmes []Readme `json:"readmes"`
 	// Manifest is ManifestUpdated or ManifestUnchanged.
 	Manifest string `json:"manifest"`
+	// FormerIDs is the former-ID page, or nil when no entry has an alias.
+	FormerIDs *FormerIDsPage `json:"formerIds,omitempty"`
+}
+
+// FormerIDsPage is the former-ID page that the run wrote or checked.
+type FormerIDsPage struct {
+	Path string `json:"path"`
+	// State is StateCreated, StateUpdated or StateCurrent.
+	State string `json:"state"`
+	// Rows is the number of former IDs in the table.
+	Rows int `json:"rows"`
 }
 
 // Created reports whether the run created a page.
 func (r *Result) Created() bool {
 	return slices.ContainsFunc(r.Targets, func(t Target) bool { return t.State == StateCreated })
+}
+
+// Wrote reports whether the run created a page, or wrote the former-ID
+// page.
+func (r *Result) Wrote() bool {
+	return r.Created() || (r.FormerIDs != nil && r.FormerIDs.State != StateCurrent)
 }
 
 // Run reads the shape manifest of proj, analyzes it as lds shape validate
@@ -135,6 +156,14 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 	if len(changed) > 0 {
 		return nil, targetExists(changed)
 	}
+	root, err := safefs.New(proj.Root)
+	if err != nil {
+		return nil, err
+	}
+	fidState, err := formerIDsState(root, report.FormerIDs)
+	if err != nil {
+		return nil, err
+	}
 
 	res := &Result{
 		SchemaVersion: SchemaVersion,
@@ -143,17 +172,16 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 		Readmes:       []Readme{},
 		Manifest:      ManifestUnchanged,
 	}
-	if len(pending) == 0 {
+	if fid := report.FormerIDs; fid != nil {
+		res.FormerIDs = &FormerIDsPage{Path: fid.Path, State: fidState, Rows: fid.Rows}
+	}
+	if len(pending) == 0 && (fidState == "" || fidState == StateCurrent) {
 		for _, t := range report.Targets {
 			res.Targets = append(res.Targets, target(t, StateCurrent))
 		}
 		return res, nil
 	}
 
-	root, err := safefs.New(proj.Root)
-	if err != nil {
-		return nil, err
-	}
 	manifest, present, err := scaffold.LoadManifest(root, verb)
 	if err != nil {
 		return nil, err
@@ -175,8 +203,25 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 		res.Targets = append(res.Targets, target(t, StateCreated))
 	}
 
-	if res.Readmes, err = scaffold.UpdateIndexes(w, proj.Config, pending, scaffold.PagesAdded); err != nil {
-		return nil, w.Fail(err)
+	// The former-ID page is a plain page: it is created once and written
+	// again from the aliases each run. It has no manifest entry. Only a
+	// new page goes into the README index.
+	indexed := slices.Clone(pending)
+	switch fidState {
+	case StateCreated:
+		if err := w.Create(report.FormerIDs.Path, report.FormerIDs.Data); err != nil {
+			return nil, w.Fail(err)
+		}
+		indexed = append(indexed, report.FormerIDs.Path)
+	case StateUpdated:
+		if err := root.ReplaceAtomic(report.FormerIDs.Path, report.FormerIDs.Data); err != nil {
+			return nil, w.Fail(scaffold.WriteError(verb, report.FormerIDs.Path, err))
+		}
+	}
+	if len(indexed) > 0 {
+		if res.Readmes, err = scaffold.UpdateIndexes(w, proj.Config, indexed, scaffold.PagesAdded); err != nil {
+			return nil, w.Fail(err)
+		}
 	}
 
 	// Fail must not write the manifest again after WriteManifest failed.
@@ -205,4 +250,43 @@ func targetExists(paths []string) error {
 	return ldserr.New(CodeTargetExists, fmt.Sprintf(
 		"%s %s with other bytes than lds shape extract writes, and lds shape extract never replaces a page; move or delete each one, or change its entry's to",
 		strings.Join(paths, ", "), be))
+}
+
+// formerIDsState tells what the run does with the former-ID page fid: ""
+// when there is none, StateCreated when the page does not exist,
+// StateCurrent when it holds the composed bytes, and StateUpdated when it
+// starts with the former-ID title and holds other bytes. A page that
+// starts with another heading is not the page that lds writes, so the run
+// refuses (CodeTargetExists).
+func formerIDsState(root *safefs.Root, fid *validate.FormerIDs) (string, error) {
+	if fid == nil {
+		return "", nil
+	}
+	present, err := scaffold.Probe(root, verb, fid.Path)
+	if err != nil {
+		return "", err
+	}
+	if !present {
+		return StateCreated, nil
+	}
+	got, err := root.ReadFile(fid.Path, scaffold.MaxStateBytes)
+	switch {
+	case errors.Is(err, safefs.ErrTooLarge), errors.Is(err, safefs.ErrNotRegular):
+		return "", formerIDsRefusal(fid.Path)
+	case err != nil:
+		return "", fmt.Errorf("%s: reading %s: %w", verb, fid.Path, scaffold.UnwrapPath(err))
+	case bytes.Equal(got, fid.Data):
+		return StateCurrent, nil
+	case bytes.HasPrefix(got, []byte(validate.FormerIDsTitle+"\n")):
+		return StateUpdated, nil
+	}
+	return "", formerIDsRefusal(fid.Path)
+}
+
+// formerIDsRefusal is the CodeTargetExists refusal for a page that is not
+// the former-ID page that lds writes.
+func formerIDsRefusal(to string) error {
+	return ldserr.New(CodeTargetExists, fmt.Sprintf(
+		"%s exists, and it does not start with the heading %q of the page that lds shape extract writes from the aliases; move it, or remove the aliases from the shape manifest",
+		to, validate.FormerIDsTitle))
 }

@@ -59,8 +59,10 @@ step. The first of these that applies:
   - give a disposition to each file that has none
   - run lds init, when .lds/config.yaml does not exist
   - run lds shape scan, when a shape or move-other file is not in the
-    shape manifest
-  - run lds shape validate, when the shape manifest exists
+    shape manifest, or a move-other file has no entry yet
+  - the next shape verb, when the shape manifest exists: lds shape scan
+    for a source that changed, lds shape validate for a finding,
+    lds shape extract for a page not written, else lds shape close
   - run lds check, when it has error findings
   - nothing to do
 

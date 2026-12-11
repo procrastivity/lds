@@ -49,6 +49,9 @@ lds shape validate checks that:
   - each target in the decisions folder is NNNN-kebab-title.md, with a
     number that no other entry and no existing ADR has (shape.adr-name,
     shape.adr-number);
+  - each alias is in a project that uses the reference layer, and no
+    former ID is the alias of two entries (shape.aliases-skipped,
+    shape.alias-duplicate);
   - with a title, the ranges hold no Setext heading, and the headings
     stay at H6 or above after the shift (shape.setext-heading,
     shape.heading-depth).
