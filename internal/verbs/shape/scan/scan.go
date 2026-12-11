@@ -72,12 +72,14 @@ not write the manifest.
 
 The run prints one line for each source: its status (added, unchanged,
 changed, missing or removed), its path and its line count, sorted by
-path. The last line gives the manifest's status: created, updated or
-unchanged.
+path. Then it prints one "entry <id>: <file> -> <target>" line for each
+entry that it wrote from the survey. The last line gives the manifest's
+status: created, updated or unchanged.
 
 With --json, stdout is one JSON value. It holds the root, the manifest
 status, the sources (path, status, sha256, lines), the entries that it
-wrote from the survey (id, file, to) and the skipped entries (path, reason: hidden, symlink, not-regular or no-markdown).`
+wrote from the survey (id, file, to) and the skipped entries (path, reason:
+hidden, symlink, not-regular or no-markdown).`
 }
 
 // Command constructs the `lds shape scan` verb.

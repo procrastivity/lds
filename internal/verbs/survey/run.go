@@ -377,37 +377,36 @@ func (r *Result) nextStep(root string, sroot *safefs.Root, cfg *project.Config, 
 // shapeNext sets Next to the next shape verb, for a project whose shape
 // manifest sm exists:
 //
-//   - lds shape scan, when a source changed or is missing
-//   - lds shape validate, when the manifest has a finding, or a page
-//     differs from its entry
-//   - lds shape extract, when a page is not written yet
-//   - lds shape close, when each page is written
+//   - lds shape scan, when a source changed
+//   - lds shape validate, when the manifest has a finding (a missing source
+//     is a finding), or has no entry
+//   - lds shape extract, when a page is not written yet, or the
+//     former-ID page differs from the aliases
+//   - lds shape close, when each page exists. A page that a person
+//     reshaped counts as written.
 func (r *Result) shapeNext(root string, sroot *safefs.Root, cfg *project.Config, sm *shape.Manifest) error {
 	rep, err := validate.Analyze(&project.Project{Root: root, Config: cfg}, sroot, sm)
 	if err != nil {
 		return err
 	}
-	pending, changed := 0, 0
+	pending := 0
 	for _, t := range rep.Targets {
-		switch t.State {
-		case validate.StatePending:
+		if t.State == validate.StatePending {
 			pending++
-		case validate.StateChanged:
-			changed++
 		}
 	}
 	for _, src := range rep.Sources {
-		if src.Status != validate.StatusFresh {
-			r.Next = Next{StepShapeScan, "run lds shape scan, because a source of the shape manifest changed or is missing"}
+		if src.Status == validate.StatusStale {
+			r.Next = Next{StepShapeScan, "run lds shape scan, because a source of the shape manifest changed"}
 			return nil
 		}
 	}
 	switch {
 	case rep.Errors() > 0:
 		r.Next = Next{StepShapeNext, fmt.Sprintf("run lds shape validate, and fix the findings (%d)", rep.Errors())}
-	case changed > 0 || len(rep.Targets) == 0:
+	case len(rep.Targets) == 0:
 		r.Next = Next{StepShapeNext, "run lds shape validate"}
-	case pending > 0:
+	case pending > 0 || (rep.FormerIDs != nil && rep.FormerIDs.State != validate.FormerIDsCurrent):
 		r.Next = Next{StepShapeNext, "run lds shape extract"}
 	default:
 		r.Next = Next{StepShapeNext, "run lds shape close"}

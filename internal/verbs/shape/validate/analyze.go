@@ -152,9 +152,10 @@ type Report struct {
 	// Targets are in the order of the manifest's entries: Targets[i] is
 	// the page of Entries[i].
 	Targets []Target `json:"targets"`
-	// FormerIDs is the former-ID page that lds shape extract writes, or
-	// nil when no entry has an alias, or the project skips the reference
-	// layer.
+	// FormerIDs is the former-ID page that lds shape extract writes, merged
+	// with the page on disk. It is nil when there is nothing to write: no
+	// entry has an alias and the page has no row of these sources, or the
+	// project skips the reference layer.
 	FormerIDs *FormerIDs `json:"-"`
 }
 
@@ -209,13 +210,12 @@ func Analyze(proj *project.Project, root *safefs.Root, m *shape.Manifest) (*Repo
 			Targets:       []Target{},
 		},
 	}
-	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.targets, a.titles, a.states}
+	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.targets, a.titles, a.states, a.formerIDs}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return nil, err
 		}
 	}
-	a.report.FormerIDs = ComposeFormerIDs(proj.Config, m)
 	sort.SliceStable(a.report.Findings, func(i, j int) bool {
 		x, y := a.report.Findings[i], a.report.Findings[j]
 		if x.Path != y.Path {

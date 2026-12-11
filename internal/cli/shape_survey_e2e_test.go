@@ -180,7 +180,7 @@ func TestShapeExtract_FormerIDs(t *testing.T) {
 	}
 	rows := 0
 	for _, line := range strings.Split(string(page), "\n") {
-		if strings.HasPrefix(line, "| D12 ") {
+		if strings.HasPrefix(line, "| `D12` ") {
 			rows++
 			if !strings.Contains(line, "notes/decisions.md") || !strings.Contains(line, "(../specs/sqlite.md)") {
 				t.Errorf("row = %q", line)

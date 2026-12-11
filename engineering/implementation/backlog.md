@@ -40,13 +40,15 @@ An `other/` folder can hold hundreds of handoff notes, and its README
 lists each one. Shorten a long index, for example with one line for each
 subfolder. The evaluation runs show how large the folders grow.
 
-## Follow a changed track in a survey entry
+## Follow a changed survey entry
 
 `lds shape scan` writes the whole-file entry of a `move-other` file once.
-The user can later change the `track` of the file in the survey state.
-Then the entry keeps its old target, and the scan does not change it. Decide
-how the scan finds such an entry, for example with the `reason` that it
-writes, and updates the target or reports the difference.
+The survey state can change later. The user can change the `track` of the
+file, or the source can grow, so that the `lines: 1-N` of the entry goes
+stale. Then the entry keeps its old target and range, and the scan does not
+change them. Decide how the scan finds such an entry, for example with the
+`reason` that it writes. Then it updates the entry or reports the
+difference.
 
 ## Shorten a long former-ID table
 

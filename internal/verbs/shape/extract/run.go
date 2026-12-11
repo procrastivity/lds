@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -153,14 +152,17 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 			return nil, fmt.Errorf("%s: target %s has the state %s with no finding; this is a bug in lds", verb, t.To, t.State)
 		}
 	}
-	if len(changed) > 0 {
-		return nil, targetExists(changed)
-	}
-	root, err := safefs.New(proj.Root)
+	fidState, err := formerIDsState(report.FormerIDs)
 	if err != nil {
 		return nil, err
 	}
-	fidState, err := formerIDsState(root, report.FormerIDs)
+	// A changed page is never written again. That refusal protects the
+	// pages, not the former-ID page: when only that page needs work, the
+	// run writes it and leaves each changed page as it is.
+	if len(changed) > 0 && (len(pending) > 0 || (fidState != StateCreated && fidState != StateUpdated)) {
+		return nil, targetExists(changed)
+	}
+	root, err := safefs.New(proj.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -254,39 +256,23 @@ func targetExists(paths []string) error {
 
 // formerIDsState tells what the run does with the former-ID page fid: ""
 // when there is none, StateCreated when the page does not exist,
-// StateCurrent when it holds the composed bytes, and StateUpdated when it
+// StateCurrent when it holds the merged bytes, and StateUpdated when it
 // starts with the former-ID title and holds other bytes. A page that
 // starts with another heading is not the page that lds writes, so the run
 // refuses (CodeTargetExists).
-func formerIDsState(root *safefs.Root, fid *validate.FormerIDs) (string, error) {
+func formerIDsState(fid *validate.FormerIDs) (string, error) {
 	if fid == nil {
 		return "", nil
 	}
-	present, err := scaffold.Probe(root, verb, fid.Path)
-	if err != nil {
-		return "", err
-	}
-	if !present {
+	switch fid.State {
+	case validate.FormerIDsMissing:
 		return StateCreated, nil
-	}
-	got, err := root.ReadFile(fid.Path, scaffold.MaxStateBytes)
-	switch {
-	case errors.Is(err, safefs.ErrTooLarge), errors.Is(err, safefs.ErrNotRegular):
-		return "", formerIDsRefusal(fid.Path)
-	case err != nil:
-		return "", fmt.Errorf("%s: reading %s: %w", verb, fid.Path, scaffold.UnwrapPath(err))
-	case bytes.Equal(got, fid.Data):
+	case validate.FormerIDsCurrent:
 		return StateCurrent, nil
-	case bytes.HasPrefix(got, []byte(validate.FormerIDsTitle+"\n")):
+	case validate.FormerIDsStale:
 		return StateUpdated, nil
 	}
-	return "", formerIDsRefusal(fid.Path)
-}
-
-// formerIDsRefusal is the CodeTargetExists refusal for a page that is not
-// the former-ID page that lds writes.
-func formerIDsRefusal(to string) error {
-	return ldserr.New(CodeTargetExists, fmt.Sprintf(
+	return "", ldserr.New(CodeTargetExists, fmt.Sprintf(
 		"%s exists, and it does not start with the heading %q of the page that lds shape extract writes from the aliases; move it, or remove the aliases from the shape manifest",
-		to, validate.FormerIDsTitle))
+		fid.Path, validate.FormerIDsTitle))
 }

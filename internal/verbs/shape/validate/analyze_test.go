@@ -542,7 +542,7 @@ func TestAnalyze_Aliases(t *testing.T) {
 		if r.FormerIDs == nil || r.FormerIDs.Path != "engineering/reference/former-ids.md" || r.FormerIDs.Rows != 2 {
 			t.Fatalf("former IDs = %+v", r.FormerIDs)
 		}
-		want := "| D1 | `notes.md` | [engineering/specs/one.md](../specs/one.md) |\n| D2 | `notes.md` | [engineering/specs/one.md](../specs/one.md) |\n"
+		want := "| `D1` | `notes.md` | [engineering/specs/one.md](../specs/one.md) |\n| `D2` | `notes.md` | [engineering/specs/one.md](../specs/one.md) |\n"
 		if !strings.Contains(string(r.FormerIDs.Data), want) || !strings.HasPrefix(string(r.FormerIDs.Data), FormerIDsTitle+"\n") {
 			t.Errorf("page:\n%s", r.FormerIDs.Data)
 		}

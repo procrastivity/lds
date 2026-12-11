@@ -78,8 +78,9 @@ An entry has these fields:
 - `aliases`: optional. The former IDs of the page, such as `D12`, when
   the source gave its decisions or rules IDs and code or commits cite
   them. `lds shape extract` writes `engineering/reference/former-ids.md`
-  from all aliases, with one row for each. Use it only when the project
-  uses the reference layer.
+  from the aliases, with one row for each. A run keeps the rows of other
+  sources, so a second route keeps the rows of the first. Use it only when
+  the project uses the reference layer.
 
 Follow these rules:
 

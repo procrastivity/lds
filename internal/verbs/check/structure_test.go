@@ -306,3 +306,28 @@ func TestStructure_UserRootFile(t *testing.T) {
 		}
 	}
 }
+
+// TestStructure_EmptyFolder checks that a folder with no file, such as the
+// one that lds shape close leaves, is not an unknown folder. A folder that
+// holds a file below it still is.
+func TestStructure_EmptyFolder(t *testing.T) {
+	r := runFixture(t, "clean", func(root string) {
+		for _, dir := range []string{"engineering/emptied/deeper", "engineering/holds/deeper"} {
+			if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(dir)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(root, "engineering/holds/deeper/x.txt"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	})
+	got := map[string]bool{}
+	for _, f := range r.Findings {
+		if f.Code == codeLayoutUnknownFolder {
+			got[f.Path] = true
+		}
+	}
+	if got["engineering/emptied"] || !got["engineering/holds"] {
+		t.Fatalf("unknown-folder findings = %v", got)
+	}
+}

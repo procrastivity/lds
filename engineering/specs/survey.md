@@ -136,10 +136,12 @@ summary of the others:
 5. `lds shape scan`, when a `shape` or `move-other` file is not in the
    shape manifest, or a `move-other` file has no entry.
 6. The next shape verb, when the shape manifest exists:
-   - `lds shape scan` for a source that changed or is missing
-   - `lds shape validate` for a finding
-   - `lds shape extract` for a page not written yet
-   - `lds shape close` when each page is written
+   - `lds shape scan` for a source that changed
+   - `lds shape validate` for a finding, and for a missing source
+   - `lds shape extract` for a page not written yet, and for a
+     former-ID page that differs from the aliases
+   - `lds shape close` when each page exists. A page that the reshape
+     changed counts as written.
 7. The number of error findings from `lds check`.
 8. "nothing to do".
 

@@ -586,3 +586,28 @@ func TestRun_PageLeavesOtherOldUserReadme(t *testing.T) {
 		t.Fatalf("no result for docs/README.md: %+v", res.Readmes)
 	}
 }
+
+func TestRun_RefusesWithAStaleFormerIDPage(t *testing.T) {
+	aliased := strings.Replace(entry("spec", "engineering/specs/spec.md", "notes.md:1-3"), "    to:", "    aliases: [D1]\n    to:", 1)
+	rest := entry("decision", "engineering/decisions/0001-use-go.md", "notes.md:4-5")
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, body(aliased, rest))
+	if _, _, err := Run(proj); codeOf(err) != CodeShapeOpen {
+		t.Fatalf("before extract: %v", err)
+	}
+	extractAll(t, proj)
+	// An alias changes after the extract: the page is out of date.
+	m := read(t, proj.Root, shape.File)
+	write(t, proj.Root, shape.File, strings.Replace(m, "[D1]", "[D1, D2]", 1))
+	_, _, err := Run(proj)
+	if codeOf(err) != CodeShapeOpen || !strings.Contains(err.Error(), "former-ids.md") {
+		t.Fatalf("Run = %v", err)
+	}
+	if !exists(t, proj.Root, "notes.md") {
+		t.Fatal("close deleted a source")
+	}
+	extractAll(t, proj)
+	run(t, proj)
+	if !strings.Contains(read(t, proj.Root, "engineering/reference/former-ids.md"), "`D2`") {
+		t.Fatal("the page lost the new alias")
+	}
+}

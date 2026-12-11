@@ -138,6 +138,13 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 		rel := path.Join(eng, e.name)
 		switch {
 		case e.dir && !layerDirs[rel] && e.name != maintenanceName && e.name != project.OtherName:
+			// A folder with no file is a leftover, such as the folder that
+			// lds shape close empties. Git does not track it.
+			if has, err := holdsFiles(ps.root, rel); err != nil {
+				return err
+			} else if !has {
+				continue
+			}
 			r.Add(Finding{
 				Code: codeLayoutUnknownFolder, Severity: Error, Path: rel,
 				Message: fmt.Sprintf("folder %s is not a layer folder; layers: %s", rel, strings.Join(project.LayerNames, ", ")),
@@ -150,6 +157,27 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 		}
 	}
 	return nil
+}
+
+// holdsFiles reports whether the folder rel, or a folder below it, holds a
+// file of any kind. A symlink counts as a file.
+func holdsFiles(t *safefs.Root, rel string) (bool, error) {
+	des, err := t.ReadDir(rel)
+	switch {
+	case isNotExist(err), errors.Is(err, safefs.ErrSymlink):
+		return true, nil
+	case err != nil:
+		return false, err
+	}
+	for _, de := range des {
+		if !de.IsDir() {
+			return true, nil
+		}
+		if has, err := holdsFiles(t, path.Join(rel, de.Name())); err != nil || has {
+			return has, err
+		}
+	}
+	return false, nil
 }
 
 // checkUserUnsorted advises when the user track root holds Markdown
