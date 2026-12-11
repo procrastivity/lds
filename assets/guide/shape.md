@@ -17,12 +17,27 @@ Then add pages with `lds asset guide/create.md` instead.
    `sources` by hand. When `lds survey` ran and gave dispositions, run
    `lds shape scan` with no path. It scans each `shape` and `move-other`
    file, and writes a whole-file entry into `other/` for each
-   `move-other` file.
-2. Read each source. Draft `entries` and `excluded` in the manifest.
-   Use the layer table, the ADR test and the authority order in
-   `lds asset guide/create.md`. Give each fact one page. A source
-   heading such as "Decisions" does not make an ADR. Apply the ADR test
-   to each item under it.
+   `move-other` file. To drop a source, set its survey disposition to
+   `stay` or `ignore`, then run `lds shape scan --remove <path>`.
+2. Read each source, and every item in it. Do not decide from a heading.
+   Draft `entries` and `excluded` in the manifest. Use the layer table,
+   the ADR test and the authority order in `lds asset guide/create.md`.
+   Give each fact one page. A user page never holds the only copy of a
+   fact. A how-to section that holds spec facts goes to specs, and the
+   user page links it. These checks help:
+   - A heading such as "Decisions" does not make an ADR. Apply the ADR
+     test to the text of each item.
+   - A choice passes when a later entry amends it, or when a test or
+     many code comments enforce it.
+   - A dated snapshot, such as "facts verified on …", is history. So is
+     a rule that the status line or a later entry overrides. Send it to
+     `other/`, or write it as present fact after you check the repo.
+   - Search code, config and CI for the IDs and the numbered steps that
+     the source defines (see "aliases" below).
+   - Keep any legend or convention from an intro on the decisions
+     README or a conventions page before you exclude the intro.
+   - Keep the case of a file name when you move a page that code cites
+     by name, or fix those citations.
 3. Run `lds shape validate`. Fix each finding, and run it again until
    it reports none.
 4. Stop. The user reviews the manifest in the git diff and commits it.
@@ -33,10 +48,12 @@ Then add pages with `lds asset guide/create.md` instead.
 6. Run `lds check`. Its findings are the work list for the reshape pass.
 7. Reshape the pages, and commit them in a separate commit (see
    "Reshape" below).
-8. Run `lds shape close`. It deletes the sources and the shape manifest.
-   It warns about each link to a deleted source.
-9. Run `lds check`. Fix each `link.broken` finding. Commit the
-   deletions and the link fixes.
+8. Before close, search for what the close breaks (see "Before close").
+9. Run `lds shape close`. It deletes the sources and the shape manifest.
+   It warns about each link to a deleted source, and about each line that
+   names one in text or in a code span. Fix each warning.
+10. Run `lds check`. Fix each `link.broken` finding. Commit the
+    deletions and the fixes.
 
 ## The manifest
 
@@ -72,15 +89,18 @@ An entry has these fields:
 - `to`: the path of the new page. Each entry has its own `to`.
 - `title`: optional. It adds an H1. It shifts the headings so that the
   shallowest becomes H2. A range with a Setext heading cannot take a
-  title.
+  title. With no `title`, a range that starts with its own heading, alone
+  at the shallowest level, gets that heading as the H1. Then do not set a
+  `title`, because the page would repeat the heading.
 - `confidence`: `high`, `medium` or `low`.
 - `reason`: why the range goes to this layer.
 - `aliases`: optional. The former IDs of the page, such as `D12`, when
   the source gave its decisions or rules IDs and code or commits cite
-  them. `lds shape extract` writes `engineering/reference/former-ids.md`
-  from the aliases, with one row for each. A run keeps the rows of other
-  sources, so a second route keeps the rows of the first. Use it only when
-  the project uses the reference layer.
+  them. Give every entry that has a former ID its alias, whatever its
+  layer. `lds shape extract` writes
+  `engineering/reference/former-ids.md` from the aliases, with one row
+  for each. A run keeps the rows of other sources. Use it only when the
+  project uses the reference layer.
 
 Follow these rules:
 
@@ -98,8 +118,21 @@ Follow these rules:
   folder for each confidence level.
 - Work by section, not by file. Give each section the layer where its
   facts belong. One file often feeds several layers.
-- Keep a long journal, such as a handoff log, as one whole file in the
-  `other/` folder. Do not sort it by section.
+- Write an `other/` target as `<track root>/other/<slug>.md`.
+  `lds shape extract` creates the `other/` README. `lds init` does not.
+- `other/` is a last choice (ADR-0007). Read the whole file first. When
+  it holds a lasting fact, give that fact its layer, and send only the
+  session-only lines to `other/`. Move a file whole only when it has no
+  lasting fact, such as a verification record. Never move whole a file
+  that code cites by name, by a rule number or by an ID, or that holds a
+  decision table. A journal with no lasting fact can go whole.
+- A range must not cut a table from its header. Keep one table in one
+  entry. When the rows go to different pages, give each page a header
+  and separator line of its own, in the reshape commit.
+- A numbered decision table: give each row the ADR test. A row that
+  passes becomes an ADR. A row that fails goes to the page of its
+  subject, not to a leftover log. When code cites the row IDs, use
+  `aliases`.
 
 ## Reshape
 
@@ -113,17 +146,44 @@ summarize it.
 - Keep every fact. You can move text, add headings and fix the
   grammar. Do not remove a fact.
 - When a fact is missing, write a `TODO:` stub. Do not invent a fact.
-- Fix the links that point to a source or to an old heading.
-- Fix the citations from code and config in this commit. Code, CI files
-  and scripts can name a source path or a former ID. Point each one to
-  the new page.
+- An ADR page holds bare lines after extract. Render the ADR template,
+  move the lines in, and set the status. Take the date from the entry
+  text, or from `git log -S '<heading>'` on the source. Write `TODO:`
+  only when both give none. Write a `TODO:` for the decision makers.
+- Keep the choice and its reasons in the ADR. A long entry with field
+  tables, flows or option lists moves those parts to a spec or a
+  reference page. Link it from the ADR. Put a dated change under
+  `## Amendments`.
+- Fix the links that point to a source or to an old heading. A link to
+  `<source>#<anchor>` breaks at close: point it to the page that holds
+  the heading.
+- Remove tracker tags and source section numbers from the headings.
 - Trim the root README to a short intro with links to the pages. Trim
   it only after its layer facts are in pages. Never delete it.
 - Check the status line of each plan against the code. Set the status
   that the code shows.
-- Remove tracker tags from the headings, such as a ticket number.
+- In a page below `other/`, fix each stale path to a moved or closed
+  page. Remove each claim of authority, such as "this file is the design
+  of record", and move a standing instruction to the page that owns the
+  fact. Change nothing else.
 - Do not add a comment that names the source. The manifest and the
   commits record the origin.
+
+## Before close
+
+Close deletes the sources. Fix every pointer to them first, in the
+reshape commit or a commit after it.
+
+- Search the code, the config, the assets and the files that stay for
+  the base name and the folder path of each source, and for each former
+  ID. `lds survey` finds many of these, and the close warnings find the
+  rest. Fix every match.
+- Give `aliases` to each entry that has a former ID, so that the cited
+  ID still maps to a page.
+- Open the target page of each rewritten citation, and check that it
+  holds the cited fact. A step can move to another page.
+- Rewrite an in-source reference such as "§3" or "see step 9" to a link
+  or to plain text.
 
 ## Do not
 
