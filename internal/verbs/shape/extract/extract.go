@@ -46,7 +46,14 @@ number of levels, so that the shallowest heading is H2. A heading in a
 code block does not move. The line count of the page is the sum of the
 range lines, the blank lines between ranges, and 2 for a title.
 
-One change besides the title: an entry that moves one whole source file,
+With no title, the first non-blank line of the first range can be a
+heading of its own, such as "## Name", with no other ATX heading as
+shallow in the ranges. Then that heading becomes the H1 of the page, and
+the deeper headings move by the same number of levels. No line is added,
+so the line count does not change. Without this, the page has no H1, and
+a title would repeat the heading.
+
+One more change: an entry that moves one whole source file,
 with no title, into an other/ folder gets its relative links rewritten.
 Each relative link, image link and link definition keeps its target, as
 read from the new folder. A URL, an absolute path, a pure #anchor link

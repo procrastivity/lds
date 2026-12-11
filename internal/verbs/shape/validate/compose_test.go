@@ -25,6 +25,24 @@ func TestCompose(t *testing.T) {
 		want  string
 	}{
 		{
+			name:  "a first heading alone at the shallowest level becomes H1",
+			files: map[string]string{"a.md": "\n## A\ntext\n### B\n#### C\n"},
+			from:  []shape.Span{span("a.md", "1-5")},
+			want:  "\n# A\ntext\n## B\n### C\n",
+		},
+		{
+			name:  "no promotion when a sibling heading is as shallow",
+			files: map[string]string{"a.md": "## A\ntext\n## B\n"},
+			from:  []shape.Span{span("a.md", "1-3")},
+			want:  "## A\ntext\n## B\n",
+		},
+		{
+			name:  "no promotion when the range starts with text",
+			files: map[string]string{"a.md": "text\n## A\n"},
+			from:  []shape.Span{span("a.md", "1-2")},
+			want:  "text\n## A\n",
+		},
+		{
 			name:  "one range",
 			files: map[string]string{"a.md": "one\ntwo\nthree\n"},
 			from:  []shape.Span{span("a.md", "2-3")},

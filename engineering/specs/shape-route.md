@@ -85,6 +85,29 @@ amendment of 2026-12-11):
 advisory, because the page is history. A link finding in the `README.md`
 index of an `other/` folder, which lds writes, stays an error.
 
+### A first heading becomes the H1
+
+An entry with no `title` can start with a heading of its own. Then
+`extract` promotes that heading, so that the page has an H1 and no
+second heading with the same text.
+
+- The first non-blank line of the first range is an ATX heading deeper
+  than H1, such as `## Name`.
+- No other ATX heading in the ranges is as shallow as that heading.
+- `extract` makes that heading H1. It moves each deeper heading by the same
+  number of levels. A heading in code does not move.
+- The change adds and removes no line, so the parity count is the sum of
+  the range lines and the separators.
+- `lds shape validate` composes the page in the same way. It allows exactly
+  this change, and no other change to a heading.
+- With a `title`, the title rule applies and the promotion does not.
+  An entry that moves one whole source file into an `other/` folder gets
+  no promotion, because that move stays verbatim apart from its links.
+
+When a range has a heading as shallow as its first heading, `extract`
+leaves all headings as they are. The skill then sets a `title`, or splits
+the entry.
+
 ### Confidence is a manifest field only
 
 There are no confidence folders.
@@ -177,7 +200,7 @@ entries:
     from:                       # ordered; one item is the normal case
       - {file: notes/decisions.md, lines: 12-48}
     to: engineering/decisions/0001-use-sqlite.md
-    title: Use SQLite for local storage   # optional
+    title: Use SQLite for local storage   # optional; with none, a first heading becomes the H1
     confidence: high            # review aid only
     reason: chooses between alternatives; expensive to reverse
     aliases: [D12]              # optional: the former IDs of this page

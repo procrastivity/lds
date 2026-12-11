@@ -80,6 +80,10 @@ func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, er
 			delta = 2 - lo
 		}
 		out.WriteString("# " + e.Title + "\n\n")
+	} else if !heal {
+		// With no title, a first heading that is alone at the shallowest
+		// level becomes the H1 of the page. No line is added.
+		delta = promoteDelta(e, texts)
 	}
 	for i, s := range e.From {
 		if i > 0 {
@@ -120,6 +124,46 @@ func checkParity(id string, data []byte, want int) error {
 		return ldserr.New(CodeParity, fmt.Sprintf("entry %s: the page has %d lines, and the ranges, separators and title give %d; this is a bug in lds", id, got, want))
 	}
 	return nil
+}
+
+// promoteDelta returns the heading shift that makes the page H1 from its
+// own first heading, for an entry with no title. It is 0 (no change) unless
+// the first non-blank line of the first range is an ATX heading, deeper
+// than H1, and no other ATX heading in the ranges is as shallow as it.
+// Parity stays: the shift changes no line.
+func promoteDelta(e shape.Entry, texts map[string]*Text) int {
+	if len(e.From) == 0 {
+		return 0
+	}
+	first := e.From[0]
+	t := texts[first.File]
+	if t == nil || first.Lines.End > len(t.Lines) {
+		return 0
+	}
+	n := first.Lines.Start
+	for n <= first.Lines.End && strings.TrimSpace(string(t.Lines[n-1])) == "" {
+		n++
+	}
+	level, _, ok := t.Page.ATXHeading(n)
+	if !ok || n > first.Lines.End || level == 1 {
+		return 0
+	}
+	shallow := 0
+	for _, s := range e.From {
+		ft := texts[s.File]
+		if ft == nil {
+			return 0
+		}
+		for m := s.Lines.Start; m <= min(s.Lines.End, len(ft.Lines)); m++ {
+			if l, _, isHeading := ft.Page.ATXHeading(m); isHeading && l <= level {
+				shallow++
+			}
+		}
+	}
+	if shallow != 1 {
+		return 0
+	}
+	return 1 - level
 }
 
 // headingLevels returns the shallowest and the deepest level of the ATX
