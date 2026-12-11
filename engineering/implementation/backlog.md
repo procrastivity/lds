@@ -50,10 +50,10 @@ change them. Decide how the scan finds such an entry, for example with the
 `reason` that it writes. Then it updates the entry or reports the
 difference.
 
-## Tell a reshaped page from a page that was never extracted
+## Tell a reshaped page from a page that extract never wrote
 
-`lds shape close` cannot tell a reshaped page from a page that was never
-extracted. Both are `changed`, and close accepts both. A hand-written page
+`lds shape close` cannot tell a reshaped page from a page that extract
+never wrote. Both are `changed`, and close accepts both. A hand-written page
 at an entry's target can then hide a source that no page ever received.
 Find a way to tell the two cases. For example, record the hash that
 extract wrote. Then make close refuse the second case.

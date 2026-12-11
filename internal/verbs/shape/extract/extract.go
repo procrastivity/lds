@@ -220,8 +220,8 @@ func WriteWarnings(w io.Writer, res *Result) error {
 		}
 	}
 	if len(kept) > 0 {
-		if _, err := fmt.Fprintf(w, "lds: %s: kept the changed %s as %s: check that each page holds the text of its source before you run lds shape close\n",
-			verb, strings.Join(kept, ", "), map[bool]string{true: "pages", false: "page"}[len(kept) > 1]); err != nil {
+		if _, err := fmt.Fprintf(w, "lds: %s: kept the changed %s %s: check that each page holds the text of its source before you run lds shape close\n",
+			verb, map[bool]string{true: "pages", false: "page"}[len(kept) > 1], strings.Join(kept, ", ")); err != nil {
 			return err
 		}
 	}
