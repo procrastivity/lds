@@ -185,11 +185,16 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 	userVars := map[string]string{templates.VarEngineering: "../engineering/"}
 	for _, f := range templates.UserFolders {
 		var index []templates.Entry
+		var typeIndex []templates.Entry
 		if pt.kind.Place == templates.PlaceUser && pt.kind.Folder == f.Folder {
 			rel := path.Join(f.Folder, file)
 			pagePath = path.Join("docs", rel)
 			index = append(index, templates.Entry{File: rel, Title: sampleVars[templates.VarTitle]})
+			index = append(index, templates.Entry{File: f.Folder + "/", Title: "All pages"})
+			typeIndex = append(typeIndex, templates.Entry{File: file, Title: sampleVars[templates.VarTitle]})
 		}
+		write(t, root, path.Join("docs", f.Folder, "README.md"), render(t, templates.UserTypeReadme(),
+			map[string]string{templates.VarTitle: f.Folder, templates.VarIndex: templates.Index(typeIndex)}))
 		userVars[f.Var] = templates.Index(index)
 	}
 	write(t, root, "docs/README.md", render(t, templates.UserReadme(), userVars))

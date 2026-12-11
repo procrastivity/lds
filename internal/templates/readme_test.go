@@ -25,6 +25,7 @@ func TestReadmes_Names(t *testing.T) {
 		"templates/readme-behaviors.md",
 		"templates/readme-implementation.md",
 		"templates/readme-user.md",
+		"templates/readme-user-type.md",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("Readmes() = %v, want %v", got, want)
@@ -76,6 +77,9 @@ func TestReadmes_Templates(t *testing.T) {
 			// multi-line value renders as whole lines. VarEngineering is a
 			// link destination inside a line.
 			for _, v := range r.Vars {
+				if v == VarTitle {
+					continue // the type title is in the H1
+				}
 				if v == VarEngineering {
 					if !bytes.Contains(data, []byte("]({{"+v+"}})")) {
 						t.Fatalf("{{%s}} is not a link destination", v)

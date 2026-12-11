@@ -106,7 +106,7 @@ func TestRun_IndexUserVar(t *testing.T) {
 	}
 	after := checkRebuild(t, proj.Root, "docs/README.md")
 	want := maps.Clone(before.Vars)
-	want[templates.VarGuides] = "- [Send logs to a file](guides/send-logs-to-a-file.md)"
+	want[templates.VarGuides] = "- [All pages](guides/)\n- [Send logs to a file](guides/send-logs-to-a-file.md)"
 	if !maps.Equal(after.Vars, want) {
 		t.Fatalf("vars = %q, want %q", after.Vars, want)
 	}
@@ -260,7 +260,7 @@ func TestRun_IndexRetiredTemplate(t *testing.T) {
 		t.Fatal("the vars hold {{engineering}}, which only the current template takes")
 	}
 	want := maps.Clone(e.Vars)
-	want[templates.VarGuides] = "- [Send logs to a file](guides/send-logs-to-a-file.md)"
+	want[templates.VarGuides] = "- [All pages](guides/)\n- [Send logs to a file](guides/send-logs-to-a-file.md)"
 	wantOut, err := templates.Render(old, want)
 	if err != nil {
 		t.Fatal(err)

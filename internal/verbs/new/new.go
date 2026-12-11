@@ -91,7 +91,9 @@ not follow a symlink on a path that it reads or writes
 (refusal.unsafe-path).
 
 lds new adds the page to its folder's README index: the layer folder's
-README for a layer kind, and the user track root README for a user kind.
+README for a layer kind, and both the type folder README and the user
+track root README for a user kind. The root keeps its direct page links
+and links the populated type folder too.
 It does this only when the README still matches its manifest entry, and
 it renders the README with the template version that the entry records,
 so a template change never reaches the README through lds new. When the
@@ -132,7 +134,9 @@ the root, the kind, the template and its source, the created page with
 its sha256, and the manifest status (created or updated). It also holds
 the README: its path, its status (updated, current, kept-modified,
 kept-unmanaged, kept-base-unknown, missing or none), and a warning when
-lds new kept it or it is missing. For an appendix, it also holds the
+lds new kept it or it is missing. A user page also has a readmes array
+with both index results and their pages. The singular readme still
+describes the track root index. For an appendix, it also holds the
 parent page: its path, and the status updated.`
 }
 
@@ -217,16 +221,36 @@ func WriteText(w io.Writer, res *Result) error {
 		_, err := fmt.Fprintf(w, "updated %s\n", res.Parent.Path)
 		return err
 	}
-	if res.Readme.Status != ReadmeUpdated {
+	if len(res.Readmes) > 0 {
+		for _, r := range res.Readmes {
+			if r.Status == ReadmeUpdated {
+				if _, err := fmt.Fprintf(w, "updated %s\n", r.Path); err != nil {
+					return err
+				}
+			}
+		}
 		return nil
 	}
-	_, err := fmt.Fprintf(w, "updated %s\n", res.Readme.Path)
-	return err
+	if res.Readme.Status == ReadmeUpdated {
+		_, err := fmt.Fprintf(w, "updated %s\n", res.Readme.Path)
+		return err
+	}
+	return nil
 }
 
 // WriteWarning writes the README warning, when there is one, as one
 // "lds: new: <warning>" line.
 func WriteWarning(w io.Writer, res *Result) error {
+	if len(res.Readmes) > 0 {
+		for _, r := range res.Readmes {
+			if r.Warning != "" {
+				if _, err := fmt.Fprintf(w, "lds: new: %s\n", r.Warning); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
 	if res.Readme.Warning == "" {
 		return nil
 	}

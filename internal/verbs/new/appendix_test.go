@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -232,7 +233,7 @@ func TestRun_Appendix(t *testing.T) {
 					t.Fatalf("parent = %+v", res.Parent)
 				}
 				res.Parent = nil
-				if *res != want {
+				if !reflect.DeepEqual(*res, want) {
 					t.Fatalf("result = %+v\nwant %+v", res, want)
 				}
 

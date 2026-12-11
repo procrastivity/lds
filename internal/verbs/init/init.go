@@ -33,7 +33,7 @@ func long() string {
 		fmt.Fprintf(&layers, "  %-15s %s (default: %s)\n", name, strings.Join(templates.Options(name), ", "), def)
 	}
 	return `Set up LDS in a project: write its config, and write a README in each
-track root and each layer folder that it uses.
+track root, used layer folder and user type folder.
 
 lds init works in the current folder, or in the folder that
 --project-root names. It does not look in the folders above. When that
@@ -49,10 +49,10 @@ lds init does these steps:
      disagrees refuses (refusal.config-differs). lds init never changes
      the config.
   2. It writes a README.md in the engineering track root, in each layer
-     folder that the config uses, and in the user track root. Each
-     README tells what the folder is for, and lists the pages that are
-     in the folder already. A template in .lds/assets/templates/
-     replaces the shipped template.
+     folder that the config uses, in the user track root, and in its four
+     type folders. Each README lists the pages in its folder. The user
+     root also links populated type folders. A template in
+     .lds/assets/templates/ replaces the shipped template.
   3. It records each README that it writes in .lds/manifest.yaml, with
      the template and the values that rebuild the file.
 

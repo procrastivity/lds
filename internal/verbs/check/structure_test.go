@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -32,6 +33,7 @@ func TestStructure_Fixtures(t *testing.T) {
 		{"clean", []findingKey{}},
 		{"structure-layout", []findingKey{
 			{"engineering/behaviors", 0, Advisory, codeLayoutSkippedLayer},
+			{"engineering/decisions", 0, Error, codeIndexFolderUnlinked},
 			{"engineering/maintenance/audit.md", 0, Error, codeMaintenanceCopy},
 			{"engineering/maintenance/refine.md", 0, Error, codeMaintenanceCopy},
 			{"engineering/maintenance/sync.md", 0, Error, codeMaintenanceCopy},
@@ -44,6 +46,7 @@ func TestStructure_Fixtures(t *testing.T) {
 		}},
 		{"structure-moved", []findingKey{
 			{"engineering/specs", 0, Error, codeLayoutUnknownFolder},
+			{"specs-root", 0, Error, codeIndexFolderUnlinked},
 			{"specs-root/logout.md", 0, Error, codeIndexPageUnlinked},
 		}},
 		{"structure-adr", []findingKey{
@@ -64,6 +67,7 @@ func TestStructure_Fixtures(t *testing.T) {
 			{arch + "overview/unlinked.md", 0, Error, codeAppendixUnlinked},
 		}},
 		{"structure-index", []findingKey{
+			{"docs/guides", 0, Advisory, codeIndexReadmeMissing},
 			{"docs/install.md", 0, Error, codeIndexPageUnlinked},
 			{"engineering/implementation", 0, Advisory, codeIndexReadmeMissing},
 			{"engineering/product/roadmap.md", 0, Error, codeIndexPageUnlinked},
@@ -94,6 +98,49 @@ func TestStructure_ADRGapNumbers(t *testing.T) {
 	}
 	if !reflect.DeepEqual(msgs, want) {
 		t.Fatalf("gap messages = %q, want %q", msgs, want)
+	}
+}
+
+func TestStructure_MovedLayerFolderLinks(t *testing.T) {
+	for _, target := range []string{"../specs-root/", "../specs-root/README.md"} {
+		t.Run(target, func(t *testing.T) {
+			r := runFixture(t, "structure-moved", func(root string) {
+				data := "# Engineering\n\n[Specs](" + target + ")\n"
+				if err := os.WriteFile(filepath.Join(root, "engineering", "README.md"), []byte(data), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			})
+			for _, f := range r.Findings {
+				if f.Code == codeIndexFolderUnlinked {
+					t.Fatalf("linked moved layer: %+v", f)
+				}
+			}
+		})
+	}
+}
+
+func TestStructure_EmptyUserTypes(t *testing.T) {
+	r := runFixture(t, "clean", func(root string) {
+		if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "docs", "README.md"), []byte("# Docs\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, dir := range []string{"getting-started", "guides", "reference", "explanation"} {
+			folder := filepath.Join(root, "docs", dir)
+			if err := os.MkdirAll(folder, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(folder, "README.md"), []byte("# Index\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	for _, f := range r.Findings {
+		if strings.HasPrefix(f.Code, "index.") {
+			t.Fatalf("empty user folder: %+v", f)
+		}
 	}
 }
 

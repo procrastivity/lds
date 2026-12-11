@@ -390,7 +390,11 @@ func TestRun_IndexUserFolders(t *testing.T) {
 		entry("ref", "docs/reference/ref.md", "", "notes.md:4-5"),
 	))
 	res := run(t, proj)
-	want := []Readme{{Path: "docs/README.md", Status: ReadmeUpdated, Pages: []string{"docs/guides/guide.md", "docs/reference/ref.md"}}}
+	want := []Readme{
+		{Path: "docs/README.md", Status: ReadmeUpdated, Pages: []string{"docs/guides/guide.md", "docs/reference/ref.md"}},
+		{Path: "docs/guides/README.md", Status: ReadmeUpdated, Pages: []string{"docs/guides/guide.md"}},
+		{Path: "docs/reference/README.md", Status: ReadmeUpdated, Pages: []string{"docs/reference/ref.md"}},
+	}
 	if !slices.EqualFunc(res.Readmes, want, readmeEqual) {
 		t.Fatalf("readmes = %+v", res.Readmes)
 	}

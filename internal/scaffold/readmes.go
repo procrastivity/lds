@@ -29,12 +29,15 @@ func (f Folder) Index(root *safefs.Root) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if f.Prefix != "" && len(entries) > 0 {
+		entries = append(entries, templates.Entry{File: f.Prefix + "/", Title: "All pages"})
+	}
 	return templates.Index(entries), nil
 }
 
 // Readmes lists the READMEs of the config's tracks and used layers, sorted
 // by path: the engineering README, one for each used layer, and the user
-// README when the project has a user track. Each one's Values builds its
+// root and type READMEs when it has a user track. Each one's Values builds its
 // variables from the files below root: init renders a README with them,
 // and new rebuilds one index variable with Folders.
 func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
@@ -70,6 +73,17 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 			folders = append(folders, Folder{
 				Dir: path.Join(user, f.Folder), Prefix: f.Folder, Var: f.Var,
 				Exts: templates.PageExts(templates.PlaceUser, f.Folder),
+			})
+			typeFolders := []Folder{{
+				Dir: path.Join(user, f.Folder), Var: templates.VarIndex,
+				Exts: templates.PageExts(templates.PlaceUser, f.Folder),
+			}}
+			out = append(out, Readme{
+				Path: path.Join(user, f.Folder, ReadmeName), Template: templates.UserTypeReadme(),
+				Folders: typeFolders,
+				Values: indexValues(root, typeFolders, map[string]string{
+					templates.VarTitle: layerTitle(strings.ReplaceAll(f.Folder, "-", " ")),
+				}),
 			})
 		}
 		out = append(out, Readme{

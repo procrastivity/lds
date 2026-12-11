@@ -106,11 +106,16 @@ func TestReadmes_PassCheck(t *testing.T) {
 			vars := map[string]string{templates.VarEngineering: "../engineering/"}
 			for _, f := range templates.UserFolders {
 				var index []templates.Entry
+				var typeIndex []templates.Entry
 				if p, ok := sampleUserPages[f.Folder]; ok && withPages {
 					rel := path.Join(f.Folder, p.file)
 					write(t, root, path.Join("docs", rel), []byte(p.body))
 					index = append(index, templates.Entry{File: rel, Title: p.file})
+					index = append(index, templates.Entry{File: f.Folder + "/", Title: "All pages"})
+					typeIndex = append(typeIndex, templates.Entry{File: p.file, Title: p.file})
 				}
+				write(t, root, path.Join("docs", f.Folder, "README.md"), render(t, templates.UserTypeReadme(),
+					map[string]string{templates.VarTitle: f.Folder, templates.VarIndex: templates.Index(typeIndex)}))
 				vars[f.Var] = templates.Index(index)
 			}
 			write(t, root, "docs/README.md", render(t, templates.UserReadme(), vars))

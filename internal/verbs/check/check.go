@@ -27,6 +27,10 @@ Check reads the .md pages in the tracks and the layer folders, and the
 rule and the template marker rules only. When .lds/shape/manifest.yaml
 exists, an advisory finding says that a shape route is open.
 
+Track indexes must link used layer folders and populated user type
+folders. Each type folder's README must link its pages. Missing indexes
+and README changes from their recorded rendered hashes are advisory.
+
 Each finding prints as one line: path:line: severity: code: message,
 sorted by path, line and code. A whole-file finding omits the line
 number. An error finding makes the run exit 1;
@@ -99,6 +103,9 @@ func Run(proj *project.Project) (*Report, error) {
 		return nil, err
 	}
 	if err := checkStructure(report, pages, proj.Config); err != nil {
+		return nil, err
+	}
+	if err := checkReadmeManifest(report, root); err != nil {
 		return nil, err
 	}
 	if err := checkContent(report, pages, proj.Config); err != nil {
