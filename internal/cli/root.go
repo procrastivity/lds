@@ -19,6 +19,7 @@ import (
 	manifestverb "github.com/procrastivity/lds/internal/verbs/manifest"
 	newverb "github.com/procrastivity/lds/internal/verbs/new"
 	shapeverb "github.com/procrastivity/lds/internal/verbs/shape"
+	"github.com/procrastivity/lds/internal/verbs/templateupdate"
 	uninstallverb "github.com/procrastivity/lds/internal/verbs/uninstall"
 	versionverb "github.com/procrastivity/lds/internal/verbs/version"
 )
@@ -76,6 +77,7 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 	root.AddCommand(asset)
 	root.AddCommand(initverb.Command(streams))
 	root.AddCommand(newverb.Command(streams))
+	root.AddCommand(templateupdate.Command(streams))
 	// shape is a parent command: its leaves carry the surface kind.
 	root.AddCommand(shapeverb.Command(streams))
 

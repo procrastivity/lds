@@ -61,3 +61,10 @@ verb remains deferred. This decision does not permit export, `init`, or
 
 Embedding released templates remains the preferred storage for shipped
 bytes. Deterministic rendering and all other ADR-0002 rules stay in effect.
+
+## Amendments
+
+2026-12-11: The export Matter deferred explicit updates to separate work.
+The [template-update command](../specs/template-update.md) implements that
+follow-up for named rendered pages. Export, `init` and `new` keep their
+existing protections. The base-retention decision stays in effect.

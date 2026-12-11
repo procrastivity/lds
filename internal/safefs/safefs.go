@@ -124,6 +124,25 @@ func (r *Root) MkdirAll(rel string) error {
 	return r.mkdirAll(parts)
 }
 
+// SyncDir persists a directory's entries after exclusive file creation or
+// MkdirAll. Callers must also sync newly created parent directories before
+// relying on recovery files. Symlinks are refused as for ReadDir.
+func (r *Root) SyncDir(rel string) error {
+	f, err := r.open(rel)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return &fs.PathError{Op: "sync", Path: rel, Err: ErrNotRegular}
+	}
+	return f.Sync()
+}
+
 // CreateExclusive creates the file rel with data, with mode 0644 (before
 // the umask), and syncs it to disk. It never changes an existing file: when
 // rel exists, the error satisfies errors.Is(err, fs.ErrExist); when rel is
@@ -159,6 +178,9 @@ func (r *Root) CreateExclusive(rel string, data []byte) error {
 //     decides: `lds new appendix` adds a link to the appendix in its
 //     parent page (brief, decision 7). The verb reads the page, keeps all
 //     of its bytes, and adds only the link.
+//   - an explicitly named page updated by `lds template update`, after
+//     hash checks and durable recovery retention. A modified page also
+//     requires --force (ADR-0002 and ADR-0006).
 //
 // Never use it for any other change to a page that a person may have
 // changed.
