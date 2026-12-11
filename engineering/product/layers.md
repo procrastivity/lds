@@ -27,9 +27,9 @@ Diátaxis term once. Everywhere else, LDS uses the folder name.
 Each track can also have an `other/` folder. It is for files that fit no
 layer and no user type and hold no lasting fact, such as a verification record
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
-It is a last choice. A file that code cites goes into the layers, and so
-does a file with a decision table or a rule. Only its session-only lines go
-to `other/`.
+It is a last choice. A file that code cites by name, by a rule number or by
+an ID goes into the layers, and so does a file with a decision table. Only
+its session-only lines go to `other/`.
 
 An `other/` folder is not a layer, and it is not in the authority order.
 No `other/` page is a live entry point for agents.

@@ -28,6 +28,10 @@ const verb = "survey"
 // SchemaVersion is the version of the --json payload.
 const SchemaVersion = 1
 
+// MaxCitedBy is the most cited_by entries that the state records for one
+// file. The next entries only add to cited_more.
+const MaxCitedBy = 20
+
 // Limits of what the survey reads.
 const (
 	maxMarkdownBytes = 8 << 20
@@ -231,10 +235,25 @@ func Run(opts Options) (*Result, error) {
 			delete(bases, p)
 		}
 	}
+	// A folder that holds a tracked file that is not Markdown, at any depth,
+	// is not a docs folder: no folder mention cites the files below it.
+	mixed := map[string]bool{}
+	for _, p := range tracked {
+		if !isMarkdown(p) {
+			for d := path.Dir(p); d != "."; d = path.Dir(d) {
+				mixed[d] = true
+			}
+		}
+	}
 	cites := map[string]map[string][]int{}
+	sets := map[string]*needleSet{}
 	scan := func(c string, data []byte) {
 		dir := path.Dir(c)
-		found := citations(data, needlesFor(dir, c, md, cite, bases), isTestFile(c))
+		if sets[dir] == nil {
+			sets[dir] = needlesFor(dir, md, cite, bases, mixed)
+		}
+		found := citations(data, sets[dir], isTestFile(c))
+		delete(found, c)
 		if path.Ext(c) == ".go" {
 			var below []string
 			for _, p := range md {
@@ -293,8 +312,12 @@ func Run(opts Options) (*Result, error) {
 			continue
 		}
 		it.CitedBy = citedBy(cites[p])
+		if len(it.CitedBy) > MaxCitedBy {
+			it.CitedMore = len(it.CitedBy) - MaxCitedBy
+			it.CitedBy = it.CitedBy[:MaxCitedBy]
+		}
 		it.Kind = survey.Classify(p, survey.Facts{
-			Cited:         len(it.CitedBy) > 0,
+			Cited:         len(it.CitedBy) > 0 || it.CitedMore > 0,
 			LDSPage:       hasConfig && isLDSPage(cfg, p),
 			FolderHasCode: codeDirs[path.Dir(p)],
 		})
@@ -605,7 +628,10 @@ func inDotFolder(p string) bool {
 func isTestFile(p string) bool {
 	base := strings.ToLower(path.Base(p))
 	stem := strings.TrimSuffix(base, path.Ext(base))
-	if strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, ".test") || strings.HasSuffix(stem, ".spec") ||
+	if strings.HasSuffix(strings.TrimSuffix(path.Base(p), path.Ext(p)), "Test") && len(stem) > 4 {
+		return true // FooTest.php
+	}
+	if strings.HasSuffix(stem, "_spec") || strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, ".test") || strings.HasSuffix(stem, ".spec") ||
 		strings.HasPrefix(stem, "test_") || strings.HasSuffix(stem, "-test") {
 		return true
 	}

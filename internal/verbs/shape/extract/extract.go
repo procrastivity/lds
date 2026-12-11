@@ -47,7 +47,7 @@ code block does not move. The line count of the page is the sum of the
 range lines, the blank lines between ranges, and 2 for a title.
 
 With no title, the first non-blank line of the first range can be a
-heading of its own, such as "## Name", with no other ATX heading as
+heading of its own, such as "## Name", with no other heading as
 shallow in the ranges. Then that heading becomes the H1 of the page, and
 the deeper headings move by the same number of levels. No line is added,
 so the line count does not change. Without this, the page has no H1, and

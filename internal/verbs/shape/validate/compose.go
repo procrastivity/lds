@@ -129,7 +129,8 @@ func checkParity(id string, data []byte, want int) error {
 // promoteDelta returns the heading shift that makes the page H1 from its
 // own first heading, for an entry with no title. It is 0 (no change) unless
 // the first non-blank line of the first range is an ATX heading, deeper
-// than H1, and no other ATX heading in the ranges is as shallow as it.
+// than H1, no range holds a Setext heading, and no other heading in the
+// ranges is as shallow as it.
 // Parity stays: the shift changes no line.
 func promoteDelta(e shape.Entry, texts map[string]*Text) int {
 	if len(e.From) == 0 {
@@ -153,6 +154,11 @@ func promoteDelta(e shape.Entry, texts map[string]*Text) int {
 		ft := texts[s.File]
 		if ft == nil {
 			return 0
+		}
+		for _, u := range ft.Setext {
+			if u >= s.Lines.Start && u <= s.Lines.End {
+				return 0 // a Setext heading has a level that is not counted
+			}
 		}
 		for m := s.Lines.Start; m <= min(s.Lines.End, len(ft.Lines)); m++ {
 			if l, _, isHeading := ft.Page.ATXHeading(m); isHeading && l <= level {

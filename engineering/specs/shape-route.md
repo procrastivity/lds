@@ -96,7 +96,9 @@ second heading with the same text.
 
 - The first non-blank line of the first range is an ATX heading deeper
   than H1, such as `## Name`.
-- No other ATX heading in the ranges is as shallow as that heading.
+- No other heading in the ranges is as shallow as that heading.
+- No range holds a Setext heading, because the promotion does not count
+  its level.
 - `extract` makes that heading H1. It moves each deeper heading by the same
   number of levels. A heading in code does not move.
 - The change adds and removes no line, so the parity count is the sum of
@@ -158,8 +160,8 @@ that the skill makes after the close.
   `.lds/`, a file with a NUL byte, and a file over 2 MiB.
 - A line counts when it names the path of a deleted source as a token, with
   the same boundary rules as the [survey](survey.md#citations): a path from
-  the root, or a path from the folder of the file when the source was below
-  that folder.
+  the root, or a path from the folder of the file. The second form can
+  start with `../`, as in `../../notes.md`.
 - A line that a link warning already reports gets no second warning.
 - Each warning has the form `<file>:<line>: names deleted <source>`. The JSON
   output lists them as `mentions`, with `file`, `line` and `source`.

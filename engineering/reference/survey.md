@@ -99,8 +99,9 @@ A base name counts only when it is distinctive:
 - The stem is not `readme`, `index`, `changelog`, `contributing`,
   `license`, `notes`, `todo`, `history`, `authors` or `security`.
 
-A test file does not cite by base name. A folder with one segment counts
-only with the `/` after it. The
+A test file cites neither by base name nor by folder. A folder counts only
+when it is a docs folder, with no tracked file that is not Markdown below
+it. A folder with one segment counts only with the `/` after it. The
 [survey spec](../specs/survey.md#citations) gives the rules.
 
 #### The survey state
@@ -116,7 +117,8 @@ except `disposition`, `track` and `note`.
 | `files` | One entry for each Markdown file, by its path from the root. |
 | `sha256`, `lines` | The hash and the line count of the file at the last run. |
 | `kind` | The suggested kind. |
-| `cited_by` | Each `path:line` that cites the file. |
+| `cited_by` | The first 20 `path:line` entries that cite the file. A base-name or folder citation gives one entry for each citing file. |
+| `cited_more` | The number of citations beyond the first 20. |
 | `changed` | The file changed since the run that set its disposition. The skill removes it after it checks the disposition. |
 | `disposition` | `shape`, `move-other`, `stay` or `ignore`. |
 | `track` | `engineering` or `user`. It is required with `move-other`, and it is not allowed with another disposition. `user` needs a user track in the config, when the config exists. |

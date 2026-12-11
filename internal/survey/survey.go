@@ -86,6 +86,7 @@ type Item struct {
 	Lines       int      `yaml:"lines"`
 	Kind        string   `yaml:"kind"`
 	CitedBy     []string `yaml:"cited_by,omitempty,flow"`
+	CitedMore   int      `yaml:"cited_more,omitempty"`
 	Changed     bool     `yaml:"changed,omitempty"`
 	Disposition string   `yaml:"disposition,omitempty"`
 	Track       string   `yaml:"track,omitempty"`
@@ -120,7 +121,7 @@ func Parse(file string, data []byte) (*State, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&st); err != nil && !errors.Is(err, io.EOF) {
-		return nil, invalid(file, 0, err.Error()+yamlHint)
+		return nil, invalid(file, 0, err.Error())
 	}
 	if st.Files == nil {
 		st.Files = map[string]Item{}
@@ -215,5 +216,9 @@ func invalid(file string, line int, rule string) error {
 	if line > 0 {
 		where = fmt.Sprintf("%s:%d", file, line)
 	}
-	return ldserr.New(CodeInvalid, fmt.Sprintf("%s: %s; fix that line of the file", where, rule))
+	fix := "fix the file"
+	if line > 0 {
+		fix = "fix that line of the file"
+	}
+	return ldserr.New(CodeInvalid, fmt.Sprintf("%s: %s; %s", where, rule, fix))
 }

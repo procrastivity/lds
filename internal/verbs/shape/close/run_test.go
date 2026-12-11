@@ -471,10 +471,12 @@ func TestRun_Mentions(t *testing.T) {
 	write(t, proj.Root, "src/app.go", "package app\n\n// see engineering/specs/draft.md, section 3\n// not engineering/specs/draft.mdx\n")
 	write(t, proj.Root, "scripts/run.sh", "cat ./engineering/specs/draft.md\n")
 	write(t, proj.Root, "engineering/specs/note.txt", "the draft.md file, and ./draft.md\n")
+	write(t, proj.Root, "engineering/other/deep/far.md", "# Far\nsee ../../specs/draft.md\n")
 
 	res := run(t, proj)
 	want := []Mention{
 		{File: "engineering/decisions/0001-use-go.md", Line: 4, Source: src},
+		{File: "engineering/other/deep/far.md", Line: 2, Source: src},
 		{File: "engineering/other/old.md", Line: 2, Source: src},
 		{File: "engineering/specs/note.txt", Line: 1, Source: src},
 		{File: "scripts/run.sh", Line: 1, Source: src},

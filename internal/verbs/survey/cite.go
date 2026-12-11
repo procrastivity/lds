@@ -68,14 +68,13 @@ func distinctBase(md []string) map[string]string {
 // folder. It also names a file by the base name, for each file in bases,
 // and a folder by its path: the folder cites each file below it. A
 // folder that has one segment counts only with a "/" after it, as in
-// "docs/". self is the citing file, which no needle names.
-func needlesFor(dir, self string, md, cite []string, bases map[string]string) *needleSet {
+// "docs/". A folder that holds a tracked file that is not Markdown, at any
+// depth (mixed), is not a docs folder, and no needle names it. The set
+// also holds the citing file itself: the caller skips it.
+func needlesFor(dir string, md, cite []string, bases map[string]string, mixed map[string]bool) *needleSet {
 	set := &needleSet{byExt: map[string][]needle{}}
 	folders, local := map[string][]string{}, map[string][]string{}
 	for _, p := range md {
-		if p == self {
-			continue
-		}
 		ext := strings.ToLower(path.Ext(p))
 		set.byExt[ext] = append(set.byExt[ext], needle{text: p, paths: []string{p}})
 		if dir != "." && strings.HasPrefix(p, dir+"/") {
@@ -83,14 +82,14 @@ func needlesFor(dir, self string, md, cite []string, bases map[string]string) *n
 		}
 	}
 	for _, p := range cite {
-		if p == self {
-			continue
-		}
 		ext := strings.ToLower(path.Ext(p))
 		if b, ok := bases[p]; ok {
 			set.byExt[ext] = append(set.byExt[ext], needle{text: b, paths: []string{p}, base: true})
 		}
 		for d := path.Dir(p); d != "."; d = path.Dir(d) {
+			if mixed[d] {
+				continue
+			}
 			if dir != "." && strings.HasPrefix(d, dir+"/") {
 				local[d[len(dir)+1:]] = append(local[d[len(dir)+1:]], p)
 			}
@@ -121,9 +120,14 @@ func citations(content []byte, set *needleSet, inTest bool) map[string][]int {
 		return nil
 	}
 	var out map[string][]int
-	add := func(p string, line int) {
+	// A base name or a folder is a weak citation: it records the first
+	// line only, and none when a full path already cites the file.
+	add := func(p string, line int, weak bool) {
 		if out == nil {
 			out = map[string][]int{}
+		}
+		if weak && len(out[p]) > 0 {
+			return
 		}
 		if !slices.Contains(out[p], line) {
 			out[p] = append(out[p], line)
@@ -135,8 +139,12 @@ func citations(content []byte, set *needleSet, inTest bool) map[string][]int {
 			continue
 		}
 		line := content[lineStart:i]
-		for _, p := range candidates(line, set, inTest) {
-			add(p, lineNo)
+		strong, weak := candidates(line, set, inTest)
+		for _, p := range strong {
+			add(p, lineNo, false)
+		}
+		for _, p := range weak {
+			add(p, lineNo, true)
 		}
 		lineNo++
 		lineStart = i + 1
@@ -144,26 +152,33 @@ func citations(content []byte, set *needleSet, inTest bool) map[string][]int {
 	return out
 }
 
-// candidates returns the paths that line names. The fast test is that the
-// line holds a dot and an extension that one of the needles ends with.
-func candidates(line []byte, set *needleSet, inTest bool) []string {
-	var found []string
-	addAll := func(ps []string) {
+// candidates returns the paths that line names by a full path or a
+// path from the folder (strong), and by a base name or a folder (weak).
+// The fast test is that the line holds a dot and an extension that one of
+// the needles ends with. A test file has no weak citation.
+func candidates(line []byte, set *needleSet, inTest bool) (strong, weak []string) {
+	seenStrong, seenWeak := map[string]bool{}, map[string]bool{}
+	addAll := func(ps []string, isWeak bool) {
 		for _, p := range ps {
-			if !slices.Contains(found, p) {
-				found = append(found, p)
+			switch {
+			case isWeak && !seenWeak[p]:
+				seenWeak[p] = true
+				weak = append(weak, p)
+			case !isWeak && !seenStrong[p]:
+				seenStrong[p] = true
+				strong = append(strong, p)
 			}
 		}
 	}
-	if bytes.IndexByte(line, '/') >= 0 {
+	if !inTest && bytes.IndexByte(line, '/') >= 0 {
 		for _, n := range set.folders {
 			if namesFolder(line, n.text) {
-				addAll(n.paths)
+				addAll(n.paths, true)
 			}
 		}
 	}
 	if bytes.IndexByte(line, '.') < 0 {
-		return found
+		return strong, weak
 	}
 	lower := bytes.ToLower(line)
 	for ext, ns := range set.byExt {
@@ -173,14 +188,14 @@ func candidates(line []byte, set *needleSet, inTest bool) []string {
 		for _, n := range ns {
 			if n.base {
 				if !inTest && namesBase(line, n.text) {
-					addAll(n.paths)
+					addAll(n.paths, true)
 				}
 			} else if pathtext.Names(line, n.text) {
-				addAll(n.paths)
+				addAll(n.paths, false)
 			}
 		}
 	}
-	return found
+	return strong, weak
 }
 
 // namesBase reports whether line holds the base name b as a token: the

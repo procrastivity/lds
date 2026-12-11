@@ -135,7 +135,7 @@ projects: one small and two medium. They found these things:
 - A code comment cited an evidence record in `other/`. That was fine,
   and the link fix was simple.
 - The advisory link check for `other/` pages let the close finish. The
-  pages were fixed by hand.
+  agent fixed the pages by hand.
 - The evaluation neither confirmed nor refuted the rationale for a folder
   in both tracks. In one project the only non-user material in `docs/` was
   design records, and all of it went to engineering.

@@ -99,17 +99,34 @@ A file cites a Markdown file in one of three ways:
   file by base name, because a test often writes a file with the same
   name as a doc. A test file still cites a full path.
 - It names a folder path, such as `docs/guides/` or `docs/guides/**`.
-  The folder cites each Markdown file below it. A folder with one
-  segment counts only with the `/` after it, as in `docs/`. A `/` that a
-  name or a single `*` follows is not a folder mention. A path from the
-  root does not name a folder when the citing file has a folder of the
-  same text below its own folder.
+  The folder cites each Markdown file below it. These rules apply:
+  - Only a docs folder counts: no tracked file that is not Markdown is
+    in it, at any depth. A folder with code in it is never cited as a
+    whole.
+  - A folder with one segment counts only with the `/` after it, as in
+    `docs/`.
+  - A `/` that a name follows is a file path. A `/` that a single `*`
+    follows is a pattern, so `docs/*.md` in a CI file cites nothing by
+    folder. This gap is known.
+  - A path from the root does not name a folder when the citing file has
+    a folder of the same text below its own folder.
 
 The files that cite are the tracked files that are not Markdown, and the
 Markdown files that stay: a file with the disposition `stay`, or a file
 that a tracked file that is not Markdown cites and that has no
-disposition yet. A page that lds manages is never a base-name or folder
-target. A file does not cite itself.
+disposition yet. A Markdown file in a folder that starts with `.`, in
+`vendor/` or `node_modules/`, or that is a page lds manages, never cites.
+A page that lds manages is never a base-name or folder target. A file
+does not cite itself. A test file cites neither by base name nor by
+folder. It still cites a full path.
+
+The state stays small:
+
+- A base-name or folder citation records one `cited_by` entry for each
+  citing file: the first line. A full path records each line.
+- A file records at most 20 `cited_by` entries, the first 20 in path
+  order. The field `cited_more` holds the count of the others. The kind
+  still counts them.
 
 The survey needs the base name, because code often says "see
 DECISIONS.md D12" with no path. It needs the folder, because a CI file or
@@ -231,7 +248,8 @@ files:
 | `sha256` | string | yes | none | The hash of the file at the last run. |
 | `lines` | integer | yes | none | The line count of the file. |
 | `kind` | string | yes | none | The suggested kind (see [Kinds](#kinds)). |
-| `cited_by` | list | no | empty | Each `path:line` that cites this file. |
+| `cited_by` | list | no | empty | The first 20 `path:line` entries that cite this file. |
+| `cited_more` | integer | no | 0 | The number of citations beyond those 20. |
 | `changed` | boolean | no | false | The file changed since the run that set its disposition. |
 | `disposition` | string | no | none | `shape`, `move-other`, `stay` or `ignore`. |
 | `track` | string | no | none | `engineering` or `user`. Only with `move-other`. |
@@ -370,7 +388,8 @@ for the user before it runs `lds init`.
   when `HEAD` moved. So a committed state stays clean after a read-only
   run. `head` and `dirty` change only with the files.
 - The search looks for the path as plain text. A base name and a folder
-  follow the same token rule (see [Citations](#citations)). The path must start a
+  follow the same token rule, except that a base name may follow a `/`
+  (see [Citations](#citations)). The path must start a
   token: the character before it is not a letter, a digit, `_`, `-`, `.`
   or `/`. A path that starts with `./` still counts. The same rule
   applies after the path.

@@ -177,3 +177,24 @@ func TestCheckParity(t *testing.T) {
 		t.Fatalf("checkParity = %v, want %s", err, CodeParity)
 	}
 }
+
+func TestCompose_NoPromotionWithSetext(t *testing.T) {
+	data := "## Setext sib\n\ntext one\n\nOther title\n===========\n\nmore\n"
+	texts := map[string]*Text{"a.md": NewText([]byte(data))}
+	e := shape.Entry{ID: "x", To: "docs/x.md", From: []shape.Span{span("a.md", "1-8")}}
+	got, err := Compose(e, texts)
+	if err != nil || string(got) != data {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestComposeHealed_WholeFileIntoOtherIsNotPromoted(t *testing.T) {
+	data := "## Name\ntext\n### Sub\n"
+	texts := map[string]*Text{"a.md": NewText([]byte(data))}
+	e := shape.Entry{ID: "x", To: "docs/other/a.md", From: []shape.Span{span("a.md", "1-3")}}
+	h := &Healer{InOther: func(string) bool { return true }, Moved: map[string]string{}}
+	got, err := ComposeHealed(e, texts, h)
+	if err != nil || string(got) != data {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}

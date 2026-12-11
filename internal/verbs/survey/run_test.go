@@ -2,6 +2,7 @@ package surveyverb
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/survey"
 )
 
@@ -443,7 +445,7 @@ func TestRun_BaseNameFolderAndMarkdownCitations(t *testing.T) {
 		{"docs/log/DECISIONS.md", "src/app.go:1", true},   // base name
 		{"docs/log/README.md", "src/app.go:1", false},     // a generic base name
 		{"docs/log/README.md", "src/app.go:2", true},      // a folder path
-		{"docs/log/DECISIONS.md", "src/app.go:2", true},   // a folder cites each file below it
+		{"docs/log/DECISIONS.md", "src/app.go:2", false},  // a weak citation records the first line only
 		{"notes/PLAN.md", "src/app_test.go:1", false},     // a base name in a test file
 		{"docs/guides/start.md", "ci/job.yml:1", true},    // docs/guides/**
 		{"docs/guides/deep/one.md", "ci/job.yml:1", true}, // below the folder
@@ -459,5 +461,53 @@ func TestRun_BaseNameFolderAndMarkdownCitations(t *testing.T) {
 		if got := has(c.file, c.cite); got != c.want {
 			t.Errorf("%s cited by %s = %v, want %v (cited_by %v)", c.file, c.cite, got, c.want, st.Files[c.file].CitedBy)
 		}
+	}
+}
+
+func TestRun_FolderMentionNeedsADocsFolder(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"docs/a.md":     "a\n",
+		"mixed/b.md":    "b\n",
+		"mixed/code.go": "package x\n",
+		"src/app.go":    "// docs/ and mixed/ and docs/*.md\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	if len(st.Files["docs/a.md"].CitedBy) != 1 {
+		t.Errorf("docs/a.md cited_by = %v", st.Files["docs/a.md"].CitedBy)
+	}
+	if got := st.Files["mixed/b.md"].CitedBy; len(got) != 0 {
+		t.Errorf("a folder with code cites nothing: %v", got)
+	}
+}
+
+func TestRun_LargeTreeKeepsTheStateSmall(t *testing.T) {
+	files := map[string]string{}
+	for i := 0; i < 400; i++ {
+		files[fmt.Sprintf("docs/guides/g%03d.md", i)] = "g\n"
+	}
+	for i := 0; i < 600; i++ {
+		files[fmt.Sprintf("src/f%03d.go", i)] = "// See docs/guides/ for the design, and docs/guides/ again.\n"
+	}
+	dir := repo(t, files)
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(survey.File)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() >= scaffold.MaxStateBytes {
+		t.Fatalf("state is %d bytes", info.Size())
+	}
+	it := load(t, dir).Files["docs/guides/g000.md"]
+	if len(it.CitedBy) != MaxCitedBy || it.CitedMore != 600-MaxCitedBy {
+		t.Errorf("cited_by %d, cited_more %d", len(it.CitedBy), it.CitedMore)
+	}
+	// The run reads the capped state again.
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
 	}
 }

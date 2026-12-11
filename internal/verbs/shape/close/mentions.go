@@ -53,11 +53,15 @@ func mentions(root *safefs.Root, sources []string, links []Link) []Mention {
 			continue
 		}
 		dir := path.Dir(f)
+		// Each source is named by its path from the root, and by its path
+		// from the folder of the file, which can start with "../".
 		texts := make([]struct{ text, source string }, 0, 2*len(sources))
 		for _, s := range sources {
 			texts = append(texts, struct{ text, source string }{s, s})
-			if dir != "." && strings.HasPrefix(s, dir+"/") {
-				texts = append(texts, struct{ text, source string }{s[len(dir)+1:], s})
+			if dir != "." {
+				if rel := relPath(dir, s); rel != s {
+					texts = append(texts, struct{ text, source string }{rel, s})
+				}
 			}
 		}
 		for n, line := range bytes.Split(data, []byte{'\n'}) {
@@ -116,4 +120,20 @@ func listFiles(dir string) []string {
 		return nil
 	})
 	return files
+}
+
+// relPath returns the path of target from the folder dir, both relative to
+// the root, as slash paths. It starts with "../" for a target outside dir.
+func relPath(dir, target string) string {
+	d := strings.Split(dir, "/")
+	t := strings.Split(target, "/")
+	i := 0
+	for i < len(d) && i < len(t)-1 && d[i] == t[i] {
+		i++
+	}
+	parts := make([]string, 0, len(d)-i+len(t)-i)
+	for range d[i:] {
+		parts = append(parts, "..")
+	}
+	return strings.Join(append(parts, t[i:]...), "/")
 }

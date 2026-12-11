@@ -76,7 +76,7 @@ Every other byte stays verbatim. The
 2026-12-11: A second exception to the verbatim copy. An entry with no
 `title` can start with a heading of its own. That means the first
 non-blank line of its first range is an ATX heading deeper than H1. No other
-ATX heading in the ranges is as shallow. In that case `extract` makes the
+heading in the ranges is as shallow, and no range holds a Setext heading. In that case `extract` makes the
 heading the H1 of the page, and it moves the deeper headings by the same
 number of levels.
 
