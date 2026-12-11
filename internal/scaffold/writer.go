@@ -40,6 +40,9 @@ type Readme struct {
 	// Values returns the value of each variable that the verb can fill
 	// for this README.
 	Values func() (map[string]string, error)
+	// Optional marks a README that exists only when its folder has pages.
+	// UpdateIndexes creates it when it adds the first page.
+	Optional bool
 }
 
 // Pending is a file to create, with its raw template and manifest entry.

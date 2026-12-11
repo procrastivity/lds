@@ -42,6 +42,7 @@ const (
 // values.
 const (
 	ReadmeNone            = scaffold.IndexNone
+	ReadmeCreated         = scaffold.IndexCreated
 	ReadmeUpdated         = scaffold.IndexUpdated
 	ReadmeCurrent         = scaffold.IndexCurrent
 	ReadmeKeptModified    = scaffold.IndexKeptModified

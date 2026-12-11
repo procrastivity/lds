@@ -57,6 +57,45 @@ func Pages(root *safefs.Root, dir, prefix string, exts []string) ([]templates.En
 	return out, nil
 }
 
+// PagesTree is Pages for the folder dir and all its subfolders. Each File
+// is prefix joined with the path below dir. A README.md in dir is not a
+// page, but a README.md in a subfolder is. A hidden entry, a symlink and a
+// folder that is not readable as a folder are left out.
+func PagesTree(root *safefs.Root, dir, prefix string, exts []string) ([]templates.Entry, error) {
+	var out []templates.Entry
+	var walk func(rel string) error
+	walk = func(rel string) error {
+		des, err := root.ReadDir(path.Join(dir, rel))
+		switch {
+		case IsNotExist(err), errors.Is(err, safefs.ErrSymlink):
+			return nil
+		case err != nil:
+			return err
+		}
+		for _, de := range des {
+			name := de.Name()
+			sub := path.Join(rel, name)
+			switch {
+			case strings.HasPrefix(name, "."):
+			case de.IsDir():
+				if err := walk(sub); err != nil {
+					return err
+				}
+			case !de.Type().IsRegular() || !slices.Contains(exts, strings.ToLower(path.Ext(name))):
+			case rel == "" && name == ReadmeName:
+			default:
+				t, err := PageTitle(root, path.Join(dir, sub), name)
+				if err != nil {
+					return err
+				}
+				out = append(out, templates.Entry{File: path.Join(prefix, sub), Title: t})
+			}
+		}
+		return nil
+	}
+	return out, walk("")
+}
+
 // featureExt is the extension of a Gherkin page.
 const featureExt = ".feature"
 
@@ -174,6 +213,12 @@ func RelDir(from, to string) string {
 // LayerList is the engineering README's VarLayers value: a link to each
 // used layer folder, relative to the engineering root, in display order.
 func LayerList(cfg *project.Config) string {
+	return layerList(cfg, false)
+}
+
+// layerList is LayerList with a last entry for the other/ folder when
+// other is true.
+func layerList(cfg *project.Config, other bool) string {
 	var entries []templates.Entry
 	for _, l := range cfg.Layers {
 		if l.Skip {
@@ -183,6 +228,9 @@ func LayerList(cfg *project.Config) string {
 			File:  RelDir(cfg.Tracks.Engineering, cfg.LayerDir(l)) + "/",
 			Title: layerTitle(l.Name),
 		})
+	}
+	if other {
+		entries = append(entries, templates.OtherEntry)
 	}
 	return templates.LayerList(entries)
 }

@@ -32,6 +32,11 @@ const (
 	// trailing "/". It stands inside a link on a line of prose, not on a
 	// line of its own.
 	VarEngineering = "engineering"
+	// VarOther is the user README's sentence on its other/ folder. The
+	// value is "" when the folder has no pages. Otherwise it is one
+	// sentence that starts with a space, so the template puts the variable
+	// at the end of a line of prose, after a period.
+	VarOther = "other"
 )
 
 // UserFolders maps each user-track folder to its index variable in the
@@ -64,15 +69,34 @@ func EngineeringReadme() Readme {
 	return Readme{Asset: "templates/readme-engineering.md", Vars: []string{VarAuthorityOrder, VarLayers}}
 }
 
+// OtherReadme returns the index template of an other/ folder, the same
+// for both tracks. Its one variable is VarIndex.
+func OtherReadme() Readme {
+	return Readme{Asset: "templates/readme-other.md", Vars: []string{VarIndex}}
+}
+
+// OtherEntry is the entry that links the other/ folder in the layers list
+// of the engineering README, relative to the engineering root.
+var OtherEntry = Entry{File: "other/", Title: "Other files"}
+
+// OtherSentence builds the VarOther value of the user README. pages tells
+// whether the user track's other/ folder has pages.
+func OtherSentence(pages bool) string {
+	if !pages {
+		return ""
+	}
+	return " Files that fit no user type are in the [other files](" + Dest("other/") + "). They are history, not documentation."
+}
+
 // UserReadme returns the README template of the user track root. It takes
-// one index variable for each user-track folder (UserFolders), and
-// VarEngineering.
+// one index variable for each user-track folder (UserFolders),
+// VarEngineering and VarOther.
 func UserReadme() Readme {
 	vars := make([]string, 0, len(UserFolders)+1)
 	for _, f := range UserFolders {
 		vars = append(vars, f.Var)
 	}
-	vars = append(vars, VarEngineering)
+	vars = append(vars, VarEngineering, VarOther)
 	slices.Sort(vars)
 	return Readme{Asset: "templates/readme-user.md", Vars: vars}
 }
@@ -83,14 +107,15 @@ func UserTypeReadme() Readme {
 }
 
 // Readmes returns every README template: the engineering README, one for
-// each layer in display order, then the user root and type templates.
+// each layer in display order, then the user root, user type and other/
+// templates.
 func Readmes() []Readme {
 	out := []Readme{EngineeringReadme()}
 	for _, c := range catalog {
 		r, _ := LayerReadme(c.layer)
 		out = append(out, r)
 	}
-	return append(out, UserReadme(), UserTypeReadme())
+	return append(out, UserReadme(), UserTypeReadme(), OtherReadme())
 }
 
 // Entry is one line of an index: a link with the given title to file, a

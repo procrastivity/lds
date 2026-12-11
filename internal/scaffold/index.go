@@ -16,6 +16,9 @@ import (
 // Status values of an index update (new plan, item F). IndexUpdated and
 // IndexCurrent are the manifest status values.
 const (
+	// IndexCreated is an other/ README that the verb created for its first
+	// page.
+	IndexCreated = StatusCreated
 	// IndexUpdated is a README that the update rewrote.
 	IndexUpdated = StatusUpdated
 	// IndexCurrent is a README that already held the new index.

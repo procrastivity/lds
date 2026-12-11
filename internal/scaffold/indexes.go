@@ -62,7 +62,7 @@ func UpdateIndexes(w *Writer, cfg *project.Config, pages []string, change PageCh
 		indexed := false
 		for _, r := range readmes {
 			for _, f := range r.Folders {
-				if f.Dir != dir {
+				if !f.Holds(dir) {
 					continue
 				}
 				indexed = true
@@ -103,6 +103,17 @@ func UpdateIndexes(w *Writer, cfg *project.Config, pages []string, change PageCh
 		}
 		pageList := strings.Join(g.pages, ", ")
 		res := IndexResult{Path: g.readme.Path, Pages: g.pages}
+		if g.readme.Optional && change == PagesAdded {
+			created, err := createOptional(w, g.readme, cur)
+			if err != nil {
+				return out, err
+			}
+			if created {
+				res.Status = IndexCreated
+				out = append(out, res)
+				continue
+			}
+		}
 		for _, f := range g.folders {
 			u, err := updateIndex(w.Root, w.Verb, cur, g.readme, f, pageList, change)
 			if err != nil {
@@ -119,4 +130,23 @@ func UpdateIndexes(w *Writer, cfg *project.Config, pages []string, change PageCh
 		out = append(out, res)
 	}
 	return out, nil
+}
+
+// createOptional creates the README r when it is Optional and does not
+// exist. It renders r from the pages that are there now, and records the
+// manifest entry in w and in cur. It reports whether it created the file.
+func createOptional(w *Writer, r Readme, cur *project.Manifest) (bool, error) {
+	present, err := Probe(w.Root, w.Verb, r.Path)
+	if err != nil || present {
+		return false, err
+	}
+	p, err := RenderReadme(w.Root.Path(), w.Verb, r)
+	if err != nil {
+		return false, err
+	}
+	if err := w.CreateFile(p); err != nil {
+		return false, err
+	}
+	cur.Merge([]project.Entry{p.Entry})
+	return true, nil
 }

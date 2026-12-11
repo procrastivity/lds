@@ -459,3 +459,48 @@ func TestRun_ShapeManifestKept(t *testing.T) {
 		t.Fatal("extract changed the shape manifest or a source")
 	}
 }
+
+// TestRun_OtherFolders moves a file whole into the other/ folder of each
+// track. The first page creates the other/ README, and the track README
+// links the folder, when its recorded template has the {{other}} variable.
+func TestRun_OtherFolders(t *testing.T) {
+	src := "# Handoff\n\nNotes.\n"
+	proj := newProject(t, map[string]string{"HANDOFF.md": src, "docs-old/x.md": src}, body(
+		entry("eng", "engineering/other/release/HANDOFF.md", "", "HANDOFF.md:1-3"),
+		entry("usr", "docs/other/handoffs/x.md", "", "docs-old/x.md:1-3"),
+	))
+	res := run(t, proj)
+	if res.Manifest != ManifestUpdated {
+		t.Fatalf("manifest = %s", res.Manifest)
+	}
+	got := map[string]string{}
+	for _, r := range res.Readmes {
+		got[r.Path] = r.Status
+	}
+	for _, p := range []string{"engineering/other/README.md", "docs/other/README.md"} {
+		if got[p] != ReadmeCreated {
+			t.Errorf("%s status = %q, want created (%v)", p, got[p], got)
+		}
+	}
+	idx := read(t, proj.Root, "engineering/other/README.md")
+	if !strings.Contains(idx, "- [Handoff](release/HANDOFF.md)") {
+		t.Fatalf("index does not list the moved page:\n%s", idx)
+	}
+	if !strings.Contains(read(t, proj.Root, "docs/other/README.md"), "- [Handoff](handoffs/x.md)") {
+		t.Fatal("user index does not list the moved page")
+	}
+	for p, want := range map[string]string{"engineering/README.md": "(other/)", "docs/README.md": "(other/)"} {
+		if !strings.Contains(read(t, proj.Root, p), want) {
+			t.Errorf("%s does not link the other/ folder:\n%s", p, read(t, proj.Root, p))
+		}
+	}
+	report, err := check.Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range report.Findings {
+		if f.Severity == check.Error {
+			t.Errorf("check error after the move: %+v", f)
+		}
+	}
+}
