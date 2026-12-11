@@ -14,7 +14,10 @@ Then add pages with `lds asset guide/create.md` instead.
 
 1. Record the sources with `lds shape scan <path>...`. A path is a file
    or a folder. lds writes `.lds/shape/manifest.yaml`. Never edit its
-   `sources` by hand.
+   `sources` by hand. When `lds survey` ran and gave dispositions, run
+   `lds shape scan` with no path. It scans each `shape` and `move-other`
+   file, and writes a whole-file entry into `other/` for each
+   `move-other` file.
 2. Read each source. Draft `entries` and `excluded` in the manifest.
    Use the layer table, the ADR test and the authority order in
    `lds asset guide/create.md`. Give each fact one page. A source
@@ -49,6 +52,7 @@ entries:
     title: Use SQLite for local storage
     confidence: high
     reason: "expensive to reverse: the stored data must migrate"
+    aliases: [D12]   # optional: the former ID, if code or commits cite it
   - id: glossary
     from:
       - {file: notes/decisions.md, lines: 50-80}
@@ -71,6 +75,12 @@ An entry has these fields:
   title.
 - `confidence`: `high`, `medium` or `low`.
 - `reason`: why the range goes to this layer.
+- `aliases`: optional. The former IDs of the page, such as `D12`, when
+  the source gave its decisions or rules IDs and code or commits cite
+  them. `lds shape extract` writes `engineering/reference/former-ids.md`
+  from the aliases, with one row for each. A run keeps the rows of other
+  sources, so a second route keeps the rows of the first. Use it only when
+  the project uses the reference layer.
 
 Follow these rules:
 

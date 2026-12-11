@@ -19,6 +19,7 @@ import (
 	"github.com/procrastivity/lds/internal/survey"
 	"github.com/procrastivity/lds/internal/templates"
 	checkverb "github.com/procrastivity/lds/internal/verbs/check"
+	"github.com/procrastivity/lds/internal/verbs/shape/validate"
 )
 
 // verb is the verb's name in messages.
@@ -333,16 +334,31 @@ func (r *Result) nextStep(root string, sroot *safefs.Root, cfg *project.Config, 
 	if err != nil {
 		return err
 	}
+	named := map[string]bool{}
+	for _, e := range sm.Entries {
+		for _, f := range e.From {
+			named[f.File] = true
+		}
+	}
+	for _, x := range sm.Excluded {
+		named[x.File] = true
+	}
 	for _, p := range st.Paths() {
-		d := st.Files[p].Disposition
-		if _, ok := sm.Sources[p]; (d == survey.DispShape || d == survey.DispMoveOther) && !ok {
+		it := st.Files[p]
+		_, recorded := sm.Sources[p]
+		switch {
+		case it.Disposition != survey.DispShape && it.Disposition != survey.DispMoveOther:
+		case !recorded:
+			r.Next = Next{StepShapeScan, "run lds shape scan"}
+			return nil
+		case it.Disposition == survey.DispMoveOther && it.Lines > 0 && !named[p]:
+			// The scan writes the whole-file entry of the file.
 			r.Next = Next{StepShapeScan, "run lds shape scan"}
 			return nil
 		}
 	}
 	if present {
-		r.Next = Next{StepShapeNext, "run lds shape validate"}
-		return nil
+		return r.shapeNext(root, sroot, cfg, sm)
 	}
 	proj := &project.Project{Root: root, Config: cfg}
 	rep, err := checkverb.Run(proj)
@@ -355,6 +371,48 @@ func (r *Result) nextStep(root string, sroot *safefs.Root, cfg *project.Config, 
 		return nil
 	}
 	r.Next = Next{StepNone, "nothing to do"}
+	return nil
+}
+
+// shapeNext sets Next to the next shape verb, for a project whose shape
+// manifest sm exists:
+//
+//   - lds shape scan, when a source changed
+//   - lds shape validate, when the manifest has a finding (a missing source
+//     is a finding), or has no entry
+//   - lds shape extract, when a page is not written yet, or the
+//     former-ID page differs from the aliases
+//   - lds shape close, when each page exists. A page that a person
+//     reshaped counts as written.
+func (r *Result) shapeNext(root string, sroot *safefs.Root, cfg *project.Config, sm *shape.Manifest) error {
+	rep, err := validate.Analyze(&project.Project{Root: root, Config: cfg}, sroot, sm)
+	if err != nil {
+		return err
+	}
+	pending := 0
+	for _, t := range rep.Targets {
+		if t.State == validate.StatePending {
+			pending++
+		}
+	}
+	for _, src := range rep.Sources {
+		if src.Status == validate.StatusStale {
+			r.Next = Next{StepShapeScan, "run lds shape scan, because a source of the shape manifest changed"}
+			return nil
+		}
+	}
+	switch {
+	case rep.FormerIDs != nil && rep.FormerIDs.State == validate.FormerIDsForeign && rep.Errors() == 0:
+		r.Next = Next{StepShapeNext, fmt.Sprintf("%s is not the page that lds shape extract writes: move it, or remove the aliases from the shape manifest", rep.FormerIDs.Path)}
+	case rep.Errors() > 0:
+		r.Next = Next{StepShapeNext, fmt.Sprintf("run lds shape validate, and fix the findings (%d)", rep.Errors())}
+	case len(rep.Targets) == 0:
+		r.Next = Next{StepShapeNext, "run lds shape validate"}
+	case pending > 0 || (rep.FormerIDs != nil && rep.FormerIDs.State != validate.FormerIDsCurrent):
+		r.Next = Next{StepShapeNext, "run lds shape extract"}
+	default:
+		r.Next = Next{StepShapeNext, "run lds shape close"}
+	}
 	return nil
 }
 

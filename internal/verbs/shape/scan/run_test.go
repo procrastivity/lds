@@ -488,3 +488,110 @@ func TestWriteText(t *testing.T) {
 		t.Fatalf("warnings = %q, want %q", b.String(), want)
 	}
 }
+
+// writeSurvey writes a survey state with the given files: path to
+// "disposition" or "disposition:track".
+func writeSurvey(t *testing.T, proj *project.Project, files map[string]string) {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString("version: 1\nhead: abc\ndirty: false\nfiles:\n")
+	for p, d := range files {
+		disp, track, _ := strings.Cut(d, ":")
+		b.WriteString("  " + p + ":\n    sha256: " + strings.Repeat("0", 64) + "\n    lines: 1\n    kind: doc\n    disposition: " + disp + "\n")
+		if track != "" {
+			b.WriteString("    track: " + track + "\n")
+		}
+	}
+	put(t, proj.Root, map[string]string{".lds/survey/manifest.yaml": b.String()})
+}
+
+func TestRunFromSurvey(t *testing.T) {
+	proj := newProject(t)
+	put(t, proj.Root, map[string]string{
+		"docs/handoffs/2026-11.md": "# Handoff\n\nText.\n",
+		"docs/release/HANDOFF.md":  "# Release\n",
+		"notes/plan.md":            "# Plan\n",
+		"notes/stay.md":            "# Stay\n",
+	})
+	writeSurvey(t, proj, map[string]string{
+		"docs/handoffs/2026-11.md": "move-other:user",
+		"docs/release/HANDOFF.md":  "move-other:engineering",
+		"notes/plan.md":            "shape",
+		"notes/stay.md":            "stay",
+		"notes/gone.md":            "shape",
+	})
+	res, err := Run(proj, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Manifest != ManifestCreated {
+		t.Errorf("manifest = %s", res.Manifest)
+	}
+	m := parsed(t, proj)
+	if len(m.Sources) != 3 || m.Sources["notes/stay.md"].SHA256 != "" || m.Sources["notes/gone.md"].SHA256 != "" {
+		t.Errorf("sources = %v", m.Sources)
+	}
+	want := map[string]string{
+		"docs/handoffs/2026-11.md": "docs/other/handoffs/2026-11.md",
+		"docs/release/HANDOFF.md":  "engineering/other/release/HANDOFF.md",
+	}
+	if len(m.Entries) != 2 {
+		t.Fatalf("entries = %+v", m.Entries)
+	}
+	for _, e := range m.Entries {
+		if e.To != want[e.From[0].File] || e.From[0].Lines.Start != 1 || e.Confidence != shape.ConfidenceHigh {
+			t.Errorf("entry = %+v", e)
+		}
+	}
+	if len(res.Entries) != 2 {
+		t.Errorf("result entries = %+v", res.Entries)
+	}
+
+	// A second run adds nothing and writes nothing.
+	before := readManifest(t, proj)
+	res, err = Run(proj, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Manifest != ManifestUnchanged || len(res.Entries) != 0 || string(readManifest(t, proj)) != string(before) {
+		t.Errorf("second run: %+v", res)
+	}
+}
+
+func TestRunFromSurveyKeepsNamedFiles(t *testing.T) {
+	proj := newProject(t)
+	put(t, proj.Root, map[string]string{"notes/log.md": "# Log\n\nOne.\nTwo.\n"})
+	writeSurvey(t, proj, map[string]string{"notes/log.md": "move-other:engineering"})
+	if _, err := Run(proj, Options{Paths: []string{"notes/log.md"}, Cwd: proj.Root}); err != nil {
+		t.Fatal(err)
+	}
+	// With paths, the run does not read the survey.
+	if m := parsed(t, proj); len(m.Entries) != 0 {
+		t.Fatalf("entries = %+v", m.Entries)
+	}
+	if _, err := Run(proj, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if m := parsed(t, proj); len(m.Entries) != 1 || m.Entries[0].To != "engineering/other/notes/log.md" || m.Entries[0].From[0].Lines.End != 4 {
+		t.Fatalf("entries = %+v", m.Entries)
+	}
+}
+
+func TestRunFromSurveySkipsNamedFile(t *testing.T) {
+	proj := newProject(t)
+	put(t, proj.Root, map[string]string{"notes/log.md": "# Log\n\nOne.\n"})
+	writeSurvey(t, proj, map[string]string{"notes/log.md": "move-other:engineering"})
+	if _, err := Run(proj, Options{Paths: []string{"notes/log.md"}, Cwd: proj.Root}); err != nil {
+		t.Fatal(err)
+	}
+	data := string(readManifest(t, proj))
+	data = strings.Replace(data, "entries: []", "entries: []\n", 1)
+	data = strings.Replace(data, "excluded: []", "excluded:\n  - {file: notes/log.md, lines: 1, reason: kept by hand}\n", 1)
+	put(t, proj.Root, map[string]string{shape.File: data})
+	if _, err := Run(proj, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if m := parsed(t, proj); len(m.Entries) != 0 {
+		t.Fatalf("entries = %+v", m.Entries)
+	}
+}

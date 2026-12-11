@@ -134,8 +134,14 @@ summary of the others:
 3. The files that have no disposition.
 4. `lds init`, when `.lds/config.yaml` does not exist.
 5. `lds shape scan`, when a `shape` or `move-other` file is not in the
-   shape manifest.
-6. The next shape verb, when the shape manifest exists.
+   shape manifest, or a `move-other` file has no entry.
+6. The next shape verb, when the shape manifest exists:
+   - `lds shape scan` for a source that changed
+   - `lds shape validate` for a finding, and for a missing source
+   - `lds shape extract` for a page not written yet, and for a
+     former-ID page that differs from the aliases
+   - `lds shape close` when each page exists. A page that the reshape
+     changed counts as written.
 7. The number of error findings from `lds check`.
 8. "nothing to do".
 
@@ -277,8 +283,9 @@ files:
 When the survey state exists, `lds shape scan` with no paths scans each
 `shape` and `move-other` file. For each `move-other` file, it also writes
 a whole-file entry with the target in the `other/` folder of the track.
-The target keeps the path of the file below the user track root, or
-below the project root for a file outside the user track. For example:
+The target keeps the path of the file below the track root that holds
+it. A file outside both track roots keeps its path below the project
+root. For example:
 
 - `docs/handoffs/2026-11.md` with `track: user` →
   `docs/other/handoffs/2026-11.md`

@@ -525,3 +525,71 @@ func TestWriteText(t *testing.T) {
 		t.Fatalf("text = %q\nwant   %q", b.String(), want)
 	}
 }
+
+func TestAnalyze_Aliases(t *testing.T) {
+	alias := func(id, to string, aliases string) string {
+		return strings.TrimSuffix(entry(id, to, "", "notes.md:1-7"), "\n") + "\n    aliases: " + aliases + "\n"
+	}
+	t.Run("former-id page", func(t *testing.T) {
+		f := fixture{
+			recorded: map[string]string{"notes.md": notes},
+			body:     entries(alias("one", "engineering/specs/one.md", "[D1, D2]")) + "excluded: []\n",
+		}
+		r := f.analyze(t)
+		if r.Errors() != 0 {
+			t.Fatalf("findings = %+v", r.Findings)
+		}
+		if r.FormerIDs == nil || r.FormerIDs.Path != "engineering/reference/former-ids.md" || r.FormerIDs.Rows != 2 {
+			t.Fatalf("former IDs = %+v", r.FormerIDs)
+		}
+		want := "| `D1` | `notes.md` | [engineering/specs/one.md](../specs/one.md) |\n| `D2` | `notes.md` | [engineering/specs/one.md](../specs/one.md) |\n"
+		if !strings.Contains(string(r.FormerIDs.Data), want) || !strings.HasPrefix(string(r.FormerIDs.Data), FormerIDsTitle+"\n") {
+			t.Errorf("page:\n%s", r.FormerIDs.Data)
+		}
+	})
+	t.Run("no alias, no page", func(t *testing.T) {
+		f := fixture{recorded: map[string]string{"notes.md": notes}, body: entries(entry("one", "engineering/specs/one.md", "", "notes.md:1-7")) + "excluded: []\n"}
+		if r := f.analyze(t); r.FormerIDs != nil {
+			t.Errorf("former IDs = %+v", r.FormerIDs)
+		}
+	})
+	t.Run("duplicate", func(t *testing.T) {
+		f := fixture{
+			recorded: map[string]string{"notes.md": notes},
+			body:     entries(alias("one", "engineering/specs/one.md", "[D1]"), alias("two", "engineering/specs/two.md", "[D1]")) + "excluded: []\n",
+		}
+		r := f.analyze(t)
+		if !slices.ContainsFunc(r.Findings, func(x Finding) bool { return x.Code == CodeAliasDuplicate }) {
+			t.Errorf("findings = %+v", r.Findings)
+		}
+	})
+	t.Run("reference layer skipped", func(t *testing.T) {
+		f := fixture{
+			recorded: map[string]string{"notes.md": notes},
+			body:     entries(alias("one", "engineering/specs/one.md", "[D1]")) + "excluded: []\n",
+		}
+		proj, root, m := f.setup(t)
+		for i := range proj.Config.Layers {
+			if proj.Config.Layers[i].Name == "reference" {
+				proj.Config.Layers[i] = project.Layer{Name: "reference", Skip: true}
+			}
+		}
+		r, err := Analyze(proj, root, m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(r.Findings, func(x Finding) bool { return x.Code == CodeAliasesSkipped }) || r.FormerIDs != nil {
+			t.Errorf("findings = %+v, former IDs = %+v", r.Findings, r.FormerIDs)
+		}
+	})
+	t.Run("target is the page", func(t *testing.T) {
+		f := fixture{
+			recorded: map[string]string{"notes.md": notes},
+			body:     entries(entry("one", "engineering/reference/former-ids.md", "", "notes.md:1-7")) + "excluded: []\n",
+		}
+		r := f.analyze(t)
+		if !slices.ContainsFunc(r.Findings, func(x Finding) bool { return x.Code == CodeTargetInvalid }) {
+			t.Errorf("findings = %+v", r.Findings)
+		}
+	})
+}

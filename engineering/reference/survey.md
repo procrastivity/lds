@@ -131,8 +131,8 @@ prints the first step that applies:
 | `check-changed` | A file has a disposition and `changed: true`. Check that the disposition still fits. |
 | `decide` | A file waits for a disposition. |
 | `init` | `.lds/config.yaml` does not exist. Run `lds init`. |
-| `shape-scan` | A `shape` or `move-other` file is not a source of the shape manifest. Run `lds shape scan`. |
-| `shape-next` | The shape manifest exists. Run `lds shape validate`. |
+| `shape-scan` | A `shape` or `move-other` file is not a source of the shape manifest, or a `move-other` file has no entry in it. Also a source of the manifest changed. Run `lds shape scan`. |
+| `shape-next` | The shape manifest exists, and its sources are current. The message names the next verb: `lds shape validate` for a finding or a missing source, `lds shape extract` for a page not written yet or a former-ID page that is out of date, or `lds shape close` when each page exists. |
 | `check` | `lds check` has error findings. |
 | `none` | Nothing to do. |
 

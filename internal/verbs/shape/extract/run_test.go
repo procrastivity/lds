@@ -591,3 +591,144 @@ func TestRun_OtherFolderOldUserReadme(t *testing.T) {
 	}
 	t.Fatal("no result for docs/README.md")
 }
+
+// aliased renders an entry with aliases.
+func aliased(id, to, aliases string, ranges ...string) string {
+	return strings.TrimSuffix(entry(id, to, "", ranges...), "\n") + "\n    aliases: " + aliases + "\n"
+}
+
+func TestRun_FormerIDs(t *testing.T) {
+	const page = "engineering/reference/former-ids.md"
+	proj := newProject(t, map[string]string{"a.md": "one\n", "b.md": "two\n"},
+		body(aliased("one", "engineering/specs/one.md", "[D1]", "a.md:1"), aliased("two", "engineering/specs/two.md", "[R8, R9]", "b.md:1")))
+	res := run(t, proj)
+	if res.FormerIDs == nil || res.FormerIDs.State != StateCreated || res.FormerIDs.Rows != 3 {
+		t.Fatalf("former IDs = %+v", res.FormerIDs)
+	}
+	text := read(t, proj.Root, page)
+	if strings.Count(text, "\n| ") != 5 { // the header, the rule and three rows
+		t.Errorf("page:\n%s", text)
+	}
+	if !strings.Contains(read(t, proj.Root, "engineering/reference/README.md"), "(former-ids.md)") {
+		t.Error("the reference README does not link the page")
+	}
+	// The page has no manifest entry.
+	if strings.Contains(read(t, proj.Root, ".lds/manifest.yaml"), "path: "+page) {
+		t.Error("the page has a manifest entry")
+	}
+
+	// A second run changes nothing.
+	if res = run(t, proj); res.Wrote() || res.FormerIDs.State != StateCurrent {
+		t.Errorf("second run: %+v", res)
+	}
+
+	// A new alias writes the page again, and the index stays.
+	m := read(t, proj.Root, shape.File)
+	write(t, proj.Root, shape.File, strings.Replace(m, "[D1]", "[D1, D2]", 1))
+	res = run(t, proj)
+	if res.FormerIDs.State != StateUpdated || res.FormerIDs.Rows != 4 || !res.Wrote() {
+		t.Fatalf("third run: %+v", res.FormerIDs)
+	}
+	if strings.Count(read(t, proj.Root, page), "\n| ") != 6 {
+		t.Errorf("page:\n%s", read(t, proj.Root, page))
+	}
+	if len(res.Readmes) != 0 {
+		t.Errorf("readmes = %+v", res.Readmes)
+	}
+}
+
+func TestRun_FormerIDsRefusesForeignPage(t *testing.T) {
+	proj := newProject(t, map[string]string{"a.md": "one\n"}, body(aliased("one", "engineering/specs/one.md", "[D1]", "a.md:1")))
+	write(t, proj.Root, "engineering/reference/former-ids.md", "# Mine\n")
+	_, _, err := Run(proj)
+	if codeOf(err) != CodeTargetExists {
+		t.Fatalf("err = %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(proj.Root, "engineering/specs/one.md")); statErr == nil {
+		t.Error("a page was written before the refusal")
+	}
+	if read(t, proj.Root, "engineering/reference/former-ids.md") != "# Mine\n" {
+		t.Error("the page changed")
+	}
+}
+
+const fidPage = "engineering/reference/former-ids.md"
+
+// oldRow is a row of an earlier route: its source is not in the manifest.
+const oldRow = "| `X1` | `old.md` | [old](../specs/old.md) |\n"
+
+func TestRun_FormerIDsKeepsRowsOfOtherSources(t *testing.T) {
+	proj := newProject(t, map[string]string{"a.md": "one\n"}, body(aliased("one", "engineering/specs/one.md", "[D1]", "a.md:1")))
+	write(t, proj.Root, fidPage, validate.FormerIDsTitle+"\n\n| Former ID | Source | Page |\n| --- | --- | --- |\n"+oldRow)
+	res := run(t, proj)
+	if res.FormerIDs.State != StateUpdated || res.FormerIDs.Rows != 2 {
+		t.Fatalf("former IDs = %+v", res.FormerIDs)
+	}
+	text := read(t, proj.Root, fidPage)
+	if i, j := strings.Index(text, "`X1`"), strings.Index(text, "`D1`"); i < 0 || j < 0 || i > j {
+		t.Errorf("the rows are not in the stable order:\n%s", text)
+	}
+	// A second run keeps the page.
+	if res = run(t, proj); res.Wrote() {
+		t.Errorf("second run wrote: %+v", res)
+	}
+
+	// Remove every alias: the rows of this manifest go, the others stay.
+	m := read(t, proj.Root, shape.File)
+	write(t, proj.Root, shape.File, strings.Replace(m, "    aliases: [D1]\n", "", 1))
+	res = run(t, proj)
+	if res.FormerIDs == nil || res.FormerIDs.State != StateUpdated || res.FormerIDs.Rows != 1 {
+		t.Fatalf("after removal: %+v", res.FormerIDs)
+	}
+	text = read(t, proj.Root, fidPage)
+	if strings.Contains(text, "`D1`") || !strings.Contains(text, oldRow) {
+		t.Errorf("page:\n%s", text)
+	}
+	// With nothing left to change, the page stays.
+	if res = run(t, proj); res.Wrote() {
+		t.Errorf("run after removal wrote: %+v", res)
+	}
+}
+
+func TestRun_FormerIDsAfterReshape(t *testing.T) {
+	proj := newProject(t, map[string]string{"a.md": "one\n"}, body(aliased("one", "engineering/specs/one.md", "[D1]", "a.md:1")))
+	run(t, proj)
+	// A reshape changes the page of the entry.
+	write(t, proj.Root, "engineering/specs/one.md", "one, reshaped\n")
+	// With no former-ID work, a changed page is still a refusal.
+	if _, _, err := Run(proj); codeOf(err) != CodeTargetExists {
+		t.Fatalf("err = %v", err)
+	}
+	// A new alias needs the page again: the run writes only that page.
+	m := read(t, proj.Root, shape.File)
+	write(t, proj.Root, shape.File, strings.Replace(m, "[D1]", "[D1, D2]", 1))
+	res := run(t, proj)
+	if res.FormerIDs.State != StateUpdated || !strings.Contains(read(t, proj.Root, fidPage), "`D2`") {
+		t.Fatalf("former IDs = %+v", res.FormerIDs)
+	}
+	if read(t, proj.Root, "engineering/specs/one.md") != "one, reshaped\n" {
+		t.Error("a changed page was written again")
+	}
+}
+
+// A hand-written page at an entry's target is a changed page. With
+// aliases, extract still writes the former-ID page, but it reports the
+// hand-written page as changed, and it warns.
+func TestRun_FormerIDsKeepsAHandWrittenTarget(t *testing.T) {
+	proj := newProject(t, map[string]string{"a.md": "one\n"}, body(aliased("one", "engineering/specs/existing.md", "[D1]", "a.md:1")))
+	write(t, proj.Root, "engineering/specs/existing.md", "# Mine\n")
+	res := run(t, proj)
+	if len(res.Targets) != 1 || res.Targets[0].State != StateChanged || res.Targets[0].SHA256 != templates.Hash([]byte("# Mine\n")) || res.Targets[0].Lines != 1 {
+		t.Fatalf("targets = %+v", res.Targets)
+	}
+	if read(t, proj.Root, "engineering/specs/existing.md") != "# Mine\n" {
+		t.Fatal("the page changed")
+	}
+	var out, errOut bytes.Buffer
+	if err := WriteText(&out, res); err != nil || !strings.Contains(out.String(), "kept engineering/specs/existing.md (changed)") {
+		t.Fatalf("text = %q, %v", out.String(), err)
+	}
+	if err := WriteWarnings(&errOut, res); err != nil || !strings.Contains(errOut.String(), "engineering/specs/existing.md") || !strings.Contains(errOut.String(), "lds shape close") {
+		t.Fatalf("warnings = %q, %v", errOut.String(), err)
+	}
+}

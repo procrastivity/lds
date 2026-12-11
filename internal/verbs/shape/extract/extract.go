@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -62,25 +63,45 @@ folder, as lds new does: only when the README still matches its manifest
 entry. A page in an other/ folder goes into the index of that folder,
 with its path below it. The first page creates that README, and the
 track README links the folder. A README that it cannot update stays as
-it is, with a warning on stderr; the run still exits 0. A folder with no README index, such as an
-appendices folder, gets no index update. Then it writes
+it is, with a warning on stderr; the run still exits 0. A folder with no
+README index, such as an appendices folder, gets no index update. Then it
+writes
 .lds/manifest.yaml once, with the new entries of the READMEs.
+
+When an entry has aliases, or the former-ID page has rows of the sources of the
+manifest, lds shape extract also writes the former-ID page,
+engineering/reference/former-ids.md, in the reference layer. The page has
+one table with the columns Former ID, Source and Page. It is a plain page: it
+has no template and no entry in .lds/manifest.yaml. Each run merges it by
+source. It writes one row for each alias of the manifest, in the order of the
+entries. It replaces the rows whose Source is a source of the manifest, and
+keeps every other row as it is, so that a second route keeps the rows of
+the first. A new page goes into the README index of the reference layer.
+A page that exists and does not start with the heading "# Former IDs" is
+refusal.target-exists. A changed page of an entry stays as it is. When only
+the former-ID page needs work, lds shape extract writes it and does not
+refuse the changed pages. It prints "kept <page> (changed)" for each such
+page, and a warning on stderr: check that each one holds the text of its
+source before lds shape close.
 
 lds shape extract never changes the shape manifest and never deletes a
 file. Review the pages and commit them. Then reshape the pages in a
 separate commit, so the extract commit holds only copied lines.
 
 The run prints one line for each entry: "created <page> (<n> lines)" or
-"current <page>". Then it prints "created <readme>" or "updated <readme>"
-for each README index that it created or updated. When it created no
-page, it prints "` + AlreadyCurrent + `".
+"current <page>". With aliases, it prints "created <page> (<n> rows)" or
+"updated <page> (<n> rows)" for the former-ID page. Then it prints
+"created <readme>" or "updated <readme>" for each README index that it
+created or updated. When it wrote no page, it prints "` + AlreadyCurrent + `".
 
 With --json, stdout is one JSON value. It holds the root, the targets
-(id, to, state: created or current, sha256, lines), the READMEs (path,
+(id, to, state: created, current or changed, sha256, lines; for a changed
+page, the sha256 and lines are those of the file), the READMEs (path,
 status: created, updated, current, kept-modified, kept-unmanaged,
 kept-base-unknown, missing or none, a warning, and the pages), and the
-status of .lds/manifest.yaml (updated or unchanged). With a finding,
-stdout is the JSON value of lds shape validate.`
+status of .lds/manifest.yaml (updated or unchanged). With aliases, it also
+holds formerIds (path, state: created, updated or current, rows). With a
+finding, stdout is the JSON value of lds shape validate.`
 }
 
 // Command constructs the `lds shape extract` verb.
@@ -146,22 +167,34 @@ func writeReport(w io.Writer, report *validate.Report, asJSON bool) error {
 // for each README index. It writes AlreadyCurrent when the run created
 // no page.
 func WriteText(w io.Writer, res *Result) error {
-	if !res.Created() {
+	if !res.Wrote() {
 		_, err := fmt.Fprintln(w, AlreadyCurrent)
 		return err
 	}
 	for _, t := range res.Targets {
 		var err error
-		if t.State == StateCreated {
+		switch t.State {
+		case StateChanged:
+			_, err = fmt.Fprintf(w, "kept %s (changed)\n", t.To)
+		case StateCreated:
 			unit := "lines"
 			if t.Lines == 1 {
 				unit = "line"
 			}
 			_, err = fmt.Fprintf(w, "created %s (%d %s)\n", t.To, t.Lines, unit)
-		} else {
+		default:
 			_, err = fmt.Fprintf(w, "current %s\n", t.To)
 		}
 		if err != nil {
+			return err
+		}
+	}
+	if f := res.FormerIDs; f != nil && f.State != StateCurrent {
+		unit := "rows"
+		if f.Rows == 1 {
+			unit = "row"
+		}
+		if _, err := fmt.Fprintf(w, "%s %s (%d %s)\n", f.State, f.Path, f.Rows, unit); err != nil {
 			return err
 		}
 	}
@@ -177,8 +210,21 @@ func WriteText(w io.Writer, res *Result) error {
 }
 
 // WriteWarnings writes each README warning as one
-// "lds: shape extract: <warning>" line.
+// "lds: shape extract: <warning>" line. It also writes one warning that
+// names the changed pages that the run kept.
 func WriteWarnings(w io.Writer, res *Result) error {
+	var kept []string
+	for _, t := range res.Targets {
+		if t.State == StateChanged {
+			kept = append(kept, t.To)
+		}
+	}
+	if len(kept) > 0 {
+		if _, err := fmt.Fprintf(w, "lds: %s: kept the changed %s %s: check that each page holds the text of its source before you run lds shape close\n",
+			verb, map[bool]string{true: "pages", false: "page"}[len(kept) > 1], strings.Join(kept, ", ")); err != nil {
+			return err
+		}
+	}
 	for _, r := range res.Readmes {
 		if r.Warning == "" {
 			continue

@@ -21,7 +21,8 @@ const verb = "shape close"
 const SchemaVersion = 1
 
 // CodeShapeOpen is the refusal for a shape manifest that is not ready to
-// close: it has a finding, or a target is pending.
+// close: it has a finding, a target is pending, or the former-ID page is
+// missing or out of date.
 const CodeShapeOpen = "refusal.shape-open"
 
 // Workspace values of a Result.
@@ -193,6 +194,20 @@ func refusal(report *validate.Report) error {
 		return ldserr.New(CodeShapeOpen, fmt.Sprintf(
 			"%s %s pending, and lds shape close deletes the sources only after each page exists; run lds shape extract first",
 			strings.Join(pending, ", "), be))
+	}
+	if f := report.FormerIDs; f != nil && f.State != validate.FormerIDsCurrent {
+		if f.State == validate.FormerIDsForeign {
+			return ldserr.New(CodeShapeOpen, fmt.Sprintf(
+				"%s exists, and it is not the page that lds shape extract writes from the aliases; move it, or remove the aliases from the shape manifest",
+				f.Path))
+		}
+		why := "does not hold the former IDs of the shape manifest"
+		if f.State == validate.FormerIDsMissing {
+			why = "does not exist, and the shape manifest has aliases"
+		}
+		return ldserr.New(CodeShapeOpen, fmt.Sprintf(
+			"%s %s, and lds shape close deletes the shape manifest, the only record of the aliases; run lds shape extract first",
+			f.Path, why))
 	}
 	return nil
 }

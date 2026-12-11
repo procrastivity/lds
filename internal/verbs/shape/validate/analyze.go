@@ -152,6 +152,11 @@ type Report struct {
 	// Targets are in the order of the manifest's entries: Targets[i] is
 	// the page of Entries[i].
 	Targets []Target `json:"targets"`
+	// FormerIDs is the former-ID page that lds shape extract writes, merged
+	// with the page on disk. It is nil when there is nothing to write: no
+	// entry has an alias and the page has no row of these sources, or the
+	// project skips the reference layer.
+	FormerIDs *FormerIDs `json:"-"`
 }
 
 // Errors is the number of error findings.
@@ -205,7 +210,7 @@ func Analyze(proj *project.Project, root *safefs.Root, m *shape.Manifest) (*Repo
 			Targets:       []Target{},
 		},
 	}
-	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.targets, a.titles, a.states}
+	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.targets, a.titles, a.states, a.formerIDs}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return nil, err
@@ -562,6 +567,9 @@ func (a *analysis) targetProblem(to string) (code, why string) {
 		return CodeTargetInvalid, fmt.Sprintf("the target %s is not a .md file; name a .md page", to)
 	case strings.EqualFold(base, scaffold.ReadmeName) && !a.movedReadme(to):
 		return CodeTargetInvalid, fmt.Sprintf("the target %s is a %s, which is the folder's index; name another page", to, scaffold.ReadmeName)
+	}
+	if fid, ok := FormerIDsPath(cfg); ok && path.Clean(to) == fid {
+		return CodeTargetInvalid, fmt.Sprintf("the target %s is the former-ID page, which lds shape extract writes from the aliases; name another page", to)
 	}
 	if _, isSource := a.m.Sources[to]; isSource {
 		return CodeTargetInvalid, fmt.Sprintf("the target %s is a source, and lds shape close deletes the sources; name a new page", to)

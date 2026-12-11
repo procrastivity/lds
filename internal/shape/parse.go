@@ -215,7 +215,7 @@ func (p parser) sources(v *yaml.Node, out map[string]Source) error {
 
 func (p parser) entry(v *yaml.Node, where string) (Entry, error) {
 	e := Entry{Line: v.Line}
-	known := []string{"id", "from", "to", "title", "confidence", "reason"}
+	known := []string{"id", "from", "to", "title", "confidence", "reason", "aliases"}
 	err := p.fields(v, where, known, func(key string, f *yaml.Node) error {
 		var err error
 		switch key {
@@ -234,6 +234,8 @@ func (p parser) entry(v *yaml.Node, where string) (Entry, error) {
 			}
 		case "reason":
 			e.Reason, err = p.reason(f, where+".reason")
+		case "aliases":
+			e.Aliases, err = p.aliases(f, where+".aliases")
 		}
 		return err
 	}, "id", "from", "to", "confidence", "reason")
@@ -364,4 +366,32 @@ func (p parser) title(v *yaml.Node, name string) (string, error) {
 		return "", p.fail(v, "%s must be one line with no control characters", name)
 	}
 	return s, nil
+}
+
+// aliases reads the former IDs of an entry: a list of at least one
+// one-line text with no "|" and no backtick, so that it fits a table cell.
+// An ID such as 12 is a YAML number, so a plain scalar of either type is
+// read by its text.
+func (p parser) aliases(v *yaml.Node, name string) ([]string, error) {
+	if v.Kind != yaml.SequenceNode || len(v.Content) == 0 {
+		return nil, p.fail(v, "%s must be a list of at least one former ID", name)
+	}
+	out := make([]string, 0, len(v.Content))
+	for i, n := range v.Content {
+		at := fmt.Sprintf("%s[%d]", name, i)
+		if n.Kind != yaml.ScalarNode || (n.Tag != "!!str" && n.Tag != "!!int") {
+			return nil, p.fail(n, "%s must be a string", at)
+		}
+		s := n.Value
+		switch {
+		case strings.TrimSpace(s) == "":
+			return nil, p.fail(n, "%s must not be blank", at)
+		case s != strings.TrimSpace(s):
+			return nil, p.fail(n, "%s must have no space at its ends", at)
+		case strings.ContainsFunc(s, unicode.IsControl) || strings.ContainsAny(s, "|`"):
+			return nil, p.fail(n, "%s must be one line with no control character, no | and no backtick", at)
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }

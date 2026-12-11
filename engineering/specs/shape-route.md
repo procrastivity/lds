@@ -117,8 +117,6 @@ folder stays, and the command writes a warning.
 
 ### Former IDs
 
-This part is planned and not built yet.
-
 A source can give its decisions or rules its own IDs, such as D12 or R8.
 Code, CI files and commit messages can cite those IDs. An entry records
 the former IDs of its page in `aliases`.
@@ -126,8 +124,38 @@ the former IDs of its page in `aliases`.
 - When at least one entry has `aliases`, `lds shape extract` writes
   `engineering/reference/former-ids.md`. The page has one table, with
   the columns Former ID, Source and Page, and one row for each alias.
+  The Source column lists the source files of the entry. The Page column
+  links the page of the entry.
+- The page is a plain page. It has no template, no history entry and no
+  entry in `.lds/manifest.yaml`. A new page goes into the README index of
+  the reference layer, as any extracted page does.
+- Each run of `lds shape extract` merges the page by source. It writes one
+  row for each alias of the shape manifest. It replaces the rows whose
+  Source is a source of this manifest, and it keeps every other row as it
+  is, in the same order. The rows of this manifest come last, in the
+  order of the entries. When the manifest has no alias left, its rows go
+  away and the other rows stay. After one route closes, a second route
+  keeps the rows of the first.
+- `lds shape extract` reads the existing page for the merge. It writes the
+  page only when the page is missing, or starts with the heading
+  `# Former IDs`. Any other page at that path is `refusal.target-exists`.
+- `lds shape extract` never writes a changed page of an entry. When only
+  the former-ID page needs work, it writes that page, and it does not
+  refuse the changed pages.
+  It reports each such page as `changed` (`kept <page> (changed)` in the
+  text output, with the hash of the file on disk in the JSON output). It
+  also writes a warning that names the pages. The warning tells the user
+  to check, before `lds shape close`, that each one holds its source text.
+- `lds shape close` refuses with `refusal.shape-open` when the page is
+  missing or out of date. The close deletes the manifest, and the manifest
+  is the only record of the aliases.
 - `lds shape validate` refuses `aliases` when the config skips the
-  reference layer.
+  reference layer (`shape.aliases-skipped`). It also refuses a former ID
+  that two entries give (`shape.alias-duplicate`), and an entry whose
+  `to` is the former-ID page.
+- An alias is one line of text. It has no `|` and no backtick, so that it
+  fits a table cell. The page writes each alias in a code span, so that
+  Markdown does not read it as a link or as emphasis.
 - The old citations stay as they are. The table maps each one to its new
   page. A later verb can rewrite the citations and then remove the table
   (see the [backlog](../implementation/backlog.md)).
@@ -152,7 +180,7 @@ entries:
     title: Use SQLite for local storage   # optional
     confidence: high            # review aid only
     reason: chooses between alternatives; expensive to reverse
-    aliases: [D12]              # optional, planned: the former IDs of this page
+    aliases: [D12]              # optional: the former IDs of this page
 excluded:
   - {file: notes/decisions.md, lines: 400-430, reason: "audit record, not a decision"}
 ```
@@ -202,10 +230,16 @@ first. A blank source line needs no range.
 
 ### With the survey
 
-The [survey](survey.md) gives each Markdown file a disposition. When the
-survey state exists, `lds shape scan` with no paths scans the `shape` and
-`move-other` files, and writes a whole-file entry into `other/` for each
-`move-other` file. That part is planned and not built yet.
+The [survey](survey.md) gives each Markdown file a disposition. Suppose
+the survey state exists. Then `lds shape scan` with no paths scans the
+`shape` and `move-other` files. It writes a whole-file entry into `other/`
+for each `move-other` file.
+
+The target follows the
+[target rule](survey.md#with-the-shape-route) of the survey, and the
+entry has the confidence `high`. An entry that a person or the skill
+wrote for the file stays. The scan adds no entry for a file that an entry
+or an exclusion names. A file with no line gets no entry.
 
 ### With the template manifest
 

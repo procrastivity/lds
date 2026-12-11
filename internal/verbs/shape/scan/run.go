@@ -123,6 +123,9 @@ type Result struct {
 	Sources []Source `json:"sources"`
 	// Skipped are sorted by path.
 	Skipped []Skipped `json:"skipped"`
+	// Entries are the whole-file entries that the run wrote from the
+	// survey, sorted by file.
+	Entries []Added `json:"entries"`
 }
 
 // Run scans the sources of opts into the shape manifest of proj (shape
@@ -154,9 +157,9 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 		return nil, err
 	}
 	recorded := map[string]shape.Source{}
+	m := &shape.Manifest{Version: shape.Version, Sources: recorded}
 	if present {
-		m, err := shape.Parse(filepath.Join(proj.Root, filepath.FromSlash(shape.File)), data)
-		if err != nil {
+		if m, err = shape.Parse(filepath.Join(proj.Root, filepath.FromSlash(shape.File)), data); err != nil {
 			return nil, err
 		}
 		recorded = m.Sources
@@ -171,14 +174,23 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 		removed[rel] = true
 	}
 
-	res := &Result{SchemaVersion: SchemaVersion, Root: proj.Root, Sources: []Source{}, Skipped: []Skipped{}}
+	res := &Result{SchemaVersion: SchemaVersion, Root: proj.Root, Sources: []Source{}, Skipped: []Skipped{}, Entries: []Added{}}
 	var files []string
+	var sv *surveyFiles
 	if len(named) > 0 {
 		if files, res.Skipped, err = collect(root, named); err != nil {
 			return nil, err
 		}
 	} else if len(opts.Remove) == 0 {
 		files = slices.Sorted(maps.Keys(recorded))
+		// With no path, the survey state adds its shape and move-other
+		// files to the recorded sources.
+		if sv, err = loadSurvey(root, proj.Config); err != nil {
+			return nil, err
+		}
+		if sv != nil {
+			files = slices.Compact(slices.Sorted(slices.Values(append(files, sv.scan...))))
+		}
 	}
 	for _, f := range files {
 		if removed[f] {
@@ -193,6 +205,10 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 			return nil, err
 		}
 		old, known := recorded[f]
+		if content == nil && !known {
+			// A survey file that is gone and was never recorded.
+			continue
+		}
 		if content == nil {
 			res.Sources = append(res.Sources, Source{Path: f, Status: StatusMissing, SHA256: old.SHA256, Lines: old.Lines})
 			continue
@@ -215,7 +231,15 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 	}
 	slices.SortFunc(res.Sources, func(a, b Source) int { return strings.Compare(a.Path, b.Path) })
 
-	res.Manifest, err = write(root, data, present, recorded, sources)
+	var entries []shape.Entry
+	if sv != nil {
+		entries = planEntries(proj.Config, m, sources, sv)
+		for _, e := range entries {
+			res.Entries = append(res.Entries, Added{ID: e.ID, File: e.From[0].File, To: e.To})
+		}
+	}
+
+	res.Manifest, err = write(root, data, present, recorded, sources, entries)
 	if err != nil {
 		return nil, err
 	}
@@ -224,13 +248,14 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 
 // write creates or replaces the shape manifest with sources, and returns
 // its status. data is the manifest's current bytes, and recorded its
-// current sources. It does not write when the manifest exists and its
-// sources are sources.
-func write(root *safefs.Root, data []byte, present bool, recorded, sources map[string]shape.Source) (string, error) {
+// current sources. entries are the whole-file entries to add. It does
+// not write when the manifest exists, its sources are sources, and there
+// is no entry to add.
+func write(root *safefs.Root, data []byte, present bool, recorded, sources map[string]shape.Source, entries []shape.Entry) (string, error) {
 	same := maps.EqualFunc(recorded, sources, func(a, b shape.Source) bool {
 		return a.SHA256 == b.SHA256 && a.Lines == b.Lines
 	})
-	if present && same {
+	if present && same && len(entries) == 0 {
 		return ManifestUnchanged, nil
 	}
 	var base []byte
@@ -240,6 +265,11 @@ func write(root *safefs.Root, data []byte, present bool, recorded, sources map[s
 	out, err := shape.WithSources(base, sources)
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", verb, err)
+	}
+	if len(entries) > 0 {
+		if out, err = shape.WithEntries(out, entries); err != nil {
+			return "", fmt.Errorf("%s: %w", verb, err)
+		}
 	}
 	if err := root.MkdirAll(shape.Dir); err != nil {
 		return "", scaffold.WriteError(verb, shape.Dir, err)

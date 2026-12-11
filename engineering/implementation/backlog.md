@@ -47,15 +47,30 @@ An `other/` folder can hold hundreds of handoff notes, and its README
 lists each one. Shorten a long index, for example with one line for each
 subfolder. The evaluation runs show how large the folders grow.
 
-## Shape from the survey, and former IDs
+## Follow a changed survey entry
 
-Two changes to the [shape route](../specs/shape-route.md):
+`lds shape scan` writes the whole-file entry of a `move-other` file once.
+The survey state can change later. The user can change the `track` of the
+file, or the source can grow, so that the `lines: 1-N` of the entry goes
+stale. Then the entry keeps its old target and range, and the scan does not
+change them. Decide how the scan finds such an entry, for example with the
+`reason` that it writes. Then it updates the entry or reports the
+difference.
 
-- `lds shape scan` with no paths reads the survey state. It scans the
-  `shape` and `move-other` files, and writes a whole-file entry into
-  `other/` for each `move-other` file.
-- The optional `aliases` field of an entry. `lds shape extract` writes
-  `engineering/reference/former-ids.md` from it.
+## Tell a reshaped page from a page that extract never wrote
+
+`lds shape close` cannot tell a reshaped page from a page that extract
+never wrote. Both are `changed`, and close accepts both. A hand-written page
+at an entry's target can then hide a source that no page ever received.
+Find a way to tell the two cases. For example, record the hash that
+extract wrote. Then make close refuse the second case.
+
+## Shorten a long former-ID table
+
+The former-ID table has one row for each alias. A project with many
+aliases gets the advisory finding `size.table` from `lds check` on
+`engineering/reference/former-ids.md`. Choose a way to keep the page short,
+for example one table for each source file.
 
 ## The setup mode and the skill router
 

@@ -105,3 +105,96 @@ func setSources(top, node *yaml.Node) {
 func pair(m *yaml.Node, key string, v *yaml.Node) {
 	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, v)
 }
+
+// WithEntries returns the manifest data with entries added at the end of
+// its entries list. data must be a valid manifest. The sources, the
+// exclusions, the existing entries and their comments stay, though the
+// layout may normalize. Each new entry is written with its id, from, to,
+// confidence, reason and aliases (title only when set).
+//
+// WithEntries reads its output back and fails when that does not hold the
+// old entries and the new ones.
+func WithEntries(data []byte, entries []Entry) ([]byte, error) {
+	p := parser{file: File}
+	doc, err := p.document(data)
+	if err != nil {
+		return nil, err
+	}
+	top := doc.Content[0]
+	if top.Kind != yaml.MappingNode {
+		return nil, p.fail(top, "the top level must be a mapping")
+	}
+	var list *yaml.Node
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		if top.Content[i].Value == "entries" {
+			list = top.Content[i+1]
+		}
+	}
+	if list == nil {
+		list = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		pair(top, "entries", list)
+	}
+	if list.Kind != yaml.SequenceNode {
+		return nil, p.fail(list, "entries must be a list")
+	}
+	before, err := Parse(File, data)
+	if err != nil {
+		return nil, err
+	}
+	list.Style = 0
+	for _, e := range entries {
+		list.Content = append(list.Content, entryNode(e))
+	}
+
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(doc); err != nil {
+		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
+	}
+	if err := enc.Close(); err != nil {
+		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
+	}
+	out := buf.Bytes()
+	back, err := Parse(File, out)
+	if err != nil {
+		return nil, fmt.Errorf("the encoded shape manifest does not parse: %w", err)
+	}
+	if len(back.Entries) != len(before.Entries)+len(entries) {
+		return nil, errors.New("the encoded shape manifest does not read back with its entries")
+	}
+	return out, nil
+}
+
+// entryNode builds the mapping of one entry.
+func entryNode(e Entry) *yaml.Node {
+	str := func(s string) *yaml.Node { return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s} }
+	n := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	pair(n, "id", str(e.ID))
+	from := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	for _, s := range e.From {
+		span := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
+		pair(span, "file", str(s.File))
+		lines := str(s.Lines.String())
+		if s.Lines.Start == s.Lines.End {
+			lines = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: s.Lines.String()}
+		}
+		pair(span, "lines", lines)
+		from.Content = append(from.Content, span)
+	}
+	pair(n, "from", from)
+	pair(n, "to", str(e.To))
+	if e.Title != "" {
+		pair(n, "title", str(e.Title))
+	}
+	pair(n, "confidence", str(e.Confidence))
+	pair(n, "reason", str(e.Reason))
+	if len(e.Aliases) > 0 {
+		list := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
+		for _, a := range e.Aliases {
+			list.Content = append(list.Content, str(a))
+		}
+		pair(n, "aliases", list)
+	}
+	return n
+}
