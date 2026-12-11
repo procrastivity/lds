@@ -50,7 +50,8 @@ cited, root-readme or doc waits for one. The other kinds have a default.
 
 The first run writes the state. A later run keeps each disposition, track
 and note, and compares each file with the state. It reports the new,
-changed and deleted files, a file whose kind changed, and marks a changed file with changed: true.
+changed and deleted files, and each file whose kind changed. It marks a
+changed file that has a disposition with changed: true.
 It warns when the git work tree has changes. Then it prints the next
 step. The first of these that applies:
 

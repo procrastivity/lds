@@ -115,9 +115,9 @@ runs before you decide.
 ## Decide whether: embed patterns for other languages
 
 Decide whether `lds survey` finds the embed patterns of languages other
-than Go. Today the citation search looks only for the path of a file as
-plain text. A runtime asset that a build tool loads by a pattern has
-no citation.
+than Go. Today the citation search finds a plain-text path and the
+`//go:embed` patterns of Go. A runtime asset that another language loads
+by a pattern has no citation.
 
 ## Keep the comments of the survey state
 
