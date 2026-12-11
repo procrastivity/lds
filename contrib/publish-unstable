@@ -232,7 +232,10 @@ PKG="${TAG_PREFIX}$(date -u +%Y%m%d%H%M)-${SHA:0:7}"
 echo "Version stamp: ${STAMP}"
 echo "Build: ${PKG}"
 
-make check VERSION="$STAMP"
+# Only the build takes the stamp. A VERSION on the make command line goes
+# to every child process through MAKEFLAGS, so `make check VERSION=...`
+# would reach the tests that run make themselves and override their stamp.
+make check
 make race
 make cross-compile VERSION="$STAMP" DIST="$DIST"
 # Same format as the release's SHA256SUMS.
