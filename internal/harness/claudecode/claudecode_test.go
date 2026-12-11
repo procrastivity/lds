@@ -14,7 +14,7 @@ import (
 
 // guides are the mode guides that the skill's router names (brief,
 // decision 6): the skill loads each one with `lds asset guide/<mode>.md`.
-var guides = []string{"guide/create.md", "guide/shape.md"}
+var guides = []string{"guide/create.md", "guide/shape.md", "guide/setup.md"}
 
 // TestGuides_ResolveEmbedded pins that each guide ships in the binary and
 // resolves through the asset chain with no project or user copy.

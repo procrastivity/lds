@@ -1,1 +1,1 @@
-Use when a project's documentation is set up, written, reshaped or checked with layered documentation (engineering/ and docs/), or when a project has a .lds/ folder.
+Use when a user asks to set up docs or write docs for a project, also when the project has no .lds/ folder, or when a project's documentation is written, reshaped or checked with layered documentation (engineering/ and docs/), or when a project has a .lds/ folder.

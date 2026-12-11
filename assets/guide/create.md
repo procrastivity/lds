@@ -36,6 +36,9 @@ what the page says.
    `lds new appendix <page> "<title>"`. Examples are a long code block, a
    long table or a full error catalog. An ADR never takes an appendix.
 9. Run `lds check`. Fix every error before you commit.
+10. Commit every file that `lds new` changes. It records the page in
+    `.lds/manifest.yaml` and can update a README index. Commit the
+    manifest with the page.
 
 ## Layers
 

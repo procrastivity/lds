@@ -65,33 +65,12 @@ aliases gets the advisory finding `size.table` from `lds check` on
 `engineering/reference/former-ids.md`. Choose a way to keep the page short,
 for example one table for each source file.
 
-## The setup mode and the skill router
+## A verb to set a survey disposition
 
-Write `assets/guide/setup.md`, and change the router in
-`assets/templates/skills/claude-code/judgment.md`:
-
-- The router starts the skill on "set up docs" and "write docs", also
-  when the project has no `.lds/`. It sends that request to the setup
-  mode.
-- The setup guide runs `lds survey`, sets the dispositions, and proposes
-  the init choices, the dispositions and the first pages in one message.
-  It runs `lds init` only after the user approves. Init fixes the config.
-- The setup guide asks the user about authority outside the repository,
-  about sensitive facts, and before it changes a file that cites a doc.
-  It never copies facts from repository metadata, such as remotes and
-  host names.
-
-Also add these rules to `assets/guide/shape.md`:
-
-- Work by section, not by file.
-- Keep a long journal as one whole file.
-- Fix the citations from code and config in the reshape commit.
-- Trim the root README, and never delete it.
-- Check the status line of a plan against the code.
-- Remove tracker tags from headings.
-
-Also add to `assets/guide/create.md`: commit `.lds/manifest.yaml` with the
-page, and use `--template` for another template of the same layer.
+The setup mode tells the agent to edit `disposition`, `track` and `note` in
+`.lds/survey/manifest.yaml` by hand. A verb, such as
+`lds survey set <path> <disposition>`, would check the values and keep the
+file format. Decide after the evaluation runs show whether hand edits fail.
 
 ## Evaluation runs on the test projects
 
