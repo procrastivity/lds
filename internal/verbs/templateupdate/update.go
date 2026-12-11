@@ -29,12 +29,22 @@ import (
 // Command constructs the template family and its update leaf.
 func Command(streams *iostreams.Streams) *cobra.Command {
 	parent := &cobra.Command{Use: "template", Short: "manage explicit template changes"}
-	var dryRun, force bool
+	var opts Options
+	var destinations []string
 	cmd := &cobra.Command{
 		Use: "update <page>...", Short: "update named rendered pages with recoverable replacements",
 		Long: `Apply the current version of each page's recorded template, using its
 recorded variables. Paths are relative to the current directory, or absolute
 within the project. Only manifest-recorded rendered pages are accepted.
+
+--template names one destination asset, such as templates/spec-rfc.md,
+for every named page. Cross-kind destinations are allowed without moving
+or renaming pages. Resolution uses project, user, share, then embedded
+copies of a shipped asset. Configuration never selects a destination.
+--migration reads version-1 YAML with per-page rename, remove and set
+operations. Its page keys are project-root-relative. Unspecified variables
+keep their values; missing and unused variables still refuse. No values
+come from the clock or environment. Neighboring files do not change.
 
 All targets must pass preflight before any writes. Modified pages show a
 diff and refuse without --force. Force replaces edits, without merging.
@@ -47,14 +57,28 @@ It can be combined with --force. No command prompts for confirmation.
 An I/O failure after application starts can leave partial results; the
 error reports actual page state and recovery locations.`,
 		Example: "  lds template update engineering/specs/example.md --dry-run\n  lds template update engineering/specs/example.md --force",
-		Args:    cobra.MinimumNArgs(1),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if err := cobra.MinimumNArgs(1)(cmd, args); err != nil {
+				return err
+			}
+			for _, dest := range destinations {
+				if dest == "" || (opts.Template != "" && opts.Template != dest) {
+					return fmt.Errorf("--template requires one nonempty destination per invocation")
+				}
+				opts.Template = dest
+			}
+			if cmd.Flags().Changed("migration") && opts.MigrationFile == "" {
+				return fmt.Errorf("--migration requires a filename")
+			}
+			return nil
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			flags := cliflags.FromContext(cmd.Context())
 			cwd, err := os.Getwd()
 			if err != nil {
 				return err
 			}
-			result, err := Run(cwd, flags.ProjectRoot, args, dryRun, force)
+			result, err := Run(cwd, flags.ProjectRoot, args, opts)
 			if err != nil {
 				return err
 			}
@@ -65,21 +89,33 @@ error reports actual page state and recovery locations.`,
 			return err
 		},
 	}
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show proposed changes without any writes")
-	cmd.Flags().BoolVar(&force, "force", false, "replace modified pages after saving recovery bundles")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "show proposed changes without any writes")
+	cmd.Flags().BoolVar(&opts.Force, "force", false, "replace modified pages after saving recovery bundles")
+	cmd.Flags().StringArrayVar(&destinations, "template", nil, "switch every named page to this templates/<asset> identity")
+	cmd.Flags().StringVar(&opts.MigrationFile, "migration", "", "read per-page variable operations from a version-1 YAML file")
 	surface.Annotate(cmd, surface.Plumbing)
 	parent.AddCommand(cmd)
 	return parent
 }
 
+// Options selects preview, replacement, a destination and variable migration.
+type Options struct {
+	DryRun, Force bool
+	Template      string
+	MigrationFile string
+}
+
 // Page reports one target's outcome and current-to-proposed diff.
 type Page struct {
-	Path     string `json:"path"`
-	Status   string `json:"status"`
-	Reason   string `json:"reason,omitempty"`
-	Diff     string `json:"diff,omitempty"`
-	Recovery string `json:"recovery,omitempty"`
-	Manifest string `json:"manifest,omitempty"`
+	Path      string         `json:"path"`
+	Status    string         `json:"status"`
+	Reason    string         `json:"reason,omitempty"`
+	Diff      string         `json:"diff,omitempty"`
+	Recovery  string         `json:"recovery,omitempty"`
+	Manifest  string         `json:"manifest,omitempty"`
+	Before    *project.Entry `json:"before,omitempty"`
+	After     *project.Entry `json:"after,omitempty"`
+	Migration *Operations    `json:"migration,omitempty"`
 }
 
 // Result describes the whole batch. Refusals include the report in the
@@ -101,6 +137,19 @@ func (r *Result) text() string {
 			fmt.Fprintf(&b, " (%s)", p.Reason)
 		}
 		b.WriteByte('\n')
+		for _, state := range []struct {
+			name  string
+			entry *project.Entry
+		}{{"before", p.Before}, {"after", p.After}} {
+			if state.entry != nil {
+				data, _ := json.Marshal(state.entry)
+				fmt.Fprintf(&b, "%s: %s\n", state.name, data)
+			}
+		}
+		if p.Migration != nil {
+			data, _ := json.Marshal(p.Migration)
+			fmt.Fprintf(&b, "migration: %s\n", data)
+		}
 		if p.Recovery != "" {
 			fmt.Fprintf(&b, "recovery: %s\n", p.Recovery)
 		}
@@ -120,7 +169,7 @@ type change struct {
 
 // Run checks a batch without writes, then retains recovery data and applies
 // it. Each page replacement is atomic, but the batch is not a transaction.
-func Run(cwd, override string, names []string, dryRun, force bool) (*Result, error) {
+func Run(cwd, override string, names []string, opts Options) (*Result, error) {
 	dir, err := project.FindRoot(cwd, override)
 	if err != nil {
 		return nil, err
@@ -141,7 +190,11 @@ func Run(cwd, override string, names []string, dryRun, force bool) (*Result, err
 	for _, e := range m.Files {
 		entries[e.Path] = e
 	}
-	r := &Result{SchemaVersion: 1, Root: dir, DryRun: dryRun, Manifest: "unchanged", Pages: []Page{}}
+	migration, err := loadMigration(cwd, opts.MigrationFile)
+	if err != nil {
+		return nil, ldserr.New("validation.template-migration", err.Error())
+	}
+	r := &Result{SchemaVersion: 1, Root: dir, DryRun: opts.DryRun, Manifest: "unchanged", Pages: []Page{}}
 	changes := make([]change, 0, len(names))
 	seen := map[string]bool{}
 	refused := false
@@ -153,8 +206,20 @@ func Run(cwd, override string, names []string, dryRun, force bool) (*Result, err
 		seen[rel] = true
 		p := Page{Path: rel, Status: "refused"}
 		var c change
+		ops, hasOps := migration[rel]
+		if hasOps {
+			p.Migration = &ops
+		}
 		if err == nil {
-			c, err = planPage(root, entries, rel, force)
+			c, err = planPage(root, entries, rel, opts, ops)
+		}
+		if opts.Template != "" || opts.MigrationFile != "" {
+			if c.before.Path != "" {
+				p.Before = &c.before
+			}
+			if c.after.Path != "" {
+				p.After = &c.after
+			}
 		}
 		if err != nil {
 			p.Reason = err.Error()
@@ -165,16 +230,22 @@ func Run(cwd, override string, names []string, dryRun, force bool) (*Result, err
 				p.Status = "current"
 			}
 		}
-		if c.after.Path != "" {
+		if c.after.Rendered != "" {
 			p.Diff = diff(rel, c.ours, c.theirs)
 		}
 		r.Pages = append(r.Pages, p)
 		changes = append(changes, c)
 	}
+	for _, rel := range sortedKeys(migration) {
+		if !seen[rel] {
+			r.Pages = append(r.Pages, Page{Path: rel, Status: "refused", Reason: "migration entry is not an explicitly named target"})
+			refused = true
+		}
+	}
 	if refused {
 		return nil, ldserr.New("refusal.template-update", "batch refused; nothing changed\n"+r.text())
 	}
-	if dryRun {
+	if opts.DryRun {
 		return r, nil
 	}
 	if err := unchanged(root, project.ManifestFile, manifestBytes); err != nil {
@@ -236,7 +307,7 @@ func targetPath(cwd, root, name string) (string, error) {
 	return rel, nil
 }
 
-func planPage(root *safefs.Root, entries map[string]project.Entry, rel string, force bool) (change, error) {
+func planPage(root *safefs.Root, entries map[string]project.Entry, rel string, opts Options, ops Operations) (change, error) {
 	var c change
 	e, ok := entries[rel]
 	if !ok || !strings.HasPrefix(e.Asset, "templates/") {
@@ -256,13 +327,13 @@ func planPage(root *safefs.Root, entries map[string]project.Entry, rel string, f
 	if err != nil {
 		return c, fmt.Errorf("cannot recover base: %w", err)
 	}
-	resolved, err := assetverb.Resolve(root.Path(), e.Asset)
-	if err != nil {
-		return c, err
-	}
-	c.newTemplate = resolved.Bytes()
-	if !ok && templates.Hash(c.newTemplate) == sha {
-		c.oldTemplate, ok = c.newTemplate, true
+	if !ok {
+		// Legacy recovery uses the original identity, not the destination.
+		// A retained base needs no live original asset.
+		live, err := assetverb.Resolve(root.Path(), e.Asset)
+		if err == nil && templates.Hash(live.Bytes()) == sha {
+			c.oldTemplate, ok = live.Bytes(), true
+		}
 	}
 	if !ok {
 		return c, fmt.Errorf("original template base is missing")
@@ -274,28 +345,43 @@ func planPage(root *safefs.Root, entries map[string]project.Entry, rel string, f
 	if project.HashPrefix+templates.Hash(c.base) != e.Rendered {
 		return c, fmt.Errorf("recovered base does not match the recorded rendered hash")
 	}
-	// A README index variable is a value that lds computes from the
-	// folders, so the update computes it again, and fills one that the
-	// recorded entry lacks, such as {{other}} in an older user README.
-	vars, err := indexVars(root, c.newTemplate, e)
+	destination := e.Asset
+	if opts.Template != "" {
+		destination = opts.Template
+	}
+	if !strings.HasPrefix(destination, "templates/") {
+		return c, fmt.Errorf("destination must be an asset identity below templates/")
+	}
+	resolved, err := assetverb.Resolve(root.Path(), destination)
 	if err != nil {
 		return c, err
 	}
-	c.theirs, err = templates.Render(c.newTemplate, vars)
+	c.newTemplate = resolved.Bytes()
+	c.after = e
+	c.after.Asset = destination
+	c.after.Source = resolved.Source.String()
+	c.after.Template = project.HashPrefix + templates.Hash(c.newTemplate)
+	c.after.Rendered = ""
+	c.after.Vars, err = ops.apply(e.Vars)
+	if err == nil && opts.Template == "" && opts.MigrationFile == "" {
+		// Plain updates refresh computed README indexes. Explicit switching
+		// and migration keep recorded values unless an operation changes them.
+		c.after.Vars, err = indexVars(root, c.newTemplate, e)
+	}
 	if err != nil {
 		return c, err
 	}
+	c.theirs, err = templates.Render(c.newTemplate, c.after.Vars)
+	if err != nil {
+		return c, err
+	}
+	c.after.Rendered = project.HashPrefix + templates.Hash(c.theirs)
 	// A corrupt existing destination for the new raw base is a predictable
 	// refusal, not a retention failure to discover after writing bundles.
 	if _, _, err := templates.LoadBase(root, project.BasesDir, templates.Hash(c.newTemplate)); err != nil {
 		return c, fmt.Errorf("cannot retain proposed template base: %w", err)
 	}
-	c.after = e
-	c.after.Vars = vars
-	c.after.Source = resolved.Source.String()
-	c.after.Template = project.HashPrefix + templates.Hash(c.newTemplate)
-	c.after.Rendered = project.HashPrefix + templates.Hash(c.theirs)
-	if project.HashPrefix+templates.Hash(c.ours) != e.Rendered && !force {
+	if project.HashPrefix+templates.Hash(c.ours) != e.Rendered && !opts.Force {
 		return c, fmt.Errorf("modified; use --force to replace edits after saving recovery data")
 	}
 	return c, nil

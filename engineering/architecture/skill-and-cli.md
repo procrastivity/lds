@@ -61,8 +61,10 @@ surface.
   ([export and recovery](../specs/asset-export.md),
   [ADR-0006](../decisions/0006-retain-override-bases.md)).
 - `template update <page>...`: apply the current version of each named
-  page's recorded template. Preview with `--dry-run`, retain recovery
-  bundles before replacement, and refuse edited pages without `--force`
+  page's recorded template. Select one destination with `--template`, or
+  supply per-page variable operations with `--migration`. Preview with
+  `--dry-run`, retain recovery bundles before replacement, and refuse
+  edited pages without `--force`
   ([template update](../specs/template-update.md)). A three-way merge
   is the stretch goal
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md)).

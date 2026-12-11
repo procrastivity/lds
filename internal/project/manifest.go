@@ -44,19 +44,19 @@ type Manifest struct {
 // Entry is one rendered file or raw export.
 type Entry struct {
 	// Path is the file, relative to the project root.
-	Path string `yaml:"path"`
+	Path string `yaml:"path" json:"path"`
 	// Asset is the template's asset name, such as
 	// templates/readme-decisions.md.
-	Asset string `yaml:"asset"`
+	Asset string `yaml:"asset" json:"asset"`
 	// Source is the link of the asset chain that gave the template:
 	// embedded, default, override or project.
-	Source string `yaml:"source"`
+	Source string `yaml:"source" json:"source"`
 	// Template is "sha256:<hex>" of the template bytes.
-	Template string `yaml:"template"`
+	Template string `yaml:"template" json:"template"`
 	// Vars holds the value of every variable of the template.
-	Vars map[string]string `yaml:"vars"`
+	Vars map[string]string `yaml:"vars" json:"vars"`
 	// Rendered is "sha256:<hex>" of the file as lds wrote it.
-	Rendered string `yaml:"rendered"`
+	Rendered string `yaml:"rendered" json:"rendered"`
 }
 
 var (
