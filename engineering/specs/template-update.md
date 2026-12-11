@@ -12,8 +12,9 @@ and [ADR-0006](../decisions/0006-retain-override-bases.md). The
 [command reference](../reference/template-update.md) gives usage and
 manual recovery instructions.
 
-The first version updates recorded template identities only. It does
-not switch templates, update raw exported assets or guides, merge edits,
+Updates use recorded template identities and variables by default.
+Explicit options can switch template identities and migrate variables.
+The command does not update raw exported assets or guides, merge edits,
 restore bundles automatically, or collect retained data.
 
 The draft follow-ups specify [opt-in merging](template-merge.md),
@@ -33,16 +34,16 @@ They describe future work, not commands available in this version.
    then retained bases, then a matching live template for legacy entries.
    A corrupt retained base never falls through to another source.
 4. Render the base with recorded variables. Its hash must equal the
-   entry's rendered hash. Resolve the recorded asset's current version
-   through the normal asset chain and render it with the same variables.
+   entry's rendered hash. Resolve the selected asset through the normal
+   asset chain. Render it with the proposed variables.
 5. Compare the current page with its recorded rendered hash. Refuse an
    edited page without force, and show its current-to-proposed diff.
 6. Report all targets. If any refuses, write nothing. A successful
    dry run also writes nothing, including no new recovery directories.
 
 A README index variable is a value that lds computes from the folders.
-When the update names a README, it computes each index variable of the new
-template again, instead of using the recorded value: `{{index}}`, the
+When a plain update names a README, it computes each index variable of the
+new template again, instead of using the recorded value: `{{index}}`, the
 `{{getting_started}}` to `{{explanation}}` lists, `{{layers}}` and
 `{{other}}`. It fills a variable that the recorded entry lacks, such as
 `{{other}}` in a user README from an older template. The base render still
@@ -52,14 +53,65 @@ other recorded variables stay, such as `{{engineering}}`, title and date.
 This recompute also refreshes a stale index when the template has not
 changed. The base render has the recorded text, and the proposed render has
 the current index, so the page shows `would-update`, not `current`.
+Explicit `--template` or `--migration` disables this recompute. Those
+invocations use recorded values plus explicit variable operations, including
+for README indexes. They do not infer missing values from the folders.
 
 Template selection does not consult the layer's current config choice.
+Without `--template`, each page uses its recorded asset identity.
+`--template <asset>` selects one explicit destination for every target.
+The value is a canonical asset identity such as `templates/spec-rfc.md`.
+Only shipped names resolve, including installed-share additions. Project
+and user overrides can replace those names, but cannot introduce names.
+The resolver uses project, user, share, then embedded copies.
+
+Cross-kind destinations are allowed, including a different template file
+extension. Switching does not rename or move a page, change its extension,
+or update configuration. A structural mismatch can produce check findings.
+Different destinations require separate invocations and preflight batches.
+
 The existing strict renderer refuses both missing and unused variables.
 It does not take new values from the clock or environment.
 
-An entry with the same template, source, variables and rendered bytes
+An entry with the same asset, template, source, variables and rendered bytes
 is current. Current pages create no bundles or manifest writes. A source
-or template change can update provenance even when output bytes match.
+or provenance change can require recovery even when output bytes match.
+
+### Migration changes variables explicitly per page
+
+`--migration <file>` reads one version-1 YAML document. Its `pages` mapping
+uses clean project-root-relative paths. The filename follows the current
+directory. Page arguments still select the targets. A migration entry
+outside that target set refuses the batch. Duplicate keys and unknown
+fields are invalid input. Pages without operations keep recorded values.
+
+Each page can have `rename`, `remove` and `set` operations:
+
+- `rename` maps original names to new names and preserves their values.
+- `remove` lists recorded names to remove explicitly.
+- `set` maps names to literal string values, for additions or replacements.
+- Unmentioned names retain their recorded values.
+
+Read all rename values from the original map. Remove all rename sources
+and explicit removals, then insert rename destinations and supplied values.
+This makes swaps independent of operation order. A rename consumes its
+source and needs no separate removal. Removed values stay in recovery.
+
+Missing sources, duplicate removals, duplicate rename destinations and
+destinations that collide with unconsumed names refuse. A name cannot be
+removed and renamed as a source, removed and set, or renamed into and set.
+All final variable names must match the destination template exactly.
+Unused variables require explicit removal. Force does not waive this rule.
+
+Values and operation names must be YAML strings. Empty and multiline
+values are supported. Quote numeric-looking values. No substitutions occur
+inside supplied values. Explicit changes to title, date, ADR number and
+parent values do not change paths, indexes, parents or neighboring pages.
+
+Migration works with or without switching. One switching destination still
+applies to every page, while each page has its own variable operations.
+Migration files are inputs, not resumable operation journals. A repeated
+rename or removal can refuse after its source has been consumed.
 
 ### Recovery completes before the first replacement
 
@@ -89,8 +141,9 @@ Git remains the review boundary and no clean worktree is required.
 
 The project manifest retains its existing fields: `path`, `asset`,
 `source`, `template`, `vars` and `rendered`. An updated entry keeps its
-path, asset and variables. It records the newly resolved source, raw
-template hash and rendered hash.
+path. It records the selected asset, source, raw template hash, proposed
+variables and rendered hash. Original entries in recovery retain their
+original identities and variables.
 
 A batch uses a random 128-bit directory identifier. Each changed target
 gets a numbered directory under `.lds/updates/<id>/`. Its five files are
@@ -104,9 +157,14 @@ command and have no automatic cleanup policy.
 
 ## Error Handling
 
+Unreadable or malformed migration input returns `validation.template-migration`
+with exit 1. Invalid flags, including different destination selectors in
+one invocation, remain usage errors with exit 2.
+
 Preflight returns `refusal.template-update` if any page is ineligible.
 This includes modified files without force, missing or corrupt bases,
-incompatible variables, unmanaged files, raw exports and unsafe paths.
+incompatible variables, conflicting operations, unnamed migration targets,
+unmanaged files, raw exports and unsafe paths.
 Force does not bypass these checks except the modified-file refusal.
 
 An observed change before retention returns `refusal.update-conflict`.
@@ -144,8 +202,11 @@ They also check mixed batches, invalid bases and targets, variable
 incompatibility, current-page no-ops and page permission preservation.
 Filesystem permission fixtures exercise recovery, page and manifest write
 failures, including a successful first page followed by a failed second.
+Switching tests cover all resolver scopes and equal-byte identity changes.
+Migration tests cover distinct per-page operations, swaps, literal values,
+exact old/new recovery and input or operation refusal without writes.
 
 ## Open Questions
 
-None for this first version. Template switching, automatic three-way
-merging and automatic recovery or cleanup remain separate work.
+None for switching and variable migration. Automatic three-way merging
+and automatic recovery or cleanup remain separate work.
