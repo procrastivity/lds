@@ -29,15 +29,20 @@ files:
     source: embedded
     template: sha256:3dff1d44a8dbcb62da5e610379ba76e4ae868e3bd4ca20887d0ec198b5e9af9d
     vars:
-      index: No pages yet.
-    rendered: sha256:4352130e6b292f728e8cd2e938ccb34edc15e8a0f8eed488eb438b51c00b5c97
+      index: '- [The skill and the CLI](skill-and-cli.md)'
+    rendered: sha256:e81b2bcb15b3bb12ad2e84adae44be2991bf05f75b94fd9b3fd16d41cc13e119
   - path: engineering/decisions/README.md
     asset: templates/readme-decisions.md
     source: embedded
     template: sha256:873d4c54ac67f07317a6e2e94e9de5fcda54c4b2f4e204a09eddeb09dfd071d3
     vars:
-      index: '- [ADR-0001: Restart LDS in a new repository, with judgment in a skill and mechanics in the CLI](0001-restart-lds.md)'
-    rendered: sha256:50f2d9441cb9f6268fc445a70265ac8fb2b5d369e32c65cc6989a2333c8bfaac
+      index: |-
+        - [ADR-0001: Restart LDS in a new repository, with judgment in a skill and mechanics in the CLI](0001-restart-lds.md)
+        - [ADR-0002: Embedded templates, a checked-in project folder and a template manifest](0002-embedded-templates-and-manifest.md)
+        - [ADR-0003: Find the project root by walking up to .lds/](0003-walk-up-project-root.md)
+        - [ADR-0004: Shape existing docs through a reviewed manifest and a mechanical extract](0004-reviewed-manifest-and-mechanical-extract.md)
+        - [ADR-0005: One projected skill loads its guides, with no copies in projects](0005-one-skill-no-project-copies.md)
+    rendered: sha256:508a6a73d986aee5a83cfd6a636a9a8d8709aee98cf4fc8cee8bc8079b55ba18
   - path: engineering/implementation/README.md
     asset: templates/readme-implementation.md
     source: embedded
@@ -45,20 +50,28 @@ files:
     vars:
       index: |-
         - [Backlog](backlog.md)
+        - [lds documents itself](dogfood.md)
         - [LDS first steps: plan](first-steps-plan.md)
         - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
+        - [Methodology sources](methodology-sources.md)
         - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
-        - [LDS restart brief](restart-brief.md)
+        - [Retire the old pieces](old-pieces.md)
         - [LDS next steps: the shape route — plan](shape-plan.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:575d1d65df5a25bc956cf9a01929152921886f4a903bf3e2dbdc751c97043849
+    rendered: sha256:f65b2be4a61606769f9d3ec08d7b946ed05a6bcd3a61cd7504adf66a25f3ee46
   - path: engineering/product/README.md
     asset: templates/readme-product.md
     source: embedded
     template: sha256:7c929b09e256692f06ecce2edfb3409eb5dab53c9b5b58e7672cdc03ae6b457a
     vars:
-      index: '- [Vision](vision.md)'
-    rendered: sha256:7e2c51a370a4b9bbb29cfaade12a84c46e120e66eda858f1a9988adffb272c64
+      index: |-
+        - [Comparison with lds-old and the old build](comparison.md)
+        - [The layers and their authority](layers.md)
+        - [Roadmap](roadmap.md)
+        - [The fresh and shape routes](routes.md)
+        - [Scope](scope.md)
+        - [Vision](vision.md)
+    rendered: sha256:04f9fb749d087a6dd7d70c8b6f60017e667cef1b7406ba9b08b51063a63da0eb
   - path: engineering/reference/README.md
     asset: templates/readme-reference.md
     source: embedded
@@ -71,5 +84,7 @@ files:
     source: embedded
     template: sha256:f0cbb7a2cfaff1b493b0111843cd7c54efadeea961f87b2240016780cbde9797
     vars:
-      index: No pages yet.
-    rendered: sha256:e40130993693a3008344fd71c8ac7d6f210de9516f34f857470eebe7fad6e36e
+      index: |-
+        - [Appendices](appendices.md)
+        - [The shape route](shape-route.md)
+    rendered: sha256:d0f0a6fe295e35144df039b47ef00732a226484100fb67b1c72d03c47e46334b

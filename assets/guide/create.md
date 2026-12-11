@@ -8,7 +8,8 @@ what the page says.
 
 1. Classify the fact. Find the one layer where it belongs (see the
    table below). Each fact has one canonical place. Other pages link to
-   that place, and they do not copy the fact.
+   that place, and they do not copy the fact. For a choice, apply the
+   ADR test below.
 2. Look for conflicts. Read the pages that already cover the topic, in
    the authority order below.
    - When the new fact conflicts with a higher page, stop and ask the
@@ -40,7 +41,7 @@ what the page says.
 
 | Folder | What it holds |
 | --- | --- |
-| `decisions` | Why the project made a choice: one ADR for each decision |
+| `decisions` | Choices that pass the ADR test: one ADR for each choice |
 | `product` | The goals, the users, the concepts and the scope |
 | `architecture` | The parts of the system and how they connect |
 | `specs` | How a feature works: states, flows, schemas, edge cases |
@@ -52,6 +53,26 @@ The user track is for the readers of the product. Its folders are
 `getting-started` (tutorials), `guides` (how-to), `reference` and
 `explanation`. A user page shows engineering facts in a form for
 readers. It never holds the only copy of a fact.
+
+## Is it an ADR?
+
+Not every choice is an ADR. Write an ADR only when at least one of
+these is true:
+
+- The choice is expensive to reverse. For example, a change would make
+  each project migrate its files or data.
+- The choice sets a rule that other pages or code must obey.
+- The choice breaks from a norm, a standard or a contract.
+- A later reader will question the choice, and needs the options and
+  the reasons to see why.
+
+Two or more options are not enough. When a choice fails the test, write
+it on the page for its subject: a spec, a product page, the roadmap or
+an implementation page. Give the reason in one line, such as "We use X,
+not Y, because …". Such a choice can change without a new ADR.
+
+A heading such as "Decisions" or "Decided", or the words "we decided",
+does not make an ADR. Apply the test to each choice.
 
 ## Authority order
 

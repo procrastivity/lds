@@ -72,6 +72,6 @@ lds is documented with LDS from its first documents commit.
 - This repository is the first test case. `check` runs in CI on lds's own
   docs when it exists, and `lds init` must report "already current" on
   this repository when `init` exists.
-- The [restart brief](../implementation/restart-brief.md) holds the
+- The restart brief holds the
   decisions that are not yet ADRs. The shape route's first fixture is that
   brief. Shaping it produces ADRs 0002 onward and retires the brief.

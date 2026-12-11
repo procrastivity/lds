@@ -16,8 +16,10 @@ Then add pages with `lds asset guide/create.md` instead.
    or a folder. lds writes `.lds/shape/manifest.yaml`. Never edit its
    `sources` by hand.
 2. Read each source. Draft `entries` and `excluded` in the manifest.
-   Use the layer table and the authority order in
-   `lds asset guide/create.md`. Give each fact one page.
+   Use the layer table, the ADR test and the authority order in
+   `lds asset guide/create.md`. Give each fact one page. A source
+   heading such as "Decisions" does not make an ADR. Apply the ADR test
+   to each item under it.
 3. Run `lds shape validate`. Fix each finding, and run it again until
    it reports none.
 4. Stop. The user reviews the manifest in the git diff and commits it.
@@ -46,7 +48,7 @@ entries:
     to: engineering/decisions/0007-use-sqlite.md
     title: Use SQLite for local storage
     confidence: high
-    reason: "chooses between options, hard to reverse"
+    reason: "expensive to reverse: the stored data must migrate"
   - id: glossary
     from:
       - {file: notes/decisions.md, lines: 50-80}
