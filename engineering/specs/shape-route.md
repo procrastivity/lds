@@ -58,6 +58,9 @@ deletes that source.
 - The skill fixes the links in the reshape commit.
 - `lds shape close` warns about each page that still links to a deleted
   source.
+- `lds shape close` also warns about each line that names a deleted
+  source path in plain text or in a code span (see
+  [Mentions of a closed source](#mentions-of-a-closed-source)).
 
 This keeps the extract a pure copy with exact parity. A link to a heading
 in another source would need a map from headings to entries.
@@ -137,6 +140,35 @@ the close-out does not renumber.
 `lds shape close` removes `.lds/shape/` only when the folder is empty
 after it deletes the manifest. When the folder holds other files, the
 folder stays, and the command writes a warning.
+
+### Mentions of a closed source
+
+A Markdown link is not the only way to point to a source. A page, a page
+below `other/`, a code comment, a script or a config file can name the
+path of a source in plain text or in a code span. After the close, such a
+line points to a file that does not exist, and `lds check` cannot see it.
+
+`lds shape close` reports these lines, as advisory warnings. It does not
+refuse, because the sources are already in the pages and the fix is a text
+edit that the skill does after the close.
+
+- It reads each file that git lists, tracked or untracked and not ignored.
+  Outside a git work tree it reads each file below the root, except the
+  folders that start with `.`, `vendor` and `node_modules`. It skips
+  `.lds/`, a file with a NUL byte, and a file over 2 MiB.
+- A line counts when it names the path of a deleted source as a token, with
+  the same boundary rules as the [survey](survey.md#citations): a path from
+  the root, or a path from the folder of the file when the source was below
+  that folder.
+- A line that a link warning already reports gets no second warning.
+- Each warning has the form `<file>:<line>: names deleted <source>`. The JSON
+  output lists them as `mentions`, with `file`, `line` and `source`.
+
+`lds check` does not report them. After the close, the manifest that names
+the deleted sources is gone. So `check` cannot tell a mention of a deleted
+source from a path that was never a source. A check of code-span
+paths that do not exist is a possible later work (see the
+[backlog](../implementation/backlog.md)).
 
 ### Former IDs
 

@@ -6,6 +6,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/procrastivity/lds/internal/pathtext"
 )
 
 // needle is a text that cites Markdown files: the path of a file as the
@@ -173,27 +175,12 @@ func candidates(line []byte, set *needleSet, inTest bool) []string {
 				if !inTest && namesBase(line, n.text) {
 					addAll(n.paths)
 				}
-			} else if namesPath(line, n.text) {
+			} else if pathtext.Names(line, n.text) {
 				addAll(n.paths)
 			}
 		}
 	}
 	return found
-}
-
-func namesPath(line []byte, p string) bool {
-	needle := []byte(p)
-	for from := 0; ; {
-		i := bytes.Index(line[from:], needle)
-		if i < 0 {
-			return false
-		}
-		i += from
-		if startBoundary(line, i) && endBoundary(line, i+len(needle)) {
-			return true
-		}
-		from = i + 1
-	}
 }
 
 // namesBase reports whether line holds the base name b as a token: the
@@ -208,8 +195,8 @@ func namesBase(line []byte, b string) bool {
 			return false
 		}
 		i += from
-		before := i == 0 || (!alnum(line[i-1]) && line[i-1] != '_' && line[i-1] != '-' && line[i-1] != '.')
-		if before && endBoundary(line, i+len(needle)) {
+		before := i == 0 || (!pathtext.Alnum(line[i-1]) && line[i-1] != '_' && line[i-1] != '-' && line[i-1] != '.')
+		if before && pathtext.EndBoundary(line, i+len(needle)) {
 			return true
 		}
 		from = i + 1
@@ -232,52 +219,18 @@ func namesFolder(line []byte, d string) bool {
 		}
 		i += from
 		j := i + len(needle)
-		if startBoundary(line, i) {
+		if pathtext.StartBoundary(line, i) {
 			if j < len(line) && line[j] == '/' {
 				rest := line[j+1:]
-				if len(rest) == 0 || bytes.HasPrefix(rest, []byte("**")) || (!pathChar(rest[0]) && rest[0] != '*') {
+				if len(rest) == 0 || bytes.HasPrefix(rest, []byte("**")) || (!pathtext.PathChar(rest[0]) && rest[0] != '*') {
 					return true
 				}
-			} else if !single && endBoundary(line, j) {
+			} else if !single && pathtext.EndBoundary(line, j) {
 				return true
 			}
 		}
 		from = i + 1
 	}
-}
-
-// startBoundary reports whether the text at i starts a path: the
-// character before is not a path character, or the two before are "./"
-// and that does not follow a path character.
-func startBoundary(line []byte, i int) bool {
-	if i == 0 || !pathChar(line[i-1]) {
-		return true
-	}
-	if line[i-1] == '/' && i >= 2 && line[i-2] == '.' {
-		return i == 2 || !pathChar(line[i-3])
-	}
-	return false
-}
-
-// endBoundary reports whether a path ends before j: the next character
-// is not a path character. A dot that ends a sentence does not continue
-// the path.
-func endBoundary(line []byte, j int) bool {
-	if j >= len(line) {
-		return true
-	}
-	if line[j] == '.' {
-		return j+1 >= len(line) || !alnum(line[j+1])
-	}
-	return !pathChar(line[j])
-}
-
-func alnum(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-}
-
-func pathChar(c byte) bool {
-	return alnum(c) || c == '_' || c == '-' || c == '.' || c == '/'
 }
 
 // embedCitations reads the //go:embed directives of a Go file in dir. It

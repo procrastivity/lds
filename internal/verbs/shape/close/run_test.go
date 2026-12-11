@@ -290,7 +290,7 @@ func TestRun_Closes(t *testing.T) {
 		t.Fatalf("warnings = %q, %v", errOut.String(), err)
 	}
 	var j bytes.Buffer
-	if err := WriteJSON(&j, res); err != nil || !strings.Contains(j.String(), `"deleted":["notes.md"],"manifestEntries":[],"readmes":[{"path":"","status":"none","pages":["notes.md"]}],"workspace":"removed","links":[]}`) {
+	if err := WriteJSON(&j, res); err != nil || !strings.Contains(j.String(), `"deleted":["notes.md"],"manifestEntries":[],"readmes":[{"path":"","status":"none","pages":["notes.md"]}],"workspace":"removed","links":[],"mentions":[]}`) {
 		t.Fatalf("json = %s, %v", j.String(), err)
 	}
 	initCurrent(t, proj)
@@ -454,6 +454,38 @@ func TestRun_InboundLinks(t *testing.T) {
 	wantErr := "lds: shape close: engineering/decisions/0001-use-go.md:4: links to deleted " + src + "\n" +
 		"lds: shape close: engineering/specs/login.md:2: links to deleted " + src + "\n"
 	if err := WriteWarnings(&errOut, res); err != nil || errOut.String() != wantErr {
+		t.Fatalf("warnings = %q, %v", errOut.String(), err)
+	}
+}
+
+// TestRun_Mentions finds a plain-text or code-span mention of a deleted
+// source in a page, an other/ page and code, and does not repeat a link.
+func TestRun_Mentions(t *testing.T) {
+	const src = "engineering/specs/draft.md"
+	proj := newProject(t, map[string]string{src: "# Draft\nSee [the draft](draft.md#draft).\n"}, body(
+		entry("login", "engineering/specs/login.md", src+":1-2"),
+	))
+	extractAll(t, proj)
+	write(t, proj.Root, "engineering/decisions/0001-use-go.md", "# Use Go\n\nThe [draft](../specs/draft.md) says why.\nSee `engineering/specs/draft.md` for it.\n")
+	write(t, proj.Root, "engineering/other/old.md", "# Old\nRead engineering/specs/draft.md first.\n")
+	write(t, proj.Root, "src/app.go", "package app\n\n// see engineering/specs/draft.md, section 3\n// not engineering/specs/draft.mdx\n")
+	write(t, proj.Root, "scripts/run.sh", "cat ./engineering/specs/draft.md\n")
+	write(t, proj.Root, "engineering/specs/note.txt", "the draft.md file, and ./draft.md\n")
+
+	res := run(t, proj)
+	want := []Mention{
+		{File: "engineering/decisions/0001-use-go.md", Line: 4, Source: src},
+		{File: "engineering/other/old.md", Line: 2, Source: src},
+		{File: "engineering/specs/note.txt", Line: 1, Source: src},
+		{File: "scripts/run.sh", Line: 1, Source: src},
+		{File: "src/app.go", Line: 3, Source: src},
+	}
+	if !slices.Equal(res.Mentions, want) {
+		t.Fatalf("mentions = %+v\nwant %+v", res.Mentions, want)
+	}
+	var errOut bytes.Buffer
+	if err := WriteWarnings(&errOut, res); err != nil ||
+		!strings.Contains(errOut.String(), "lds: shape close: src/app.go:3: names deleted "+src+"\n") {
 		t.Fatalf("warnings = %q, %v", errOut.String(), err)
 	}
 }
