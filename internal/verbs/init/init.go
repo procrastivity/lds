@@ -69,7 +69,12 @@ creates. With -v, stderr also gets one "kept <path>" line for each
 README that exists already. With --json, stdout is one JSON value:
 the root, the status (created or current), the config status, the
 created files with their sha256, the kept READMEs, and the manifest
-status (created, updated or current).`
+status (created, updated or current), and the warnings.
+
+When the user track holds Markdown outside its four type folders and
+other/, init writes one warning on stderr for each such file or folder.
+The warning names lds survey as the next step. It never changes the exit
+code.`
 }
 
 // Command constructs the `lds init` verb.
@@ -116,6 +121,9 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 					return err
 				}
 			}
+			if err := WriteWarnings(streams.Err, res); err != nil {
+				return err
+			}
 			return WriteText(streams.Out, res)
 		},
 	}
@@ -136,6 +144,17 @@ func WriteText(w io.Writer, res *Result) error {
 	}
 	for _, c := range res.Created {
 		if _, err := fmt.Fprintf(w, "created %s\n", c.Path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteWarnings writes each warning as one "lds: init: warning: <text>"
+// line.
+func WriteWarnings(w io.Writer, res *Result) error {
+	for _, msg := range res.Warnings {
+		if _, err := fmt.Fprintf(w, "lds: %s: warning: %s\n", verb, msg); err != nil {
 			return err
 		}
 	}

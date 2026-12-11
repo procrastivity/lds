@@ -13,6 +13,7 @@ import (
 	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/templates"
 )
 
@@ -20,6 +21,7 @@ import (
 const (
 	codeLayoutUnknownFolder   = "layout.unknown-folder"
 	codeLayoutSkippedLayer    = "layout.skipped-layer"
+	codeLayoutUserUnsorted    = "layout.user-unsorted"
 	codeADRBadName            = "adr.bad-name"
 	codeADRDuplicateNumber    = "adr.duplicate-number"
 	codeADRNumberGap          = "adr.number-gap"
@@ -103,6 +105,7 @@ func checkStructure(r *Report, ps *pageSet, cfg *project.Config) error {
 	steps := []func(*Report, *pageSet, *project.Config) error{
 		checkLayout,
 		checkSkippedLayers,
+		checkUserUnsorted,
 		checkADRs,
 		checkAppendices,
 		checkIndexes,
@@ -144,6 +147,21 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 				Message: "page in the engineering root; move it into a layer folder",
 			})
 		}
+	}
+	return nil
+}
+
+// checkUserUnsorted advises when the user track root holds Markdown
+// outside its type folders and other/. The survey spec and ADR-0007 give
+// "a warning", so the finding is advisory. It names lds survey as the next
+// step.
+func checkUserUnsorted(r *Report, ps *pageSet, cfg *project.Config) error {
+	strays, err := scaffold.Strays(ps.root, cfg)
+	if err != nil {
+		return err
+	}
+	for _, s := range strays {
+		r.Add(Finding{Code: codeLayoutUserUnsorted, Severity: Advisory, Path: s.Path, Message: s.Message()})
 	}
 	return nil
 }

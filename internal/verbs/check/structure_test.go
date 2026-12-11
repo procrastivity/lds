@@ -69,6 +69,7 @@ func TestStructure_Fixtures(t *testing.T) {
 		{"structure-index", []findingKey{
 			{"docs/guides", 0, Advisory, codeIndexReadmeMissing},
 			{"docs/install.md", 0, Error, codeIndexPageUnlinked},
+			{"docs/install.md", 0, Advisory, codeLayoutUserUnsorted},
 			{"engineering/implementation", 0, Advisory, codeIndexReadmeMissing},
 			{"engineering/product/roadmap.md", 0, Error, codeIndexPageUnlinked},
 			{"engineering/specs", 0, Advisory, codeIndexReadmeMissing},
@@ -214,5 +215,40 @@ func TestStructure_OtherFolders(t *testing.T) {
 		if f.Code == codeLayoutUnknownFolder || strings.HasPrefix(f.Code, "content.") || strings.HasPrefix(f.Code, "size.") {
 			t.Fatalf("other/ page got a layer or template finding: %+v", f)
 		}
+	}
+}
+
+// TestStructure_UserUnsorted checks the advisory finding for Markdown in
+// the user track outside the type folders and other/. It names lds survey.
+func TestStructure_UserUnsorted(t *testing.T) {
+	r := runFixture(t, "clean", func(root string) {
+		for rel, data := range map[string]string{
+			"docs/README.md":              "# Docs\n",
+			"docs/handoffs/2026-11.md":    "# Handoff\n",
+			"docs/handoffs/deep/x.md":     "# X\n",
+			"docs/images/logo.png":        "x",
+			"docs/guides/README.md":       "# Guides\n",
+			"docs/other/old/README.md":    "# Old\n",
+			"docs/.hidden/secret.md":      "# Hidden\n",
+			"docs/getting-started/a/b.md": "# B\n",
+		} {
+			full := filepath.Join(root, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	var got []Finding
+	for _, f := range r.Findings {
+		if f.Code == codeLayoutUserUnsorted {
+			got = append(got, f)
+		}
+	}
+	if len(got) != 1 || got[0].Path != "docs/handoffs" || got[0].Severity != Advisory ||
+		!strings.Contains(got[0].Message, "2 Markdown file(s)") || !strings.Contains(got[0].Message, "lds survey") {
+		t.Fatalf("findings = %+v, want one advisory for docs/handoffs that names lds survey", got)
 	}
 }

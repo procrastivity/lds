@@ -27,6 +27,11 @@ Check reads the .md pages in the tracks and the layer folders, and the
 rule and the template marker rules only. When .lds/shape/manifest.yaml
 exists, an advisory finding says that a shape route is open.
 
+When the user track root holds Markdown outside its four type folders
+and other/, an advisory finding for each such file or folder names
+lds survey as the next step. A page in an other/ folder gets no layer or
+template rule.
+
 Track indexes must link used layer folders and populated user type
 folders. Each type folder's README must link its pages. Missing indexes
 and README changes from their recorded rendered hashes are advisory.

@@ -41,6 +41,9 @@ type Result struct {
 	Kept []string `json:"kept"`
 	// Manifest is StatusCreated, StatusUpdated or StatusCurrent.
 	Manifest string `json:"manifest"`
+	// Warnings tell about Markdown in the user track outside the type
+	// folders and other/, and name lds survey as the next step.
+	Warnings []string `json:"warnings"`
 }
 
 // Run initializes the project at root, an absolute, symlink-free folder
@@ -62,7 +65,7 @@ func Run(rootPath string, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	res := &Result{SchemaVersion: SchemaVersion, Root: rootPath, Created: []scaffold.Created{}, Kept: []string{}}
+	res := &Result{SchemaVersion: SchemaVersion, Root: rootPath, Created: []scaffold.Created{}, Kept: []string{}, Warnings: []string{}}
 
 	// The config: load and compare it, or render a new one.
 	configFile := filepath.Join(rootPath, filepath.FromSlash(project.ConfigFile))
@@ -146,6 +149,13 @@ func Run(rootPath string, opts Options) (*Result, error) {
 	res.Status = StatusCurrent
 	if len(res.Created) > 0 || res.Manifest != StatusCurrent {
 		res.Status = StatusCreated
+	}
+	strays, err := scaffold.Strays(root, cfg)
+	if err != nil {
+		return res, err
+	}
+	for _, s := range strays {
+		res.Warnings = append(res.Warnings, s.Message())
 	}
 	return res, nil
 }
