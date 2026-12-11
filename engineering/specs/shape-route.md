@@ -92,6 +92,23 @@ the close-out does not renumber.
 after it deletes the manifest. When the folder holds other files, the
 folder stays, and the command writes a warning.
 
+### Former IDs
+
+This part is planned and not built yet.
+
+A source can give its decisions or rules its own IDs, such as D12 or R8.
+Code, CI files and commit messages can cite those IDs. An entry records
+the former IDs of its page in `aliases`.
+
+- When at least one entry has `aliases`, `lds shape extract` writes
+  `engineering/reference/former-ids.md`. The page has one table, with
+  the columns Former ID, Source and Page, and one row for each alias.
+- `lds shape validate` refuses `aliases` when the config skips the
+  reference layer.
+- The old citations stay as they are. The table maps each one to its new
+  page. A later verb can rewrite the citations and then remove the table
+  (see the [backlog](../implementation/backlog.md)).
+
 ---
 
 ## Data Schema
@@ -112,6 +129,7 @@ entries:
     title: Use SQLite for local storage   # optional
     confidence: high            # review aid only
     reason: chooses between alternatives; expensive to reverse
+    aliases: [D12]              # optional, planned: the former IDs of this page
 excluded:
   - {file: notes/decisions.md, lines: 400-430, reason: "audit record, not a decision"}
 ```
@@ -134,6 +152,10 @@ these things:
 - the file name and the number of each ADR target
 - the headings that a `title` shifts
 
+A target can be in the `other/` folder of a track
+([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
+That part is planned and not built yet.
+
 ---
 
 ## Error Handling
@@ -145,6 +167,13 @@ first. A blank source line needs no range.
 ---
 
 ## Integration Points
+
+### With the survey
+
+The [survey](survey.md) gives each Markdown file a disposition. When the
+survey state exists, `lds shape scan` with no paths scans the `shape` and
+`move-other` files, and writes a whole-file entry into `other/` for each
+`move-other` file. That part is planned and not built yet.
 
 ### With the template manifest
 

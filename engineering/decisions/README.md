@@ -12,3 +12,4 @@ accepted ADR: to change the decision, write a new ADR that supersedes it.
 - [ADR-0004: Shape existing docs through a reviewed manifest and a mechanical extract](0004-reviewed-manifest-and-mechanical-extract.md)
 - [ADR-0005: One projected skill loads its guides, with no copies in projects](0005-one-skill-no-project-copies.md)
 - [ADR-0006: Retain non-embedded template merge bases by hash](0006-retain-override-bases.md)
+- [ADR-0007: Fallback other folders in both tracks](0007-fallback-other-folders-in-both-tracks.md)

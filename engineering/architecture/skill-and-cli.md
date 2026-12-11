@@ -24,6 +24,8 @@ this split.
   ([ADR-0005](../decisions/0005-one-skill-no-project-copies.md)). It has
   one router and these modes: setup, shape, create, drift, refine and
   accuracy. Each mode's guide is loaded with `lds asset guide/<mode>.md`.
+  The setup mode starts with `lds survey`, and proposes the init choices
+  before it runs `lds init` ([routes](../product/routes.md)).
 - **The CLI does mechanics.** Its verbs are the key components below.
 
 ---
@@ -64,6 +66,10 @@ surface.
   ([template update](../specs/template-update.md)). A three-way merge
   is the stretch goal
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md)).
+- `survey`: list the Markdown files of a project, suggest a kind for
+  each, record the files that cite them, and print the next step. It
+  resumes from its state on each run ([survey](../specs/survey.md)). It
+  is planned and not built yet.
 - The shape route: `shape scan`, `validate`, `extract` and `close`
   ([shape route](../specs/shape-route.md) and
   [ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)).

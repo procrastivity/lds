@@ -1,0 +1,320 @@
+# The survey
+
+**Date**: 2026-12-11
+
+**Status**: draft
+
+---
+
+## Overview
+
+`lds survey` finds the Markdown files of a project and sorts them. It
+records each file, a suggested kind and the files that cite it, in a
+survey state. The skill and the user then give each file a disposition:
+shape it, move it to an `other/` folder, keep it in place, or ignore it.
+
+The survey resumes. Each later run compares the project with the state,
+and it reports what changed and what to do next. In a project that is
+already set up, `lds survey` is the general "what needs to be done" check.
+
+The survey is the first step of the setup mode. It comes before
+`lds init`, because the init choices depend on what the project already
+has.
+
+**Related Documents**:
+
+- [The fresh and shape routes](../product/routes.md): the mixed route
+  that starts with a survey.
+- [The shape route](shape-route.md): the manifest that the survey feeds.
+- [ADR-0001](../decisions/0001-restart-lds.md): the CLI does the
+  mechanics and the skill does the judgment.
+- [ADR-0003](../decisions/0003-walk-up-project-root.md): how lds finds the
+  project root.
+- [ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md):
+  the reviewed manifest and the verbatim extract.
+- [ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md):
+  the `other/` folders.
+
+---
+
+## Behavior
+
+### Normal Flow
+
+The first run of `lds survey` in a project with no survey state:
+
+1. Find the project root. When a folder from the current folder upward
+   holds `.lds/`, that folder is the root. Otherwise the current folder is
+   the root. `--project-root` overrides both.
+2. List the Markdown files with `git ls-files`. With `--untracked`, also
+   list the untracked files that git does not ignore.
+3. For each file, record its sha256 and its line count.
+4. Suggest a kind for each file (see [Kinds](#kinds)).
+5. For each file, list each tracked file that is not Markdown and that
+   names the path of the file, as `path:line`.
+6. Write `.lds/survey/manifest.yaml`.
+7. Print a summary, and the next step.
+
+Then the skill reads the files, and sets a disposition for each file that
+has none. The user reviews the state as a git diff, as for the shape
+manifest. The next run of `lds survey` prints the next step.
+
+### Kinds
+
+The CLI suggests one kind for each file. When more than one kind applies,
+the first kind in this table wins.
+
+| Kind | Rule | Default disposition |
+| --- | --- | --- |
+| `lds-page` | The file is in a track, and `.lds/config.yaml` exists. | none: lds manages it |
+| `tool-state` | A folder in the path starts with `.`, for example `.wip/` or `.github/`. | `ignore` |
+| `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
+| `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
+| `cited` | A tracked file that is not Markdown names the path. | none |
+| `root-readme` | The file is `README.md` in the project root. | none |
+| `local-readme` | The file is a `README.md` in a folder that also holds tracked files that are not Markdown. | `stay` |
+| `doc` | Any other Markdown file. | none |
+
+A `cited` file can be a runtime asset, such as a file that a `//go:embed`
+line loads. It can also be a doc that a CI file or a code comment points
+to. The skill reads the citations to tell the two cases apart.
+
+### Dispositions
+
+| Disposition | Meaning |
+| --- | --- |
+| `shape` | The shape route sorts the ranges of the file into the layers and the user types. |
+| `move-other` | The file moves whole into the `other/` folder of the track that `track` names ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)). |
+| `stay` | The file stays in place. lds does not change it. |
+| `ignore` | The file is not documentation. lds does not change it. |
+
+The skill shapes the useful ranges of a file before it moves the rest
+to `other/`. In a shape manifest, one file can have some ranges in the
+layers and its other lines in one whole-file entry under `other/`.
+
+### State Machine
+
+```text
+none ──lds survey──▶ open ──all decided──▶ decided ──shape closed──▶ settled
+                       ▲                     │                        │
+                       └──files changed──────┴────────────────────────┘
+```
+
+| State | Description | Transitions |
+| --- | --- | --- |
+| none | No `.lds/survey/manifest.yaml` exists. | → open (on `lds survey`) |
+| open | At least one file has no disposition. | → decided (when each file has one) |
+| decided | Each file has a disposition, and some `shape` or `move-other` files still exist. | → settled (when `lds shape close` removes the last of them); → open (on a new or changed file) |
+| settled | Each remaining file is `stay` or `ignore`. | → open (on a new or changed file) |
+
+The state file stays in the settled state. It records the `stay`
+and `ignore` choices, so that a later run does not ask again.
+
+### What a later run reports
+
+Each run prints the first item that applies from this list, then a
+summary of the others:
+
+1. A warning when the git work tree has changes. The survey still runs.
+2. The new, changed and deleted files since the last run. A new file gets
+   a kind and no disposition. A changed file keeps its disposition, and
+   the run marks it `changed`.
+3. The files that have no disposition.
+4. `lds init`, when `.lds/config.yaml` does not exist.
+5. `lds shape scan`, when a `shape` or `move-other` file is not in the
+   shape manifest.
+6. The next shape verb, when the shape manifest exists.
+7. The number of error findings from `lds check`.
+8. "nothing to do".
+
+`--fresh` deletes the survey state, and runs as the first run.
+
+---
+
+## Data Schema
+
+### Survey state
+
+The survey state is at `.lds/survey/manifest.yaml`. The CLI writes every
+field except `disposition`, `track` and `note`.
+
+```yaml
+version: 1
+head: 3f2a9c1              # the commit at the last run
+dirty: false               # the work tree had changes at the last run
+files:
+  docs/tooling.md:
+    sha256: "…"
+    lines: 90
+    kind: cited
+    cited_by: [Makefile:12, scripts/release.sh:8]
+    disposition: shape
+    note: build setup and the release steps
+  docs/release/HANDOFF.md:
+    sha256: "…"
+    lines: 140
+    kind: doc
+    disposition: move-other
+    track: engineering
+  assets/prompts/system.md:
+    sha256: "…"
+    lines: 60
+    kind: cited
+    cited_by: [assets/embed.go:7]
+    disposition: stay
+    note: runtime asset, embedded in the binary
+```
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `version` | integer | yes | 1 | The schema version. |
+| `head` | string | yes | none | The commit at the last run. |
+| `dirty` | boolean | yes | none | The work tree had changes at the last run. |
+| `files` | map | yes | none | One entry for each Markdown file, by its path from the root. |
+| `sha256` | string | yes | none | The hash of the file at the last run. |
+| `lines` | integer | yes | none | The line count of the file. |
+| `kind` | string | yes | none | The suggested kind (see [Kinds](#kinds)). |
+| `cited_by` | list | no | empty | Each `path:line` that names this file. |
+| `changed` | boolean | no | false | The file changed since the run that set its disposition. |
+| `disposition` | string | no | none | `shape`, `move-other`, `stay` or `ignore`. |
+| `track` | string | no | none | `engineering` or `user`. Only with `move-other`. |
+| `note` | string | no | none | A short reason from the skill, for the review. |
+
+### Validation Rules
+
+- `disposition` is one of the four values.
+- `track` is present when the disposition is `move-other`, and absent in
+  the other cases.
+- `track: user` needs a user track in `.lds/config.yaml`.
+- Each path in `files` is a relative path inside the root, with no `..`.
+
+---
+
+## Examples
+
+### Example 1: A project with design records in `docs/`
+
+- **Input**: a project with `README.md`, `docs/tooling.md` (two CI files
+  cite it), `docs/release/HANDOFF.md`, and `assets/prompt.md` (embedded).
+  No `.lds/` exists.
+- **Behavior**: `lds survey` writes the state with the kinds
+  `root-readme`, `cited`, `doc` and `cited`. No file has a disposition.
+- **Result**: the run prints four files with no disposition, and the
+  next step: decide them.
+
+### Example 2: A later run after a new file
+
+- **Input**: the state from example 1, with each disposition set. The
+  user then adds `docs/notes.md`.
+- **Behavior**: `lds survey` adds `docs/notes.md` with the kind `doc` and
+  no disposition.
+- **Result**: the run prints one new file, and the next step: decide it.
+
+---
+
+## Edge Cases
+
+### Not a git repository
+
+- **Scenario**: the root is not in a git work tree.
+- **Behavior**: `lds survey` refuses with `refusal.not-git`.
+- **Rationale**: the survey uses git to tell tracked files from
+  generated and ignored files.
+
+### A survey before `lds init`
+
+- **Scenario**: the survey writes `.lds/survey/` in a project with no
+  `.lds/config.yaml`.
+- **Behavior**: `lds init` writes the config as normal. Until then,
+  `lds check` and `lds new` report that the config is missing.
+- **Rationale**: the init choices depend on the survey, so the survey
+  comes first.
+
+### A symbolic link
+
+- **Scenario**: a listed path is a symbolic link.
+- **Behavior**: the survey skips it and writes a warning.
+- **Rationale**: `lds init` and `lds new` do not follow a symbolic link
+  on a path that they read, and the survey does the same.
+
+### A changed file with a disposition
+
+- **Scenario**: a file with the disposition `shape` changes after the
+  skill sets the disposition.
+- **Behavior**: the survey keeps the disposition and sets `changed`.
+- **Rationale**: the skill must check that the disposition still fits.
+
+---
+
+## Error Handling
+
+| Error Condition | Error Code/Type | Message | Recovery |
+| --- | --- | --- | --- |
+| The root is not in a git work tree | `refusal.not-git` | the survey needs a git work tree | Run `git init`, or run lds in the repository. |
+| The state file does not parse, or breaks a validation rule | `refusal.survey-invalid` | the path, the line and the rule | Fix the file, or run `lds survey --fresh`. |
+| A path that lds writes is a symbolic link | `refusal.unsafe-path` | the path | Remove the link. |
+| `git` fails | `internal.git` | the git error | Fix the git repository. |
+
+---
+
+## Integration Points
+
+### With the shape route
+
+When the survey state exists, `lds shape scan` with no paths scans each
+`shape` and `move-other` file. For each `move-other` file, it also writes
+a whole-file entry with the target in the `other/` folder of the track.
+The target keeps the path of the file below the user track root, or
+below the project root for a file outside the user track. For example:
+
+- `docs/handoffs/2026-11.md` with `track: user` →
+  `docs/other/handoffs/2026-11.md`
+- `docs/release/HANDOFF.md` with `track: engineering` →
+  `engineering/other/release/HANDOFF.md`
+
+**Data Flow**:
+
+```text
+lds survey ──▶ .lds/survey/manifest.yaml ──▶ lds shape scan ──▶ .lds/shape/manifest.yaml
+```
+
+### With `lds init` and `lds check`
+
+`lds init` and `lds check` write a warning when the user track root holds
+Markdown outside its four type folders and `other/`. The warning names
+`lds survey` as the next step.
+
+### With the skill
+
+The setup mode of the skill runs `lds survey` first. It proposes the init
+choices, the dispositions and the first pages in one message, and waits
+for the user before it runs `lds init`.
+
+---
+
+## Implementation Notes
+
+- The citation search reads each tracked file that is not Markdown. It
+  skips a file that holds a NUL byte, and looks for the path as plain
+  text.
+- The search does not find a citation by name, for example "the
+  conventions doc". The skill reads the text for those.
+- The survey writes only in `.lds/survey/`.
+
+---
+
+## Open Questions
+
+- [ ] Do the writing verbs run as a dry run by default when the work tree
+  has changes?
+- [ ] Does `lds survey` find embed patterns for other languages than Go?
+- [ ] Does an ID alias record the table or the repository that the ID
+  comes from?
+
+---
+
+## Revision History
+
+| Version | Date | Changes |
+| --- | --- | --- |
+| 0.1 | 2026-12-11 | The initial draft, from a survey of six test projects. |
