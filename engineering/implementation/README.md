@@ -7,9 +7,12 @@ life: when the code exists, move what stays true into the code or into
 another layer, then remove the page.
 
 - [Backlog](backlog.md)
+- [lds documents itself](dogfood.md)
 - [LDS first steps: plan](first-steps-plan.md)
 - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
+- [Methodology sources](methodology-sources.md)
 - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
+- [Retire the old pieces](old-pieces.md)
 - [LDS restart brief](restart-brief.md)
 - [LDS next steps: the shape route — plan](shape-plan.md)
 - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
