@@ -189,8 +189,8 @@ func TestManifest_JSON_DeclaresContractAndDigest(t *testing.T) {
 	if m.Contract == "" {
 		t.Fatalf("manifest declares no contract version (C3.6)")
 	}
-	if m.ContractReconciledMinor != 8 {
-		t.Fatalf("contractReconciledMinor = %d, want 8 (T25; engineering/implementation/toolsmith-reconcile.md)", m.ContractReconciledMinor)
+	if m.ContractReconciledMinor != 9 {
+		t.Fatalf("contractReconciledMinor = %d, want 9 (T25; engineering/implementation/toolsmith-contract-v1-9.md)", m.ContractReconciledMinor)
 	}
 	if !strings.HasPrefix(m.ManifestDigest, "sha256:") {
 		t.Fatalf("manifest_digest = %q, want a sha256: prefix (C3.4)", m.ManifestDigest)

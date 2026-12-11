@@ -57,8 +57,17 @@ files:
         - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
         - [Retire the old pieces](old-pieces.md)
         - [LDS next steps: the shape route — plan](shape-plan.md)
+        - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:f65b2be4a61606769f9d3ec08d7b946ed05a6bcd3a61cd7504adf66a25f3ee46
+    rendered: sha256:aef99c32f616173b97c6a9d940dfb7bf79a306e8504d18616b4a646cb18ae3c9
+  - path: engineering/implementation/toolsmith-contract-v1-9.md
+    asset: templates/implementation-tech-stack.md
+    source: embedded
+    template: sha256:3bd37e9113d6664a19b10ec95dd969e3a7f1e4f11c008483fd5b1e153ee570bd
+    vars:
+      date: "2026-12-11"
+      title: Toolsmith contract v1.9 reconciliation
+    rendered: sha256:2d74986c31b89543d54008a637c0fbc0c51e32365a0f290240eae31612eb2b91
   - path: engineering/product/README.md
     asset: templates/readme-product.md
     source: embedded
