@@ -28,6 +28,9 @@ Each track can also have an `other/` folder, for files that fit no layer
 and no user type, such as old handoff notes
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
 An `other/` folder is not a layer, and it is not in the authority order.
+`lds check` applies no layer rule and no template rule to its pages. The
+folder has a plain README index, and the README of the track links the
+folder when it has pages.
 
 ## Authority order
 

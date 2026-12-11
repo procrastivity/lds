@@ -154,7 +154,10 @@ these things:
 
 A target can be in the `other/` folder of a track
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
-That part is planned and not built yet.
+`lds shape validate` accepts such a target, as it accepts any path below a
+track root. `lds shape extract` adds the page to the index of that
+`other/` folder, with its path below the folder. The first page creates
+the index README. The README of the track links the folder.
 
 ---
 
