@@ -2,18 +2,15 @@
 
 These follow-ups retire the pieces from before the restart.
 
-## The old build
+## Done
 
-- `procrastivity/lds-abandoned`: freeze it. Archive it when the new tool
-  can do `init` and `check`. Both verbs exist now.
-- The wip Linear config in `~/Code/lds-abandoned` (team BDS, project lds):
-  it is configured, and nothing is queued. Point it at the new repository,
-  or remove it.
+On 2026-12-10, with the user's approval:
 
-## The wip backlog
-
-- wip backlog entry `01M98K3WKENHTH2CTVHDFN5B94` (the update veto message):
-  decline it as superseded.
+- We archived `procrastivity/lds-abandoned` on GitHub.
+- We removed the wip Linear config in `~/Code/lds-abandoned`. The wip
+  tracker backend for that clone is now `none`.
+- We declined the wip backlog entry `01M98K3WKENHTH2CTVHDFN5B94` (the
+  update veto message) as superseded.
 
 ## The test project
 
