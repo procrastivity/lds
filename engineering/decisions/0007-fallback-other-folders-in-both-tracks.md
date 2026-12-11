@@ -41,7 +41,10 @@ A file that fits no layer and no user type moves into the `other/` folder
 of its track as a straight move. The file keeps its path below the old
 folder. For example, `docs/handoffs/2026-11.md` moves to
 `docs/other/handoffs/2026-11.md`. The move is a shape entry that covers
-the whole file, so it keeps the verbatim extract of ADR-0004.
+the whole file, so it keeps the verbatim extract of ADR-0004. The one
+change is in the relative links of the page: `extract` rewrites them so
+that they keep their targets (see the amendment of 2026-12-11 in
+ADR-0004).
 
 The `other/` folders are a last choice:
 

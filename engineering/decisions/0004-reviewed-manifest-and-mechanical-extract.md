@@ -58,3 +58,17 @@ The [shape route](../specs/shape-route.md) gives the format, and the
 
 - lds drops lds-old's `transform`, `summarize`, `field_mappings`,
   per-layer manifest copies, summaries and warnings.
+
+## Amendments
+
+2026-12-11: One exception to the verbatim copy. An entry can move one
+whole source file, with no `title`, into an `other/` folder
+([ADR-0007](0007-fallback-other-folders-in-both-tracks.md)). Then
+`extract` rewrites each relative link and image link of the page, so
+that the link keeps its target. An unchanged link would break, because
+the page is in another folder.
+
+The change touches only the link target. It keeps any `#fragment` and
+`?query`. Parity still counts lines, and the count does not change.
+Every other byte stays verbatim. The
+[shape route](../specs/shape-route.md#links-stay-verbatim) gives the rule.

@@ -50,8 +50,8 @@ and a separate reshape step.
 
 ### Links stay verbatim
 
-`lds shape extract` does not rewrite links. A relative link in a moved
-range can break, and a link into a source breaks when `lds shape close`
+`lds shape extract` does not rewrite links, with one exception that the
+next section gives. A relative link in a moved range can break, and a link into a source breaks when `lds shape close`
 deletes that source.
 
 - `lds check` reports each broken link as `link.broken`.
@@ -61,6 +61,29 @@ deletes that source.
 
 This keeps the extract a pure copy with exact parity. A link to a heading
 in another source would need a map from headings to entries.
+
+### Links heal on a move into other/
+
+An entry that moves one whole source file, with no `title`, into an
+`other/` folder is a straight move. The page keeps its text, but it
+lands in a different folder, so `extract` rewrites its links
+([ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md),
+amendment of 2026-12-11):
+
+- It rewrites each relative inline link, image link and link reference
+  definition. It leaves a URL, an absolute path, a pure `#anchor` link,
+  and any link in code, as they are.
+- It resolves the link from the old location of the file. When the target
+  is a source that this manifest moves whole, it uses the new path of that
+  source.
+- It writes the new path relative to the new location. It keeps any
+  `#fragment` and `?query`.
+- The parity check allows exactly this change. The line count stays the
+  same, and every other byte stays verbatim.
+
+`lds check` reports a link finding in a page below an `other/` folder as
+advisory, because the page is history. A link finding in the `README.md`
+index of an `other/` folder, which lds writes, stays an error.
 
 ### Confidence is a manifest field only
 
@@ -155,9 +178,15 @@ these things:
 A target can be in the `other/` folder of a track
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
 `lds shape validate` accepts such a target, as it accepts any path below a
-track root. `lds shape extract` adds the page to the index of that
-`other/` folder, with its path below the folder. The first page creates
-the index README. The README of the track links the folder.
+track root. It also accepts a `README.md` target below `other/`, such as
+`docs/other/handoffs/README.md`, but not the index of `other/` itself.
+`lds shape extract` adds the page to the index of that `other/` folder,
+with its path below the folder. The first page creates the index README.
+
+The README of the track links the folder: the engineering README as a last
+item of its Layers list, and the user README in a sentence at its end.
+A user README from an older template has no place for that sentence.
+`lds template update` gives it one.
 
 ---
 

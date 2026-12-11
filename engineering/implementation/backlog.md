@@ -28,13 +28,11 @@ Make the script use the same describe arguments and fallback as the
 Makefile. Then a pre-release tag such as `v1.2.3-rc1` cannot become the
 unstable stamp. Update `scripts/publish_unstable_test.go` to match.
 
-## Link the other/ folder in an old user README
+## Check the other/ index and links
 
-A user README that an older `lds init` wrote has no `{{other}}` variable.
-`lds shape extract` keeps such a README when it moves the first page
-into `docs/other/`, and it warns that the link needs to be made by hand.
-Add an update path for the user README, as the template update does for
-other templates.
+`lds check` does not report an `other/` folder that has pages and no
+README. It does not report a track README that does not link a populated
+`other/` folder. Add these two checks, as advisory findings.
 
 ## Limit the other/ index
 
