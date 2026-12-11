@@ -109,7 +109,8 @@ README template lookup.
 ## Implementation Notes
 
 Do not change accepted override variables or create-only page behavior.
-The explicit template-update verb remains a [backlog item](../implementation/backlog.md#explicit-template-updates).
+Only the explicit [template-update verb](template-update.md) applies
+changed templates to existing pages.
 
 ## Open Questions
 

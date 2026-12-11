@@ -7,3 +7,4 @@ detail. A reference page does not say why an option exists: the ADRs do
 that. Engineers and users read these pages to find one fact quickly.
 
 - [Asset export](asset-export.md)
+- [Template update](template-update.md)

@@ -138,8 +138,10 @@ files:
     source: embedded
     template: sha256:0e51932cbaa81dcae20424748e9eeed262ef80858df5ec032ac67f258f9bc652
     vars:
-      index: '- [Asset export](asset-export.md)'
-    rendered: sha256:04be719780e5b501347964f5372b54b418340123fab100f0f71b858ae60b5d63
+      index: |-
+        - [Asset export](asset-export.md)
+        - [Template update](template-update.md)
+    rendered: sha256:8522a2eda51dec70f574438f1d83077a7cea60b3204ce8de69c3a3957d2ce895
   - path: engineering/reference/asset-export.md
     asset: templates/reference-cli.md
     source: embedded
@@ -148,6 +150,14 @@ files:
       date: "2026-12-11"
       title: Asset export
     rendered: sha256:a79bd50e9c5b80a6b4844b68a3805346df7299e0fb379fbaa930021390ae377f
+  - path: engineering/reference/template-update.md
+    asset: templates/reference-cli.md
+    source: embedded
+    template: sha256:824a967065c368dff957f1418fdb3819176d1a6c03e1b23baabb38b34ec41606
+    vars:
+      date: "2026-12-11"
+      title: Template update
+    rendered: sha256:c5aec8feb3fa834bf4094e8d5ed083dec04403ab7575d7420d9d0c0ea5aff690
   - path: engineering/specs/README.md
     asset: templates/readme-specs.md
     source: embedded
@@ -157,7 +167,8 @@ files:
         - [Appendices](appendices.md)
         - [Asset export and base recovery](asset-export.md)
         - [The shape route](shape-route.md)
-    rendered: sha256:1603483819048358913faa03ad60c5776571e8c3645de364291f5ec50a827ba5
+        - [Template update](template-update.md)
+    rendered: sha256:bc983f649db753ac90a718df058a776ae2ce3c309dcc7b6abb192433d02f40c4
   - path: engineering/specs/asset-export.md
     asset: templates/spec-feature.md
     source: embedded
@@ -166,3 +177,11 @@ files:
       date: "2026-12-11"
       title: Asset export and base recovery
     rendered: sha256:8f7883dbed48b0ff4ca9e716867060d83097a705ca700eebc8fc9dd913d0aa04
+  - path: engineering/specs/template-update.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: Template update
+    rendered: sha256:e4ff56e207606350ec9c8d70738f8d9d46ebdba2fde442cd1fbe29d53880ff7b

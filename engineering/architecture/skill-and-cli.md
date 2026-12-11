@@ -57,8 +57,12 @@ surface.
 - `asset export <path>`: write raw defaults to the project or user level
   without overwriting files. Rendering retains non-embedded merge bases
   ([export and recovery](../specs/asset-export.md),
-  [ADR-0006](../decisions/0006-retain-override-bases.md)). The explicit
-  update verb remains deferred. A three-way merge is the stretch goal
+  [ADR-0006](../decisions/0006-retain-override-bases.md)).
+- `template update <page>...`: apply the current version of each named
+  page's recorded template. Preview with `--dry-run`, retain recovery
+  bundles before replacement, and refuse edited pages without `--force`
+  ([template update](../specs/template-update.md)). A three-way merge
+  is the stretch goal
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md)).
 - The shape route: `shape scan`, `validate`, `extract` and `close`
   ([shape route](../specs/shape-route.md) and
@@ -70,7 +74,7 @@ These verbs now exist with fixed names (`lds --help` and
 `lds shape --help`): `init`, `new` (also `new appendix`), `check`,
 `asset` (also `asset export`), `shape scan`, `shape validate`,
 `shape extract`, `shape close`, `install`, `uninstall`, `doctor`,
-`manifest` and `version`. Template update has no verb yet.
+`manifest`, `version` and `template update`.
 
 ---
 
