@@ -14,9 +14,9 @@ methodology reached it. Its effort went into safety ceremony: typed
 digests, consent prompts, evidence records, a provider, and reconcile. The
 [vision](../product/vision.md) compares the two in full.
 
-A dogfood on xmr confirmed this. The useful output was four boilerplate
-files and a link check. Every write needed the user's terminal. Sorting
-xmr's existing docs was all hand work.
+A dogfood on a test project confirmed this. The useful output was four
+boilerplate files and a link check. Every write needed the user's
+terminal. Sorting the project's existing docs was all hand work.
 
 lds-old has its own problem: too much prose. The model did mechanical
 work. For example, `install.md` is 2780 lines, and it needs a `/clear`

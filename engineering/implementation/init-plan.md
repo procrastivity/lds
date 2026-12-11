@@ -41,8 +41,8 @@ Same as the first-steps plan:
   decisions, record the choice in the PR under "Choices made without the
   user", and continue.
 - The brief and the first-steps plan stay as is.
-- Ask the user before any action outside this repository (toolsmith, xmr,
-  GitHub settings). When the user is not available, list it as a PR
+- Ask the user before any action outside this repository (toolsmith, a test
+  project, GitHub settings). When the user is not available, list it as a PR
   follow-up.
 
 ## Settled for this plan
@@ -191,7 +191,7 @@ Commit: `feat(templates): add the catalog, the README templates and their histor
 - Top level, kind `plumbing`, ends in `surface.Annotate`.
 - Root: item M. Resolve with `asset.ResolveIn(root, name)`, also when
   there is no root (`ResolveIn("", name)`), so the known-name check always
-  applies. Do not copy xmr's plain `Resolve` path.
+  applies. Do not copy the test project's plain `Resolve` path.
 - Human output: the bytes on stdout, unchanged. One line on stderr:
   `asset: <name>: <source> <file>` (the file is empty for `embedded`). So
   an agent sees the source, and stdout stays pipe-safe.
@@ -199,8 +199,8 @@ Commit: `feat(templates): add the catalog, the README templates and their histor
   "content"}`.
 - Codes, added when they first appear: `not-found.asset` (unknown name,
   `fs.ErrNotExist`); `refusal.unsafe-asset` (an invalid name, a symlink, a
-  non-regular file, or a permission error: C5.5 says these refuse). xmr
-  flattens all of them to `not-found.asset`; lds does not.
+  non-regular file, or a permission error: C5.5 says these refuse). The test
+  project flattens all of them to `not-found.asset`; lds does not.
 
 Commit: `feat(asset): print an asset with its source`.
 
@@ -272,11 +272,10 @@ Commit: `feat(init): write the config and scaffold the tracks`.
    `git status --porcelain` is not empty. Commit:
    `ci: check that lds init is current on lds`.
 
-## Step 7: Try it on xmr (not committed)
+## Step 7: Try it on a test project (not committed)
 
-Export xmr's `docs/adopt-lds` branch into the scratchpad
-(`git -C ~/Code/xmr archive docs/adopt-lds | tar -x -C <scratch>`). Do not
-change the xmr checkout. Run `lds init --project-root <scratch>`, then
+Export the test project's adoption branch into the scratchpad with
+`git archive`. Do not change the test project's checkout. Run `lds init --project-root <scratch>`, then
 `lds check`. Report the results in the PR as findings for the shape route.
 
 ## Finish
@@ -286,7 +285,7 @@ change the xmr checkout. Run `lds init --project-root <scratch>`, then
    `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`.
 2. Push `feat/init`, and open one PR into `main` with `gh pr create`. Its
    description gives: what each commit does; the output of the checks;
-   the choices made without the user; the xmr results; the follow-ups.
+   the choices made without the user; the test project results; the follow-ups.
 3. Do not merge it.
 
 ## Deferred, with a record

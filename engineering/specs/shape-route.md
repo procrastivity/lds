@@ -48,6 +48,20 @@ and a separate reshape step.
    ([ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)).
 6. `lds shape close` closes the work (see [Close-out](#close-out)).
 
+### Links stay verbatim
+
+`lds shape extract` does not rewrite links. A relative link in a moved
+range can break, and a link into a source breaks when `lds shape close`
+deletes that source.
+
+- `lds check` reports each broken link as `link.broken`.
+- The skill fixes the links in the reshape commit.
+- `lds shape close` warns about each page that still links to a deleted
+  source.
+
+This keeps the extract a pure copy with exact parity. A link to a heading
+in another source would need a map from headings to entries.
+
 ### Confidence is a manifest field only
 
 There are no confidence folders.

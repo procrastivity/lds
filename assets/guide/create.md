@@ -54,6 +54,11 @@ The user track is for the readers of the product. Its folders are
 `explanation`. A user page shows engineering facts in a form for
 readers. It never holds the only copy of a fact.
 
+Put each user page in one of the four type folders. A page directly in
+the user track root gets no index line, so `lds check` reports
+`index.page-unlinked`. When the page must stay in the root, link it from
+the user track README by hand.
+
 ## Is it an ADR?
 
 Not every choice is an ADR. Write an ADR only when at least one of

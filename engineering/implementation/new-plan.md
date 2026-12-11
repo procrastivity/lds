@@ -42,7 +42,8 @@ Same as the init plan:
 - The brief and the earlier plans stay as is.
 - Ask the user before any action outside this repository. When the user
   is not available, list it as a PR follow-up.
-- xmr is private: keep its names and content out of the public PR.
+- Test projects are private: keep their names and content out of the
+  public PR.
 
 ## Settled for this plan
 

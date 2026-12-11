@@ -4,18 +4,6 @@ This page lists deferred work. Each item gives enough detail that a later
 session can pick it up alone, without the other items. An item leaves this
 page when its work merges.
 
-## `shape extract` rewrites relative links
-
-`lds shape extract` copies lines verbatim, so a relative link in a moved
-range can break, and a link into another source breaks after
-`lds shape close`. Today `lds check` reports each one, and the skill fixes
-them in the reshape commit (item E and the user's choice in the
-[shape plan](shape-plan.md)).
-
-Decide whether `extract` rewrites a relative link so that it resolves from
-the target folder. A link to a heading in another source needs a map from
-headings to entries.
-
 ## Override templates as merge bases
 
 When `init` or `new` renders from a project or user override, the
@@ -47,19 +35,6 @@ section E5 of the
 Contract v1.8 does not require these forms. Port them before the first
 release.
 
-## A page in the user track root is not indexed
-
-`init` writes the user README with an index for each of the four type
-folders: `getting-started`, `guides`, `reference` and `explanation`. A
-`.md` page directly in the user track root gets no index line. So
-`check` reports `index.page-unlinked` for that page.
-
-Decide whether the user README gets an index for the root pages, or
-whether `check` treats a root page differently.
-
-**Source.** `internal/verbs/init`, from step 5 of the
-[init plan](init-plan.md).
-
 ## `check` misses three index problems
 
 `check` does not report three index problems. A trial of `init` and
@@ -83,14 +58,23 @@ whether `check` treats a root page differently.
   file again. [ADR-0002](../decisions/0002-embedded-templates-and-manifest.md) already
   gives `check` the job of reporting stale manifest entries.
 
-Decide which of these `check` reports, and at which severity. For the
-first one, `init` could also say when it keeps a root README that does not
-link the folders it created.
+The user settled this on 2026-12-10: `check` reports all three.
+
+- An unlinked layer folder is an error, as `index.page-unlinked` is.
+- The index rule covers the four user-track type folders. A type folder
+  with pages needs a README that links each page, and the user track
+  README must link that folder.
+- A README that differs from its `rendered` hash, or a layer README that
+  is missing, is advisory.
 
 ## Small output and text fixes
 
+The user settled both on 2026-12-10.
+
 - `check` prints line `0` for a finding on a folder or a whole page
   (`path:0: …`). Some editors and quickfix parsers handle line 0 badly.
-  Leave the line out, or use 1.
+  Leave the line out: print `path: severity code: message`.
 - The engineering README's authority order always lists Behaviors, also
-  when the config skips that layer. Decide whether `init` leaves it out.
+  when the config skips that layer. `init` leaves Behaviors out when the
+  layer is `skip`. This changes a template, so follow the template
+  history steps in [AGENTS.md](../../AGENTS.md).
