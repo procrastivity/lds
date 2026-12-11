@@ -68,8 +68,7 @@ surface.
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md)).
 - `survey`: list the Markdown files of a project, suggest a kind for
   each, record the files that cite them, and print the next step. It
-  resumes from its state on each run ([survey](../specs/survey.md)). It
-  is planned and not built yet.
+  resumes from its state on each run ([survey](../specs/survey.md)).
 - The shape route: `shape scan`, `validate`, `extract` and `close`
   ([shape route](../specs/shape-route.md) and
   [ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)).
