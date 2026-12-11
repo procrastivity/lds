@@ -77,6 +77,9 @@ Version stamps come from release tags (`git describe --match 'v[0-9]*'`);
 pushing an annotated `vX.Y.Z` tag is the only human release action.
 CHANGELOG.md is generated per release, never committed.
 
+[AGENTS.md](AGENTS.md) gives the rules for changes to this repository:
+the gates, branches and pull requests, and the writing style.
+
 ## Design of record
 
 The design of record lives in [`engineering/`](engineering/), and lds
