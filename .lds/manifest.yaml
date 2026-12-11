@@ -82,6 +82,15 @@ files:
       number: "0006"
       title: Retain non-embedded template merge bases by hash
     rendered: sha256:631e462f42119f71e2cf590ff18bca52d28717297856329f11ab7b06dd0a1f5f
+  - path: engineering/decisions/0007-fallback-other-folders-in-both-tracks.md
+    asset: templates/adr-madr-minimal.md
+    source: embedded
+    template: sha256:085d6dfff6ec0608d83ca986baba810c597285d1c1f28c89bdf61cc38c4d6ed0
+    vars:
+      date: "2026-12-11"
+      number: "0007"
+      title: Fallback other folders in both tracks
+    rendered: sha256:9f620bfd78a9e7222e535a59c1aca6fd174a51c6eff88a5622d087c56cf3c31a
   - path: engineering/decisions/README.md
     asset: templates/readme-decisions.md
     source: embedded
@@ -94,7 +103,8 @@ files:
         - [ADR-0004: Shape existing docs through a reviewed manifest and a mechanical extract](0004-reviewed-manifest-and-mechanical-extract.md)
         - [ADR-0005: One projected skill loads its guides, with no copies in projects](0005-one-skill-no-project-copies.md)
         - [ADR-0006: Retain non-embedded template merge bases by hash](0006-retain-override-bases.md)
-    rendered: sha256:e26198fe6bca998196a40595e7840ea61ca6c0815b4e8931fe98939b921ff5e6
+        - [ADR-0007: Fallback other folders in both tracks](0007-fallback-other-folders-in-both-tracks.md)
+    rendered: sha256:381f17d64dd3f300d251029fc6d3cdf70d837da9d34ba86c978919704dc8fc86
   - path: engineering/implementation/README.md
     asset: templates/readme-implementation.md
     source: embedded
@@ -167,8 +177,9 @@ files:
         - [Appendices](appendices.md)
         - [Asset export and base recovery](asset-export.md)
         - [The shape route](shape-route.md)
+        - [The survey](survey.md)
         - [Template update](template-update.md)
-    rendered: sha256:bc983f649db753ac90a718df058a776ae2ce3c309dcc7b6abb192433d02f40c4
+    rendered: sha256:4ce3d8d631d863bfc9a3b2d7e1191941cbb2449a4ae0059cc45a2b5874c07070
   - path: engineering/specs/asset-export.md
     asset: templates/spec-feature.md
     source: embedded
@@ -177,6 +188,14 @@ files:
       date: "2026-12-11"
       title: Asset export and base recovery
     rendered: sha256:8f7883dbed48b0ff4ca9e716867060d83097a705ca700eebc8fc9dd913d0aa04
+  - path: engineering/specs/survey.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: The survey
+    rendered: sha256:cc8c133ecea3b64cbaf3650fed343fd0fdeffb289dfb342d767627ef082b9fe9
   - path: engineering/specs/template-update.md
     asset: templates/spec-feature.md
     source: embedded

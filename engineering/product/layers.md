@@ -24,6 +24,11 @@ named for readers: `getting-started/` (Diátaxis tutorials), `guides/`
 (how-to), `reference/` and `explanation/`. The track README gives the
 Diátaxis term once. Everywhere else, LDS uses the folder name.
 
+Each track can also have an `other/` folder, for files that fit no layer
+and no user type, such as old handoff notes
+([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
+An `other/` folder is not a layer, and it is not in the authority order.
+
 ## Authority order
 
 The authority order covers all seven layers. Behaviors rank by a
