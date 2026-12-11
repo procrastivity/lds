@@ -9,6 +9,8 @@ approves them.
 
 When `.lds/config.yaml` exists, the project is set up. Leave out the
 init choices and step 6, and follow the next step of `lds survey`.
+When the survey says nothing to do, write the requested pages with
+`lds asset guide/create.md`.
 
 1. Run `lds survey` from the project root. Add `--untracked` for docs
    that git does not track yet. With no `.lds/`, the survey takes the
@@ -50,7 +52,7 @@ init choices and step 6, and follow the next step of `lds survey`.
    - It warns about Markdown files in the user root. Ignore a warning
      only for a file that has a disposition in the survey state. A
      folder warning counts several files.
-   - For any other file, run `lds survey` again.
+   - For any other file, run `lds survey --untracked` again.
 7. Run `lds survey` again. Follow its next step. For the `shape` and
    `move-other` files, follow `lds asset guide/shape.md`.
    - Run `lds shape scan` with no path.
@@ -58,8 +60,9 @@ init choices and step 6, and follow the next step of `lds survey`.
      manifest.
    - Between `lds shape extract` and `lds shape close`, do the reshape
      commit first, even when the survey names `lds shape close`.
-   - After close, run `lds init` again. It writes a track README that
-     close deleted.
+   - After close, run `lds survey`, then `lds init` again. Init writes
+     a track README that close deleted. The survey first drops the
+     entry of the deleted file.
 8. Write the first pages that no source holds. Follow
    `lds asset guide/create.md`. Write the facts of the root README that
    belong in a layer into these pages by hand. Then trim the README.
@@ -75,9 +78,9 @@ enough to approve in one reply. Group files that share a disposition.
 1. **What I found**: the file count, the kinds, and one line on what
    the project is.
 2. **Proposed dispositions**: a table with the file or group, the
-   disposition, the target (a layer, a user type or the `other/` folder of a track)
-   and a short reason. The survey lists only Markdown files, so the
-   table has no other file.
+   disposition, the target (a layer, a user type or the `other/`
+   folder of a track) and a short reason. The survey lists only
+   Markdown files, so the table has no other file.
 3. **lds init choices**: the engineering root, the user root, and each
    layer that is on, off or on another template. Name the default. Read
    `lds init --help` for the layers and the templates. Propose a layer
@@ -107,4 +110,5 @@ Ask about each of these, when it applies:
 
 - Do not run `lds init` before the user approves the proposal.
 - Do not write a fact that you do not know. Write a `TODO:` stub.
-- Do not delete the root README. Trim it in the reshape pass.
+- Do not delete the root README. Trim it after step 8, when its
+  layer facts are in pages.

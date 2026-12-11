@@ -76,8 +76,8 @@ file format. Decide after the evaluation runs show whether hand edits fail.
 
 The setup mode sets the root README to `stay`, and the agent writes its
 layer facts into the first pages by hand. Let `shape` on the root README
-keep the file at `lds shape close`, so that the facts can move verbatim
-and the agent trims the file instead of deleting it.
+keep the file at `lds shape close`. Then the facts can move verbatim.
+The agent trims the file and does not delete it.
 
 ## Quiet the init and check findings for decided files
 
@@ -86,6 +86,12 @@ should leave out each file whose entry has a disposition. It should count
 a folder by its undecided files only. The same item covers the
 `index.page-unlinked` errors that `lds check` reports on `shape` and
 `move-other` sources while a shape route is open.
+
+The hand link that the guide asks for, for a `stay` file in the user
+root, makes `docs/README.md` differ from its manifest hash. Then `lds check`
+gives `index.readme-drift`, and a later `lds new` user page does not index
+into that README. For example, the track README index could list the
+`stay` files in the root.
 
 ## Evaluation runs on the test projects
 
