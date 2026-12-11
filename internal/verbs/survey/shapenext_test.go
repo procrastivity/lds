@@ -110,6 +110,9 @@ func TestShapeNext(t *testing.T) {
 			writeAt(t, p.Root, map[string]string{"engineering/specs/one.md": "# One, reshaped\n"})
 		}, StepShapeNext, "lds shape close"},
 		{"the former-ID page is current", aliasEntry, extractFirst, StepShapeNext, "lds shape close"},
+		{"the former-ID page is foreign", aliasEntry, func(t *testing.T, p *project.Project) {
+			writeAt(t, p.Root, map[string]string{"engineering/reference/former-ids.md": "# Mine\n"})
+		}, StepShapeNext, "move it, or remove the aliases"},
 		{"the former-ID page is stale", aliasEntry, func(t *testing.T, p *project.Project) {
 			extractFirst(t, p)
 			setManifest(t, p, "[D1]", "[D1, D2]")

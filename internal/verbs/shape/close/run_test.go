@@ -611,3 +611,14 @@ func TestRun_RefusesWithAStaleFormerIDPage(t *testing.T) {
 		t.Fatal("the page lost the new alias")
 	}
 }
+
+func TestRun_RefusesWithAForeignFormerIDPage(t *testing.T) {
+	aliased := strings.Replace(entry("spec", "engineering/specs/spec.md", "notes.md:1-5"), "    to:", "    aliases: [D1]\n    to:", 1)
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, body(aliased))
+	write(t, proj.Root, "engineering/specs/spec.md", twoSource)
+	write(t, proj.Root, "engineering/reference/former-ids.md", "# Mine\n")
+	_, _, err := Run(proj)
+	if codeOf(err) != CodeShapeOpen || !strings.Contains(err.Error(), "move it, or remove the aliases") {
+		t.Fatalf("Run = %v", err)
+	}
+}

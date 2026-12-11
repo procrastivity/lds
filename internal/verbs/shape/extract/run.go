@@ -11,6 +11,7 @@ import (
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/scaffold"
+	"github.com/procrastivity/lds/internal/shape"
 	"github.com/procrastivity/lds/internal/templates"
 	"github.com/procrastivity/lds/internal/verbs/shape/validate"
 )
@@ -35,6 +36,10 @@ const (
 	StateCreated = "created"
 	// StateCurrent is a page that held the composed bytes already.
 	StateCurrent = "current"
+	// StateChanged is a page that holds other bytes than the entry gives,
+	// such as a reshaped page. The run kept it as it is. The Target's
+	// SHA256 and Lines are those of the bytes on disk.
+	StateChanged = "changed"
 	// StateUpdated is the former-ID page that the run wrote again, because
 	// the aliases changed.
 	StateUpdated = "updated"
@@ -190,6 +195,14 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 	}
 	w := &scaffold.Writer{Root: root, Verb: verb, Manifest: manifest, ManifestPresent: present}
 	for _, t := range report.Targets {
+		if t.State == validate.StateChanged {
+			kept, err := keptTarget(root, t)
+			if err != nil {
+				return nil, w.Fail(err)
+			}
+			res.Targets = append(res.Targets, kept)
+			continue
+		}
 		if t.State != validate.StatePending {
 			res.Targets = append(res.Targets, target(t, StateCurrent))
 			continue
@@ -241,6 +254,21 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 // target is the Result's Target for t, in state.
 func target(t validate.Target, state string) Target {
 	return Target{ID: t.ID, To: t.To, State: state, SHA256: templates.Hash(t.Data), Lines: t.Lines}
+}
+
+// keptTarget is the Target of a changed page that the run kept: its state
+// is StateChanged, and its hash and line count come from the disk.
+func keptTarget(root *safefs.Root, t validate.Target) (Target, error) {
+	out := Target{ID: t.ID, To: t.To, State: StateChanged}
+	data, err := root.ReadFile(t.To, 8<<20)
+	switch {
+	case errors.Is(err, safefs.ErrTooLarge):
+		return out, nil
+	case err != nil:
+		return out, fmt.Errorf("%s: reading %s: %w", verb, t.To, scaffold.UnwrapPath(err))
+	}
+	out.SHA256, out.Lines = templates.Hash(data), shape.CountLines(data)
+	return out, nil
 }
 
 // targetExists is the CodeTargetExists refusal for the targets paths.

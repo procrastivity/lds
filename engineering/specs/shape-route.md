@@ -142,6 +142,10 @@ the former IDs of its page in `aliases`.
 - `lds shape extract` never writes a changed page of an entry. When only
   the former-ID page needs work, it writes that page, and it does not
   refuse the changed pages.
+  It reports each such page as `changed` (`kept <page> (changed)` in the
+  text output, with the hash of the file on disk in the JSON output). It
+  also writes a warning that names the pages. The warning tells the user
+  to check, before `lds shape close`, that each one holds its source text.
 - `lds shape close` refuses with `refusal.shape-open` when the page is
   missing or out of date. The close deletes the manifest, and the manifest
   is the only record of the aliases.

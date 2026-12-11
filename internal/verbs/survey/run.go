@@ -402,6 +402,8 @@ func (r *Result) shapeNext(root string, sroot *safefs.Root, cfg *project.Config,
 		}
 	}
 	switch {
+	case rep.FormerIDs != nil && rep.FormerIDs.State == validate.FormerIDsForeign && rep.Errors() == 0:
+		r.Next = Next{StepShapeNext, fmt.Sprintf("%s is not the page that lds shape extract writes: move it, or remove the aliases from the shape manifest", rep.FormerIDs.Path)}
 	case rep.Errors() > 0:
 		r.Next = Next{StepShapeNext, fmt.Sprintf("run lds shape validate, and fix the findings (%d)", rep.Errors())}
 	case len(rep.Targets) == 0:

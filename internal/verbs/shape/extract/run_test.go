@@ -710,3 +710,25 @@ func TestRun_FormerIDsAfterReshape(t *testing.T) {
 		t.Error("a changed page was written again")
 	}
 }
+
+// A hand-written page at an entry's target is a changed page. With
+// aliases, extract still writes the former-ID page, but it reports the
+// hand-written page as changed, and it warns.
+func TestRun_FormerIDsKeepsAHandWrittenTarget(t *testing.T) {
+	proj := newProject(t, map[string]string{"a.md": "one\n"}, body(aliased("one", "engineering/specs/existing.md", "[D1]", "a.md:1")))
+	write(t, proj.Root, "engineering/specs/existing.md", "# Mine\n")
+	res := run(t, proj)
+	if len(res.Targets) != 1 || res.Targets[0].State != StateChanged || res.Targets[0].SHA256 != templates.Hash([]byte("# Mine\n")) || res.Targets[0].Lines != 1 {
+		t.Fatalf("targets = %+v", res.Targets)
+	}
+	if read(t, proj.Root, "engineering/specs/existing.md") != "# Mine\n" {
+		t.Fatal("the page changed")
+	}
+	var out, errOut bytes.Buffer
+	if err := WriteText(&out, res); err != nil || !strings.Contains(out.String(), "kept engineering/specs/existing.md (changed)") {
+		t.Fatalf("text = %q, %v", out.String(), err)
+	}
+	if err := WriteWarnings(&errOut, res); err != nil || !strings.Contains(errOut.String(), "engineering/specs/existing.md") || !strings.Contains(errOut.String(), "lds shape close") {
+		t.Fatalf("warnings = %q, %v", errOut.String(), err)
+	}
+}

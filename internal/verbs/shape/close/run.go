@@ -196,6 +196,11 @@ func refusal(report *validate.Report) error {
 			strings.Join(pending, ", "), be))
 	}
 	if f := report.FormerIDs; f != nil && f.State != validate.FormerIDsCurrent {
+		if f.State == validate.FormerIDsForeign {
+			return ldserr.New(CodeShapeOpen, fmt.Sprintf(
+				"%s exists, and it is not the page that lds shape extract writes from the aliases; move it, or remove the aliases from the shape manifest",
+				f.Path))
+		}
 		why := "does not hold the former IDs of the shape manifest"
 		if f.State == validate.FormerIDsMissing {
 			why = "does not exist, and the shape manifest has aliases"
