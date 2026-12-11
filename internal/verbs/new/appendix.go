@@ -110,6 +110,9 @@ func runAppendix(proj *project.Project, k templates.KindInfo, opts Options, slug
 	}
 
 	w := &scaffold.Writer{Root: root, Verb: verb, Manifest: manifest, ManifestPresent: manifestPresent}
+	if err := templates.SaveBase(root, project.BasesDir, page.Template); err != nil {
+		return nil, scaffold.WriteError(verb, project.BasesDir, err)
+	}
 	if err := w.Create(rel, page.Data); err != nil {
 		var lerr *ldserr.Error
 		if !errors.As(err, &lerr) && errors.Is(err, fs.ErrExist) {

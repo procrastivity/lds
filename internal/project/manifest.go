@@ -19,6 +19,9 @@ import (
 // decision 2).
 const ManifestFile = MarkerDir + "/manifest.yaml"
 
+// BasesDir holds raw templates that embedded history cannot recover.
+const BasesDir = MarkerDir + "/bases"
+
 // ManifestVersion is the only manifest schema version this build reads
 // and writes.
 const ManifestVersion = 1
@@ -30,15 +33,15 @@ const CodeManifestInvalid = "validation.manifest"
 // HashPrefix is the prefix of every hash in the manifest.
 const HashPrefix = "sha256:"
 
-// Manifest is .lds/manifest.yaml: one entry for each file that lds
-// rendered from a template, with what it needs to rebuild the file
-// (render(template, vars)) and to tell whether a person changed it.
+// Manifest records rendered files and raw exports. Rendered files use
+// render(template, vars); exports use the raw template with empty vars.
+// Both record a rendered hash to detect later edits.
 type Manifest struct {
 	Version int     `yaml:"version"`
 	Files   []Entry `yaml:"files"`
 }
 
-// Entry is one rendered file.
+// Entry is one rendered file or raw export.
 type Entry struct {
 	// Path is the file, relative to the project root.
 	Path string `yaml:"path"`
@@ -86,7 +89,13 @@ func ParseManifest(file string, data []byte) (*Manifest, error) {
 	seen := map[string]bool{}
 	for i, e := range m.Files {
 		where := fmt.Sprintf("files[%d]", i)
-		if err := CheckPath(where+".path", e.Path); err != nil {
+		checkedPath := e.Path
+		// Raw project exports live inside .lds/assets, unlike pages.
+		// No other entry may address LDS state below .lds/.
+		if e.Path == MarkerDir+"/assets/"+e.Asset && len(e.Vars) == 0 && e.Rendered == e.Template {
+			checkedPath = e.Asset
+		}
+		if err := CheckPath(where+".path", checkedPath); err != nil {
 			return nil, fail("%v", err)
 		}
 		if seen[e.Path] {

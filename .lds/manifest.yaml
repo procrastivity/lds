@@ -73,6 +73,15 @@ files:
     vars:
       index: '- [The skill and the CLI](skill-and-cli.md)'
     rendered: sha256:e81b2bcb15b3bb12ad2e84adae44be2991bf05f75b94fd9b3fd16d41cc13e119
+  - path: engineering/decisions/0006-retain-override-bases.md
+    asset: templates/adr-madr-minimal.md
+    source: embedded
+    template: sha256:085d6dfff6ec0608d83ca986baba810c597285d1c1f28c89bdf61cc38c4d6ed0
+    vars:
+      date: "2026-12-11"
+      number: "0006"
+      title: Retain non-embedded template merge bases by hash
+    rendered: sha256:631e462f42119f71e2cf590ff18bca52d28717297856329f11ab7b06dd0a1f5f
   - path: engineering/decisions/README.md
     asset: templates/readme-decisions.md
     source: embedded
@@ -84,7 +93,8 @@ files:
         - [ADR-0003: Find the project root by walking up to .lds/](0003-walk-up-project-root.md)
         - [ADR-0004: Shape existing docs through a reviewed manifest and a mechanical extract](0004-reviewed-manifest-and-mechanical-extract.md)
         - [ADR-0005: One projected skill loads its guides, with no copies in projects](0005-one-skill-no-project-copies.md)
-    rendered: sha256:508a6a73d986aee5a83cfd6a636a9a8d8709aee98cf4fc8cee8bc8079b55ba18
+        - [ADR-0006: Retain non-embedded template merge bases by hash](0006-retain-override-bases.md)
+    rendered: sha256:e26198fe6bca998196a40595e7840ea61ca6c0815b4e8931fe98939b921ff5e6
   - path: engineering/implementation/README.md
     asset: templates/readme-implementation.md
     source: embedded
@@ -128,8 +138,16 @@ files:
     source: embedded
     template: sha256:0e51932cbaa81dcae20424748e9eeed262ef80858df5ec032ac67f258f9bc652
     vars:
-      index: No pages yet.
-    rendered: sha256:b1312c756034abecedcf77f73d6d34e36f86ab822e02f323edbebf6e17d6f73a
+      index: '- [Asset export](asset-export.md)'
+    rendered: sha256:04be719780e5b501347964f5372b54b418340123fab100f0f71b858ae60b5d63
+  - path: engineering/reference/asset-export.md
+    asset: templates/reference-cli.md
+    source: embedded
+    template: sha256:824a967065c368dff957f1418fdb3819176d1a6c03e1b23baabb38b34ec41606
+    vars:
+      date: "2026-12-11"
+      title: Asset export
+    rendered: sha256:a79bd50e9c5b80a6b4844b68a3805346df7299e0fb379fbaa930021390ae377f
   - path: engineering/specs/README.md
     asset: templates/readme-specs.md
     source: embedded
@@ -137,5 +155,14 @@ files:
     vars:
       index: |-
         - [Appendices](appendices.md)
+        - [Asset export and base recovery](asset-export.md)
         - [The shape route](shape-route.md)
-    rendered: sha256:d0f0a6fe295e35144df039b47ef00732a226484100fb67b1c72d03c47e46334b
+    rendered: sha256:1603483819048358913faa03ad60c5776571e8c3645de364291f5ec50a827ba5
+  - path: engineering/specs/asset-export.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: Asset export and base recovery
+    rendered: sha256:8f7883dbed48b0ff4ca9e716867060d83097a705ca700eebc8fc9dd913d0aa04

@@ -11,6 +11,7 @@ import (
 	"github.com/procrastivity/lds/internal/cliflags"
 	"github.com/procrastivity/lds/internal/iostreams"
 	assetverb "github.com/procrastivity/lds/internal/verbs/asset"
+	"github.com/procrastivity/lds/internal/verbs/assetexport"
 	checkverb "github.com/procrastivity/lds/internal/verbs/check"
 	doctorverb "github.com/procrastivity/lds/internal/verbs/doctor"
 	initverb "github.com/procrastivity/lds/internal/verbs/init"
@@ -70,7 +71,9 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 	// internal/verbs/ (C1.4). Every Command constructor ends with
 	// surface.Annotate — the manifest walk hard-errors without it (C3.2).
 	root.AddCommand(checkverb.Command(streams))
-	root.AddCommand(assetverb.Command(streams))
+	asset := assetverb.Command(streams)
+	asset.AddCommand(assetexport.Command(streams))
+	root.AddCommand(asset)
 	root.AddCommand(initverb.Command(streams))
 	root.AddCommand(newverb.Command(streams))
 	// shape is a parent command: its leaves carry the surface kind.

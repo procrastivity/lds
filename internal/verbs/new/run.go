@@ -227,6 +227,9 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 	}
 
 	w := &scaffold.Writer{Root: root, Verb: verb, Manifest: manifest, ManifestPresent: manifestPresent}
+	if err := templates.SaveBase(root, project.BasesDir, page.Template); err != nil {
+		return nil, scaffold.WriteError(verb, project.BasesDir, err)
+	}
 	if err := w.Create(rel, page.Data); err != nil {
 		var lerr *ldserr.Error
 		if !errors.As(err, &lerr) && errors.Is(err, fs.ErrExist) {
@@ -443,7 +446,7 @@ func render(rootPath string, k templates.KindInfo, name, rel string, vars map[st
 	if err != nil {
 		return scaffold.Pending{}, "", fmt.Errorf("new: rendering %s: %w", where, err)
 	}
-	return scaffold.Pending{Data: out, Entry: project.Entry{
+	return scaffold.Pending{Data: out, Template: tmpl, Entry: project.Entry{
 		Path:     rel,
 		Asset:    asset,
 		Source:   resolved.Source.String(),
