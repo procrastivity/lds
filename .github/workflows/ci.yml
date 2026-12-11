@@ -3,6 +3,10 @@
 # gate on this workflow's checks without either workflow having to know the
 # other's schedule. Actions are SHA-pinned (C6.5); bump the SHA and the trailing
 # version comment together.
+#
+# Only CI caches. Release and unstable builds start without these caches.
+# Pull requests restore caches but never save. Only main saves, so PRs
+# cannot evict main's entries from the shared cache quota.
 name: CI
 
 on:
@@ -35,6 +39,22 @@ jobs:
           diagnostic-endpoint: ""
           # v21 and later install Determinate Nix by default; keep upstream Nix.
           determinate: false
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        # A cache problem must never fail a job whose real work passed.
+        continue-on-error: true
+        with:
+          primary-key: nix-${{ runner.os }}-check-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-check-
+          save: ${{ github.ref == 'refs/heads/main' }}
+          gc-max-store-size-linux: 5G
+      - id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-check-${{ hashFiles('go.sum') }}
+          restore-keys: go-${{ runner.os }}-check-
       - name: Repository hygiene
         run: nix develop --command pre-commit run --all-files
       - name: Checks
@@ -43,6 +63,13 @@ jobs:
         run: nix develop --command make docs-check
       - name: Race detector
         run: nix develop --command make race
+      - if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   nix-build:
     runs-on: ubuntu-latest
@@ -56,6 +83,13 @@ jobs:
           diagnostic-endpoint: ""
           # v21 and later install Determinate Nix by default; keep upstream Nix.
           determinate: false
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        continue-on-error: true
+        with:
+          # Only check saves the Nix store. Other jobs restore its entry.
+          primary-key: nix-${{ runner.os }}-check-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-check-
+          save: false
       - run: nix develop --command nix build
 
   # Build-only, not executed — no native darwin runner; cross-compilation
@@ -77,8 +111,30 @@ jobs:
           diagnostic-endpoint: ""
           # v21 and later install Determinate Nix by default; keep upstream Nix.
           determinate: false
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        continue-on-error: true
+        with:
+          # Only check saves the Nix store. Other jobs restore its entry.
+          primary-key: nix-${{ runner.os }}-check-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-check-
+          save: false
+      - id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-cross-${{ matrix.target.os }}-${{ matrix.target.arch }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-${{ runner.os }}-cross-${{ matrix.target.os }}-${{ matrix.target.arch }}-
       - name: build ${{ matrix.target.os }}/${{ matrix.target.arch }}
         run: |
           nix develop --command env \
             CGO_ENABLED=0 GOOS=${{ matrix.target.os }} GOARCH=${{ matrix.target.arch }} \
             go build -o "$DIST/lds-${{ matrix.target.os }}-${{ matrix.target.arch }}" ./cmd/lds
+      - if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}

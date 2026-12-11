@@ -154,7 +154,7 @@ fi
 
 # Empty when no release tag exists yet: a real v0.0.0 is a valid tag, so
 # it cannot double as the "no tags" sentinel.
-CURRENT=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo "")
+CURRENT=$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude 'v*[!0-9.]*' --abbrev=0 2>/dev/null || echo "")
 if [[ -n "$EXPLICIT_TAG" ]]; then
 	TAG="$EXPLICIT_TAG"
 else

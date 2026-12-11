@@ -6,7 +6,10 @@ name: Release
 
 on:
   push:
-    tags: ['v[0-9]*']
+    # A hand-pushed pre-release tag must not publish binaries stamped
+    # with an earlier release version. In Actions filters, + repeats
+    # the preceding character or range one or more times.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: write
