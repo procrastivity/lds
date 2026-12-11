@@ -1,8 +1,18 @@
 # Comparison with lds-old and the old build
 
+**Date**: 2026-12-10
+
+This page compares LDS with its two predecessors: lds-old, the original
+methodology, and the old build, `procrastivity/lds-abandoned`. It lists
+what LDS keeps from each, and what it fixes in lds-old. The
+[vision](vision.md) has a table that compares the two predecessors.
+
+---
+
 ## Keep from lds-old
 
-- The seven layers, the authority order (revised by decision 8), and "one
+- The seven layers, the authority order (revised in
+  [the layers and their authority](layers.md#authority-order)), and "one
   canonical place for each fact".
 - Template choice for each layer (MADR minimal, Y-statement or MADR full for
   ADRs, and so on), recorded so that later commands use it.
@@ -24,15 +34,21 @@
   `install.md` is 2780 lines, and it needs a `/clear` between sessions. Move
   the mechanics into the CLI, and keep the agent instructions short.
 - **The user track has no templates.** The Diátaxis guidance exists only
-  inside the migration workflow. Fixed by decision 11.
+  inside the migration workflow. The
+  [user-track templates](scope.md#user-track-templates) fix this.
 - **Naming drift.** Layer 2 is "Vision", but its folder is `product/`.
   Behaviors live in `features/`. The user-track folders are
-  `getting-started/` and `guides/`, not tutorials and how-to. Fixed by
-  decision 3.
+  `getting-started/` and `guides/`, not tutorials and how-to. The
+  [layer names](layers.md#layer-names) fix this.
 - **Maintenance workflows are copied into each project.** The copies
-  drift from the distribution. Fixed by decision 6.
-- **The extraction manifest schema is 1112 lines.** Fixed by decision 5.
-- **Tooling tiers** (Vale, Log4brains, Structurizr). Dropped by decision 12.
+  drift from the distribution.
+  [ADR-0005](../decisions/0005-one-skill-no-project-copies.md) fixes this.
+- **The extraction manifest schema is 1112 lines.**
+  [ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)
+  and the manifest format in the [shape route](../specs/shape-route.md)
+  fix this.
+- **Tooling tiers** (Vale, Log4brains, Structurizr). The
+  [scope](scope.md#non-goals) drops them.
 
 ## Keep from the old build (lessons, not code)
 
@@ -43,9 +59,21 @@
 - macOS and Linux from the first release. Release binaries, an install
   method, and a CI recipe that works outside GitHub Actions.
 - Help text says what a command does, not what it refuses to do.
-
 - **Toolsmith:** generate the new repository with `toolsmith new`, and do
   not copy the current chassis. `toolsmith check` on the old build reports
   one finding: its contract reconciliation is at v1.2, and the contract is at
-  v1.6. xmr's `engineering/migration/toolsmith-feedback.md` says that a
-  fresh skeleton is already stale at birth, so reconcile on day one.
+  v1.6. Toolsmith feedback from a test project says that a fresh skeleton
+  is already stale at birth, so reconcile on day one.
+
+[ADR-0001](../decisions/0001-restart-lds.md) records the other lessons from
+the old build.
+
+---
+
+## Related Documents
+
+- [Vision](vision.md): what LDS is, and why the project restarted.
+- [ADR-0001](../decisions/0001-restart-lds.md): the restart, and the split
+  between the skill and the CLI.
+- [Retire the old pieces](../implementation/old-pieces.md): what happens to
+  the old build and its leftovers.

@@ -1,48 +1,139 @@
 # The shape route
 
-4. **Confidence folders: none. Confidence is a manifest field only.**
-   - No `migration/` or `blackhole/` folder is ever written.
-   - Each manifest entry carries `confidence` (high, medium or low) and
-     `reason`. Both are review aids, and they do not route content.
-   - The CLI computes coverage per source file, flags overlaps, and lists
-     every line that no entry covers.
-   - `extract` refuses until every line of every source has a target or an
-     `excluded` entry with a reason. The skill and the human resolve the
-     gaps first.
-   - The shape workspace is `.lds/shape/`. It is not named `migration/`,
-     which avoids the clash with xmr's own `engineering/migration/`.
-   - The old "suggest heuristic updates" output is dropped. The
-     classification guidance lives in the projected skill.
+**Date**: 2026-12-09
 
-   ```yaml
-   version: 1
-   sources:                        # written by `lds shape scan`, never by the model
-     engineering/migration/decisions.md: {sha256: "…", lines: 812}
-   entries:
-     - id: d01-one-binary
-       from:                       # ordered; one item is the normal case
-         - {file: engineering/migration/decisions.md, lines: 12-48}
-       to: engineering/decisions/0001-one-binary-carries-all-skills.md
-       title: One binary carries all the skills   # optional
-       confidence: high            # review aid only (decision 4)
-       reason: chooses between alternatives; expensive to reverse
-   excluded:
-     - {file: engineering/migration/decisions.md, lines: 400-430, reason: C3 audit record, not a decision}
-   ```
+**Status**: accepted
 
-   - **`validate`** checks four things:
-     - Coverage: placed lines plus excluded lines equal every line.
-     - No overlaps.
-     - No duplicate `to`. To merge several sources into one page, use
-       several `from` items.
-     - Hash freshness: a changed source needs a new `scan`.
+---
 
-   - **Extracted pages get no template-manifest entry** (decision 2),
-     because no template rendered them.
-   - **Close-out (`lds shape close`)** deletes the fully covered sources
-     and `.lds/shape/`. Git keeps the history. ADR numbers are chosen in
-     the manifest's `to` paths, so the close-out does not renumber.
+## Overview
 
-- **Confidence folders.** No `blackhole/` was ever committed. `.migration/`
-  was deleted after each shape. scind's guide still describes both folders.
-  xmr's own `engineering/migration/` (a port record) clashes with the name.
+The shape route sorts the existing docs of a project into the layers. A
+shape manifest maps line ranges of the source files to new pages. The CLI
+checks the manifest, copies the ranges into the pages, and then deletes
+the sources. This page gives the manifest format and the work of each
+`lds shape` verb.
+[ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)
+gives the rules: git as the approval, the verbatim extract, exact parity
+and a separate reshape step.
+
+**Related Documents**:
+
+- [The fresh and shape routes](../product/routes.md): why shape is the
+  default route.
+- [ADR-0002](../decisions/0002-embedded-templates-and-manifest.md): the
+  template manifest.
+- [ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md):
+  the approval, extract, parity and reshape rules.
+- [ADR-0005](../decisions/0005-one-skill-no-project-copies.md): the
+  projected skill and its shape mode.
+- [The skill and the CLI](../architecture/skill-and-cli.md): the
+  `lds shape` verbs among the other verbs.
+
+---
+
+## Behavior
+
+### Normal Flow
+
+1. `lds shape scan` writes the `sources` of the manifest.
+2. The skill drafts `entries` and `excluded`. A human reviews the
+   manifest as a git diff and commits it
+   ([ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)).
+3. `lds shape validate` checks the manifest (see
+   [Validation Rules](#validation-rules)).
+4. `lds shape extract` copies the ranges into the pages
+   ([ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)).
+5. The skill reshapes the pages in a separate commit
+   ([ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)).
+6. `lds shape close` closes the work (see [Close-out](#close-out)).
+
+### Confidence is a manifest field only
+
+There are no confidence folders.
+
+- No `migration/` or `blackhole/` folder is ever written.
+- Each manifest entry carries `confidence` (high, medium or low) and
+  `reason`. Both are review aids, and they do not route content.
+- The CLI computes coverage per source file, flags overlaps, and lists
+  every line that no entry covers.
+- The shape workspace is `.lds/shape/`. The workspace does not use the
+  name `migration/`. This avoids the clash with a test project's own
+  `migration/` folder.
+- The old "suggest heuristic updates" output is dropped. The
+  classification guidance lives in the projected skill.
+
+**Evidence.** No adoption ever committed a `blackhole/` folder. Each shape
+deleted its `.migration/` folder after the work. One adoption's guide still
+describes both folders. A test project has its own `migration/` folder (a
+port record), and that name clashes with the old workspace name.
+
+### Close-out
+
+`lds shape close` deletes the fully covered sources and `.lds/shape/`. Git
+keeps the history. ADR numbers are chosen in the manifest's `to` paths, so
+the close-out does not renumber.
+
+`lds shape close` removes `.lds/shape/` only when the folder is empty
+after it deletes the manifest. When the folder holds other files, the
+folder stays, and the command writes a warning.
+
+---
+
+## Data Schema
+
+### Shape manifest
+
+The shape manifest is at `.lds/shape/manifest.yaml`.
+
+```yaml
+version: 1
+sources:                        # written by `lds shape scan`, never by the model
+  notes/decisions.md: {sha256: "…", lines: 812}
+entries:
+  - id: use-sqlite
+    from:                       # ordered; one item is the normal case
+      - {file: notes/decisions.md, lines: 12-48}
+    to: engineering/decisions/0001-use-sqlite.md
+    title: Use SQLite for local storage   # optional
+    confidence: high            # review aid only
+    reason: chooses between alternatives; expensive to reverse
+excluded:
+  - {file: notes/decisions.md, lines: 400-430, reason: "audit record, not a decision"}
+```
+
+### Validation Rules
+
+**`validate`** checks four things:
+
+- Coverage: placed lines plus excluded lines equal every line.
+- No overlaps.
+- No duplicate `to`. To merge several sources into one page, use
+  several `from` items.
+- Hash freshness: a changed source needs a new `scan`.
+
+A blank source line needs no range. `lds shape validate` also checks
+these things:
+
+- a unique `id` for each entry
+- the target path of each page
+- the file name and the number of each ADR target
+- the headings that a `title` shifts
+
+---
+
+## Error Handling
+
+`extract` refuses until every line of every source has a target or an
+`excluded` entry with a reason. The skill and the human resolve the gaps
+first. A blank source line needs no range.
+
+---
+
+## Integration Points
+
+### With the template manifest
+
+Extracted pages get no template-manifest entry
+([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md)),
+because no template rendered them.

@@ -1,12 +1,46 @@
 # Roadmap
 
-- **Harnesses.** xcind and bizapps use Claude Code only. xmr supports
-  Claude Code, Pi and OpenCode.
+**Date**: 2026-12-10
 
-9. **Harnesses: Claude Code first. Pi and OpenCode follow early.**
-   - The first release projects the skill into Claude Code only, the one
-     harness in the toolsmith skeleton.
-   - Port the `pi` and `opencode` packages from `xmr/internal/harness/` as
-     an early follow-up, after `init`, `check` and `new` work and the
-     skill's router has settled. Each port is a registry row plus a
-     projection package (toolsmith C4.2).
+This page records the planned order of work for the agent harnesses that
+LDS supports.
+
+---
+
+## Current Status
+
+**Status**: `lds init`, `lds check` and `lds new` exist. `lds install`
+projects the skill into Claude Code only.
+
+---
+
+## Planned Enhancements
+
+### Near-Term
+
+LDS supports Claude Code first, not all three harnesses at once, because
+Claude Code is the one harness in the toolsmith skeleton. The first release
+projects the skill into Claude Code only. Pi and OpenCode follow early.
+
+1. **Pi and OpenCode harnesses**
+- Description: port the `pi` and `opencode` harness packages from a test
+  project as an early follow-up. Each port is a registry row plus a
+  projection package (toolsmith C4.2).
+- Status: Planned. Nobody has started the work.
+- Depends on: `init`, `check` and `new` work (they exist now), and the
+  skill's router has settled.
+
+---
+
+## Evidence
+
+**Harnesses.** Two adoptions use Claude Code only. A test project supports
+Claude Code, Pi and OpenCode.
+
+---
+
+## Related Documents
+
+- [ADR-0005](../decisions/0005-one-skill-no-project-copies.md): the one
+  projected skill, and its rule that the skill names no harness feature.
+- [Vision](vision.md): what LDS is, and why the project restarted.

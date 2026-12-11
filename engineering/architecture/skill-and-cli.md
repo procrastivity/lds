@@ -1,29 +1,80 @@
 # The skill and the CLI
 
-## Architecture
+**Date**: 2026-12-09
 
-Split the work by kind. The verb names below are working names. Fix them
-when you decide the verb surface.
-- **The projected skill does judgment** (decision 6). It has one router and
-  these modes: setup, shape, create, drift, refine and accuracy. Each mode's
-  guide is loaded with `lds asset guide/<mode>.md`.
-- **The CLI does mechanics:**
-  - `init`: write `.lds/config.yaml` (track roots, and each layer's template
-    or `skip`), and scaffold the tracks with READMEs that explain what goes
-    where (decisions 1–3).
-  - `new <kind> <title>`: render a page from the selected template, with ADR
-    numbering and an index link, and record it in the manifest (decision 2).
-    `new appendix <page> <title>` creates an appendix (decision 7).
-  - `check`: links and anchors, structure (pages in the right layer, ADR
-    numbering and status, appendix parents), pages missing from the index,
-    unfilled guidance and placeholders, stale manifest entries, old
-    `maintenance/` copies, and advisory size thresholds (decisions 2, 6
-    and 7).
-  - `asset <path>`: resolve a template or guide (project, then user, then
-    share, then embedded) and print it with its source.
-  - Template export and update: write raw defaults to the project or user
-    level, and update unmodified files. A three-way merge is the stretch
-    goal (decision 2).
-  - The shape route: `shape scan`, `validate`, `extract` and `close`
-    (decisions 4 and 5).
-  - The standard toolsmith verbs: install, uninstall, doctor, manifest and version.
+**Status**: accepted
+
+---
+
+## System Context
+
+### Overview
+
+lds splits the work by kind. The projected skill does judgment, and the
+CLI does mechanics. [ADR-0001](../decisions/0001-restart-lds.md) holds
+this split.
+
+---
+
+## Containers
+
+### Container Descriptions
+
+- **The projected skill does judgment**
+  ([ADR-0005](../decisions/0005-one-skill-no-project-copies.md)). It has
+  one router and these modes: setup, shape, create, drift, refine and
+  accuracy. Each mode's guide is loaded with `lds asset guide/<mode>.md`.
+- **The CLI does mechanics.** Its verbs are the key components below.
+
+---
+
+## Key Components
+
+### CLI verbs
+
+The verb names below are working names. Fix them when you decide the verb
+surface.
+
+- `init`: write `.lds/config.yaml` (track roots, and each layer's template
+  or `skip`), and scaffold the tracks with READMEs that explain what goes
+  where ([routes](../product/routes.md),
+  [ADR-0002](../decisions/0002-embedded-templates-and-manifest.md) and
+  [layers](../product/layers.md)).
+- `new <kind> <title>`: render a page from the selected template, with ADR
+  numbering and an index link, and record it in the manifest
+  ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md)).
+  `new appendix <page> <title>` creates an appendix
+  ([appendices](../specs/appendices.md)).
+- `check`: links and anchors, structure (pages in the right layer, ADR
+  numbering and status, appendix parents), pages missing from the index,
+  unfilled guidance and placeholders, stale manifest entries, old
+  `maintenance/` copies, and advisory size thresholds
+  ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md),
+  [ADR-0005](../decisions/0005-one-skill-no-project-copies.md) and
+  [appendices](../specs/appendices.md)).
+- `asset <path>`: resolve a template or guide (project, then user, then
+  share, then embedded) and print it with its source.
+- Template export and update: write raw defaults to the project or user
+  level, and update unmodified files. A three-way merge is the stretch
+  goal ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md)).
+- The shape route: `shape scan`, `validate`, `extract` and `close`
+  ([shape route](../specs/shape-route.md) and
+  [ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md)).
+- The standard toolsmith verbs: install, uninstall, doctor, manifest and
+  version.
+
+These verbs now exist with fixed names (`lds --help` and
+`lds shape --help`): `init`, `new` (also `new appendix`), `check`,
+`asset`, `shape scan`, `shape validate`, `shape extract`, `shape close`,
+`install`, `uninstall`, `doctor`, `manifest` and `version`. Template
+export and update has no verb yet.
+
+---
+
+## Related Documents
+
+- [ADR-0001](../decisions/0001-restart-lds.md): the restart, and the split
+  between the skill and the CLI.
+- [ADR-0005](../decisions/0005-one-skill-no-project-copies.md): one
+  projected skill that loads its guides.
+- [Vision](../product/vision.md)
