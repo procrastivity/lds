@@ -38,6 +38,7 @@ func TestReleaseVersions(t *testing.T) {
 				t.Helper()
 				cmd := exec.Command(name, args...)
 				cmd.Dir = root
+				cmd.Env = withoutMakeState(os.Environ())
 				out, err := cmd.CombinedOutput()
 				if err != nil {
 					t.Fatalf("%s %v: %v\n%s", name, args, err, out)
@@ -81,7 +82,7 @@ func TestReleaseVersions(t *testing.T) {
 			}
 			cmd := exec.Command("bash", "contrib/release", "--patch")
 			cmd.Dir = root
-			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+			cmd.Env = append(withoutMakeState(os.Environ()), "PATH="+bin+":"+os.Getenv("PATH"))
 			out, err := cmd.CombinedOutput()
 			if err == nil || !strings.Contains(string(out), " -> "+tt.wantTag+" on branch main") {
 				t.Fatalf("release bump: err=%v output=%s", err, out)
@@ -91,4 +92,21 @@ func TestReleaseVersions(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withoutMakeState drops the variables an outer make exports to its
+// children. When `make test` runs with VERSION=... on its command line,
+// MAKEFLAGS carries that VERSION into the fixture's make and overrides the
+// stamp under test.
+func withoutMakeState(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		switch name {
+		case "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES":
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
 }
