@@ -20,6 +20,13 @@ The plan files in `engineering/implementation/` (`*-plan.md`,
 `toolsmith-reconcile.md`) record past pull requests. Do not edit them,
 except to remove a name that the privacy rule below does not allow.
 
+## Find the work
+
+The ready work is in wip. Each matter has a workplan and follows a
+backlog item. Start with `wip plumbing next`, and follow the wip skill.
+When your harness has no wip skill, run `wip install <harness>`. When
+`wip` is not on the machine, use the backlog page.
+
 ## Shell and tools
 
 - Go and the lint tools are only in the Nix dev shell. Run every `go`,
