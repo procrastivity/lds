@@ -21,9 +21,9 @@ headings to entries.
 When `init` or `new` renders from a project or user override, the
 manifest's `template` hash points at bytes that lds does not keep. When the
 override changes, the merge base is lost. See init plan step 5, and
-decision 2 of the restart brief.
+[ADR-0002](../decisions/0002-embedded-templates-and-manifest.md).
 
-Settle this with the template export verb from decision 2.
+Settle this with the template export verb from ADR-0002.
 
 ## Port the v0.0.8 skeleton's release forms
 
@@ -80,7 +80,7 @@ whether `check` treats a root page differently.
   `.lds/manifest.yaml`. So a README that a person or a hook changed passes
   `make docs-check`. A deleted README in a layer folder with no pages also
   gives no `check` finding. Only `init` catches it, because it creates the
-  file again. Decision 2 of the [restart brief](restart-brief.md) already
+  file again. [ADR-0002](../decisions/0002-embedded-templates-and-manifest.md) already
   gives `check` the job of reporting stale manifest entries.
 
 Decide which of these `check` reports, and at which severity. For the

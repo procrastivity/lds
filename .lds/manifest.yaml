@@ -56,10 +56,9 @@ files:
         - [Methodology sources](methodology-sources.md)
         - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
         - [Retire the old pieces](old-pieces.md)
-        - [LDS restart brief](restart-brief.md)
         - [LDS next steps: the shape route — plan](shape-plan.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:d2e1790558defe59c040d2fd9190e51ad348db67befb0648a0d8aa48fd5fd66d
+    rendered: sha256:f65b2be4a61606769f9d3ec08d7b946ed05a6bcd3a61cd7504adf66a25f3ee46
   - path: engineering/product/README.md
     asset: templates/readme-product.md
     source: embedded

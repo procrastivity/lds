@@ -13,6 +13,5 @@ another layer, then remove the page.
 - [Methodology sources](methodology-sources.md)
 - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
 - [Retire the old pieces](old-pieces.md)
-- [LDS restart brief](restart-brief.md)
 - [LDS next steps: the shape route — plan](shape-plan.md)
 - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
