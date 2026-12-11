@@ -174,7 +174,7 @@ audits no part of C6.4 or C5.5 (E1).
 
 lds has no tags yet. The first release from `main` runs
 `contrib/promote-stable`, which writes a `bin-vX.Y.Z` tag. The anchored
-`tag_pattern` is already in place, so the xmr release-notes bug that T42
+`tag_pattern` is already in place, so the release-notes bug that T42
 names cannot occur.
 
 The v0.0.8 skeleton has two forms that lds does not have (E5):

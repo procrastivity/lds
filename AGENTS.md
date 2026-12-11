@@ -17,7 +17,8 @@ file gives the rules for the work.
    the order of work.
 
 The plan files in `engineering/implementation/` (`*-plan.md`,
-`toolsmith-reconcile.md`) record past pull requests. Do not edit them.
+`toolsmith-reconcile.md`) record past pull requests. Do not edit them,
+except to remove a name that the privacy rule below does not allow.
 
 ## Shell and tools
 

@@ -346,7 +346,7 @@ manifest does not exist until `init` and `new` write it.
 
 **Not in this version:** lds-old's `{snake_case}` placeholders. The
 pattern `\{[A-Za-z_][^{}\n]*\}` catches all of them, but it also matches
-braces in prose. Revisit this with the xmr fixture.
+braces in prose. Revisit this with the test project fixture.
 
 ## Finish
 
