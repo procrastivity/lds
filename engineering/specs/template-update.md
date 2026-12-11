@@ -16,6 +16,11 @@ The first version updates recorded template identities only. It does
 not switch templates, update raw exported assets or guides, merge edits,
 restore bundles automatically, or collect retained data.
 
+The draft follow-ups specify [opt-in merging](template-merge.md),
+[saved-state restore](recovery-restore.md),
+[bundle cleanup](recovery-cleanup.md) and [base cleanup](base-cleanup.md).
+They describe future work, not commands available in this version.
+
 ## Behavior
 
 ### Preflight reads every target before writes
