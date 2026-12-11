@@ -103,3 +103,60 @@ func TestComposeHealed(t *testing.T) {
 		t.Fatalf("a partial range changed:\n%s", got)
 	}
 }
+
+// TestHealProse checks that a line that looks like a link definition but
+// is prose, a footnote or a lazy continuation stays as it is.
+func TestHealProse(t *testing.T) {
+	src := strings.Join([]string{
+		"Paragraph text",
+		"[a]: prose one",
+		"[c]: prose two",
+		"",
+		"[^1]: The footnote",
+		"[x]: lazy continuation",
+		"",
+		"Status:",
+		"[x]: done",
+		"[y]: pending",
+		"",
+		"[ok]: ../guides/ok.md",
+		"[ok2]: ../guides/ok2.md 'title'",
+		"[spaced]: ../guides/ok.md extra words",
+		"",
+		"`<!--` then [code](../guides/x.md) [link](../guides/y.md) `-->`",
+		"[after](../guides/z.md)",
+		"[see [doc](../guides/b.md) here](../guides/c.md)",
+		"",
+	}, "\n")
+	want := strings.Join([]string{
+		"Paragraph text",
+		"[a]: prose one",
+		"[c]: prose two",
+		"",
+		"[^1]: The footnote",
+		"[x]: lazy continuation",
+		"",
+		"Status:",
+		"[x]: done",
+		"[y]: pending",
+		"",
+		"[ok]: ../../guides/ok.md",
+		"[ok2]: ../../guides/ok2.md 'title'",
+		"[spaced]: ../guides/ok.md extra words",
+		"",
+		"`<!--` then [code](../../guides/x.md) [link](../../guides/y.md) `-->`",
+		"[after](../../guides/z.md)",
+		"[see [doc](../../guides/b.md) here](../guides/c.md)",
+		"",
+	}, "\n")
+	texts := map[string]*Text{"docs/handoffs/n.md": NewText([]byte(src))}
+	e := shape.Entry{ID: "e", To: "docs/other/handoffs/n.md", From: []shape.Span{span("docs/handoffs/n.md", "1-"+strconv.Itoa(len(texts["docs/handoffs/n.md"].Lines)))}}
+	h := NewHealer(&shape.Manifest{Entries: []shape.Entry{e}}, texts, func(string) bool { return true })
+	got, err := ComposeHealed(e, texts, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("healed page:\n%s\nwant:\n%s", got, want)
+	}
+}

@@ -60,8 +60,13 @@ var (
 	// inlineLink matches [text](dest), and ![alt](dest). The text may hold
 	// one level of brackets, as in [a [b] c](dest).
 	inlineLink = regexp.MustCompile(`!?\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\n]*)\)`)
-	definition = regexp.MustCompile(`^( {0,3}\[([^\]\n]+)\]:[ \t]*)(<[^>\n]*>|\S+)`)
-	scheme     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	// definition matches a whole link reference definition: the label, the
+	// destination, an optional title, and nothing else. A title on the
+	// next line is not matched, so such a definition stays as it is.
+	definition = regexp.MustCompile(`^( {0,3}\[([^\]\n]+)\]:[ \t]*)(<[^>\n]*>|[^\s<]\S*)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$`)
+	// innerLink is a link, not an image, in link text.
+	innerLink = regexp.MustCompile(`(?:^|[^!])\[[^\]\n]*\]\(`)
+	scheme    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	// htmlBlock is the start of a CommonMark HTML block of the block tags
 	// that lds knows. The block runs to the next blank line.
 	htmlBlock = regexp.MustCompile(`(?i)^ {0,3}</?(?:address|article|aside|blockquote|center|details|div|dl|fieldset|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|script|section|style|summary|table|tbody|td|th|thead|tr|ul)(?:[\s/>]|$)`)
@@ -71,14 +76,22 @@ var (
 type healState struct {
 	comment bool // inside an HTML comment that spans lines
 	html    bool // inside an HTML block
+	// def is true when the line before was a real link reference
+	// definition that started a block, so that the next definition can
+	// follow it.
+	def bool
 }
 
 // healLine rewrites the links of one source line, from the file from to
 // the file to. It keeps the line ending. A line in code, in an HTML
 // comment or in an HTML block is not changed. blockStart tells that the
-// line starts a block: a link reference definition rewrites only there,
-// because a definition cannot interrupt a paragraph.
+// line starts a block, as the first line or after a blank line or code. A
+// link reference definition rewrites only at a block start, or right after
+// another real definition, because a definition cannot interrupt a
+// paragraph.
 func (h *Healer) healLine(line []byte, code, blockStart bool, from, to string, st *healState) []byte {
+	defBefore := st.def
+	st.def = false
 	if code {
 		return line
 	}
@@ -101,7 +114,8 @@ func (h *Healer) healLine(line []byte, code, blockStart bool, from, to string, s
 	// A link reference definition. It is a block start, and its label is
 	// not a footnote.
 	prefix := len(out) - len(markdown.StripQuote(out))
-	if m := definition.FindStringSubmatchIndex(out[prefix:]); m != nil && blockStart && !mask[prefix] && !strings.HasPrefix(out[prefix+m[4]:prefix+m[5]], "^") {
+	if m := definition.FindStringSubmatchIndex(out[prefix:]); m != nil && (blockStart || defBefore) && !mask[prefix] && !strings.HasPrefix(out[prefix+m[4]:prefix+m[5]], "^") {
+		st.def = true
 		dest := out[prefix+m[6] : prefix+m[7]]
 		if nd, ok := healDest(dest, from, to, h); ok {
 			out = out[:prefix+m[6]] + nd + out[prefix+m[7]:]
@@ -131,8 +145,11 @@ func (h *Healer) healInline(body string, lo, hi int, mask []bool, from, to strin
 		out.WriteString(h.healInline(body, m[2], m[3], mask, from, to))
 		out.WriteString(body[m[3]:m[4]])
 		dest := body[m[4]:m[5]]
-		if nd, ok := healDest(dest, from, to, h); ok {
-			dest = nd
+		// A link cannot hold a link, so the outer one is not a link.
+		if !innerLink.MatchString(body[m[2]:m[3]]) {
+			if nd, ok := healDest(dest, from, to, h); ok {
+				dest = nd
+			}
 		}
 		out.WriteString(dest)
 		last = m[5]
@@ -240,40 +257,50 @@ func (h *Healer) retarget(target, from, to string) (rel, suffix string, ok bool)
 // an HTML comment. It tracks a comment that spans lines in st.
 func lineMask(line string, st *healState) []bool {
 	mask := codeMask(line)
+	// find returns the index of the first sub in line from from, outside
+	// a code span, or -1.
+	find := func(sub string, from int) int {
+		for from <= len(line) {
+			k := strings.Index(line[from:], sub)
+			if k < 0 {
+				return -1
+			}
+			if !mask[from+k] {
+				return from + k
+			}
+			from += k + 1
+		}
+		return -1
+	}
+	fill := func(lo, hi int) {
+		for x := lo; x < hi && x < len(mask); x++ {
+			mask[x] = true
+		}
+	}
 	i := 0
 	if st.comment {
-		j := strings.Index(line, "-->")
+		j := find("-->", 0)
 		if j < 0 {
-			for k := range mask {
-				mask[k] = true
-			}
+			fill(0, len(line))
 			return mask
 		}
-		for k := 0; k < j+3; k++ {
-			mask[k] = true
-		}
+		fill(0, j+3)
 		st.comment = false
 		i = j + 3
 	}
 	for {
-		k := strings.Index(line[i:], "<!--")
-		if k < 0 {
+		start := find("<!--", i)
+		if start < 0 {
 			return mask
 		}
-		start := i + k
-		j := strings.Index(line[start+4:], "-->")
+		j := find("-->", start+4)
 		if j < 0 {
-			for x := start; x < len(mask); x++ {
-				mask[x] = true
-			}
+			fill(start, len(line))
 			st.comment = true
 			return mask
 		}
-		end := start + 4 + j + 3
-		for x := start; x < end; x++ {
-			mask[x] = true
-		}
-		i = end
+		fill(start, j+3)
+		i = j + 3
 	}
 }
 

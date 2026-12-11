@@ -172,12 +172,12 @@ func shiftHeading(line []byte, level, delta int) ([]byte, error) {
 }
 
 // blockStart reports whether line n of t starts a block: it is the first
-// line, or the line before it is blank, code or a link reference
-// definition.
+// line, or the line before it is blank or code. A definition that follows
+// another real definition is tracked by healState.
 func blockStart(t *Text, n int) bool {
 	if n == 1 {
 		return true
 	}
 	prev := strings.TrimRight(string(t.Lines[n-2]), "\r\n")
-	return strings.TrimSpace(prev) == "" || t.Page.Code[n-2] || definition.MatchString(prev)
+	return strings.TrimSpace(prev) == "" || t.Page.Code[n-2]
 }
