@@ -6,10 +6,8 @@ page when its work merges.
 
 ## Template-update follow-ups
 
-The first version updates rendered pages with their recorded template
-identity and variables. It does not switch template types, migrate
-variable sets, or update raw exported override assets and guides.
-Plan those surfaces separately before implementation.
+Updates to raw exported override assets and guides remain deferred.
+Plan that surface separately before implementation.
 
 Automatic three-way merging remains ADR-0002's stretch goal. Recovery
 bundles retain its inputs. The following draft specifications record
