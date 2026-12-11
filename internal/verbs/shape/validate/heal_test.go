@@ -125,6 +125,7 @@ func TestHealProse(t *testing.T) {
 		"",
 		"`<!--` then [code](../guides/x.md) [link](../guides/y.md) `-->`",
 		"[after](../guides/z.md)",
+		"A [space link](foo bar.md) and [1](see below) and [t](../guides/t.md \"title\").",
 		"[see [doc](../guides/b.md) here](../guides/c.md)",
 		"",
 	}, "\n")
@@ -146,6 +147,7 @@ func TestHealProse(t *testing.T) {
 		"",
 		"`<!--` then [code](../../guides/x.md) [link](../../guides/y.md) `-->`",
 		"[after](../../guides/z.md)",
+		"A [space link](foo bar.md) and [1](see below) and [t](../../guides/t.md \"title\").",
 		"[see [doc](../../guides/b.md) here](../guides/c.md)",
 		"",
 	}, "\n")

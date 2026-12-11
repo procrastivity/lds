@@ -64,6 +64,8 @@ var (
 	// destination, an optional title, and nothing else. A title on the
 	// next line is not matched, so such a definition stays as it is.
 	definition = regexp.MustCompile(`^( {0,3}\[([^\]\n]+)\]:[ \t]*)(<[^>\n]*>|[^\s<]\S*)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$`)
+	// titleTail is what may follow a link destination: nothing, or a title.
+	titleTail = regexp.MustCompile(`^(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$`)
 	// innerLink is a link, not an image, in link text.
 	innerLink = regexp.MustCompile(`(?:^|[^!])\[[^\]\n]*\]\(`)
 	scheme    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
@@ -181,6 +183,11 @@ func healDest(dest, from, to string, h *Healer) (string, bool) {
 		if strings.Contains(target, "(") {
 			return dest, false
 		}
+	}
+	// CommonMark allows only a title after the destination. Anything else
+	// means that the brackets are prose, not a link.
+	if !titleTail.MatchString(tail) {
+		return dest, false
 	}
 	nt, suffix, ok := h.retarget(target, from, to)
 	if !ok {
