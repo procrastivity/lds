@@ -131,9 +131,8 @@ func Resolve(relativeName string) (Resolved, error) {
 // do not protect against concurrent path replacement; this is not a sandbox.
 func ResolveIn(projectRoot, relativeName string) (Resolved, error) {
 	// Validate before any cleaning or joining can erase unsafe components.
-	if !fs.ValidPath(relativeName) || relativeName == "." ||
-		strings.ContainsAny(relativeName, "\\:\x00") || !filepath.IsLocal(relativeName) {
-		return Resolved{}, fmt.Errorf("asset: invalid relative name %q: %w", relativeName, fs.ErrInvalid)
+	if err := validateName(relativeName); err != nil {
+		return Resolved{}, err
 	}
 
 	var root string
@@ -189,6 +188,26 @@ func ResolveIn(projectRoot, relativeName string) (Resolved, error) {
 		return Resolved{}, fmt.Errorf("asset: reading project asset %q: %w", path, err)
 	}
 	return Resolved{Source: SourceProject, Path: path, data: data}, nil
+}
+
+// Shipped reads a known default asset, bypassing project and user overrides.
+// It uses the same name contract as ResolveIn.
+func Shipped(name string) (Resolved, error) {
+	if err := validateName(name); err != nil {
+		return Resolved{}, err
+	}
+	if !knownShippedName(name) {
+		return Resolved{}, fmt.Errorf("asset: %q is not a known shipped asset: %w", name, fs.ErrNotExist)
+	}
+	return ReadDefault(name)
+}
+
+func validateName(name string) error {
+	if !fs.ValidPath(name) || name == "." ||
+		strings.ContainsAny(name, "\\:\x00") || !filepath.IsLocal(name) {
+		return fmt.Errorf("asset: invalid relative name %q: %w", name, fs.ErrInvalid)
+	}
+	return nil
 }
 
 // knownShippedName checks only shipped sources, never project or XDG content.

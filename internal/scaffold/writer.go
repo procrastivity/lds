@@ -42,10 +42,11 @@ type Readme struct {
 	Values func() (map[string]string, error)
 }
 
-// Pending is a file to create: its bytes and its manifest entry.
+// Pending is a file to create, with its raw template and manifest entry.
 type Pending struct {
-	Data  []byte
-	Entry project.Entry
+	Data     []byte
+	Template []byte
+	Entry    project.Entry
 }
 
 // RenderReadme resolves r's template through the asset chain, so a
@@ -96,7 +97,7 @@ func RenderReadme(rootPath, verb string, r Readme) (Pending, error) {
 	if err != nil {
 		return Pending{}, fmt.Errorf("%s: rendering %s: %w", verb, where, err)
 	}
-	return Pending{Data: out, Entry: project.Entry{
+	return Pending{Data: out, Template: tmpl, Entry: project.Entry{
 		Path:     r.Path,
 		Asset:    r.Template.Asset,
 		Source:   resolved.Source.String(),
@@ -168,6 +169,9 @@ func (w *Writer) RemoveEntry(rel string) bool {
 // CreateFile creates a pending file and records its manifest entry. A
 // file that appeared since the plan was made is kept as is.
 func (w *Writer) CreateFile(p Pending) error {
+	if err := templates.SaveBase(w.Root, project.BasesDir, p.Template); err != nil {
+		return WriteError(w.Verb, project.BasesDir, err)
+	}
 	err := w.Create(p.Entry.Path, p.Data)
 	var lerr *ldserr.Error
 	switch {

@@ -9,12 +9,45 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/templates/history"
 )
 
 type lockEntry struct {
 	path, sha string
 	line      int
+}
+
+func TestRetainedBaseIntegrity(t *testing.T) {
+	dir := t.TempDir()
+	root, err := safefs.New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := []byte("# {{title}}\n\nA project override.\n")
+	sha := Hash(raw)
+	for range 2 {
+		if err := SaveBase(root, ".lds/bases", raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, ok, err := LoadBase(root, ".lds/bases", sha)
+	if err != nil || !ok || !bytes.Equal(got, raw) {
+		t.Fatalf("retained base = %q, %v, %v", got, ok, err)
+	}
+	file := filepath.Join(dir, ".lds/bases", sha)
+	if err := os.WriteFile(file, []byte("corrupt bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadBase(root, ".lds/bases", sha); err == nil {
+		t.Fatal("corrupt base was accepted")
+	}
+	if err := SaveBase(root, ".lds/bases", raw); err == nil {
+		t.Fatal("corrupt existing base was overwritten")
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != "corrupt bytes" {
+		t.Fatalf("existing base changed: %q, %v", got, err)
+	}
 }
 
 // readLock parses history.lock: one "path sha256" line for each shipped

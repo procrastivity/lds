@@ -113,10 +113,10 @@ func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 		return keep(IndexKeptModified, "it differs from its manifest entry")
 	}
 
-	tmpl, ok := recordedTemplate(root.Path(), entry)
+	tmpl, ok := recordedTemplate(root, entry)
 	if !ok {
 		return keep(IndexKeptBaseUnknown, fmt.Sprintf(
-			"the template version that rendered it (%s, %s) is not available: lds did not ship it, and %s now resolves to another version",
+			"the template version that rendered it (%s, %s) is not available from history or retained bases, and %s cannot supply that version",
 			entry.Asset, shortHash(entry.Template), entry.Asset))
 	}
 
@@ -144,6 +144,9 @@ func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 		u.Status = IndexCurrent
 		return u, nil
 	}
+	if err := templates.SaveBase(root, project.BasesDir, tmpl); err != nil {
+		return u, WriteError(verb, project.BasesDir, err)
+	}
 	if err := root.ReplaceAtomic(r.Path, out); err != nil {
 		return u, WriteError(verb, r.Path, err)
 	}
@@ -154,15 +157,15 @@ func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 }
 
 // recordedTemplate returns the template bytes with the hash that entry
-// records: a shipped version (current or retired), or else the current
-// asset chain result for entry.Asset when its hash is still the recorded
-// one (an override or project template that did not change).
-func recordedTemplate(rootPath string, entry project.Entry) ([]byte, bool) {
+// records: embedded history, a retained base, or a matching live asset
+// for legacy entries. A corrupt retained base never falls through.
+func recordedTemplate(root *safefs.Root, entry project.Entry) ([]byte, bool) {
 	sha := strings.TrimPrefix(entry.Template, project.HashPrefix)
-	if data, ok := templates.ByHash(sha); ok {
-		return data, true
+	data, ok, err := templates.LoadBase(root, project.BasesDir, sha)
+	if err != nil || ok {
+		return data, ok && err == nil
 	}
-	resolved, err := assetverb.Resolve(rootPath, entry.Asset)
+	resolved, err := assetverb.Resolve(root.Path(), entry.Asset)
 	if err != nil {
 		return nil, false
 	}

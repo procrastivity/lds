@@ -10,6 +10,9 @@ import (
 	"testing"
 
 	rootassets "github.com/procrastivity/lds/assets"
+	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/templates"
 )
 
 const shippedAsset = "templates/readme-decisions.md"
@@ -205,4 +208,184 @@ func canonicalPath(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func TestAssetExport_RawDefaultsAndCreateOnly(t *testing.T) {
+	for _, scope := range []string{"project", "user"} {
+		t.Run(scope, func(t *testing.T) {
+			root, xdg := initRoot(t), t.TempDir()
+			env := assetEnv(xdg)
+			if scope == "project" {
+				initWrite(t, root, ".lds/assets/guide/create.md", "project override")
+			}
+			// A user override must not become a project export's source.
+			if scope == "project" {
+				initWrite(t, xdg, "lds/"+shippedAsset, "user override")
+			}
+			dest := filepath.Join(root, ".lds/assets", shippedAsset)
+			manifest := filepath.Join(root, project.ManifestFile)
+			if scope == "user" {
+				dest = filepath.Join(xdg, "lds", shippedAsset)
+				manifest = filepath.Join(xdg, "lds/manifest.yaml")
+			}
+			args := []string{"asset", "export", shippedAsset, "--scope", scope, "--json"}
+			r := runFrom(t, root, env, args...)
+			if r.exitCode != 0 || r.stderr != "" {
+				t.Fatalf("export: %+v", r)
+			}
+			raw, err := rootassets.FS.ReadFile(shippedAsset)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(dest)
+			if err != nil || string(got) != string(raw) || !strings.Contains(string(got), "{{index}}") {
+				t.Fatalf("export substituted or used an override: %q, %v", got, err)
+			}
+			before, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := project.ParseManifest(manifest, before)
+			if err != nil || len(m.Files) != 1 {
+				t.Fatalf("manifest: %+v, %v", m, err)
+			}
+			e := m.Files[0]
+			sum := sha256.Sum256(raw)
+			if e.Asset != shippedAsset || e.Template != "sha256:"+hex.EncodeToString(sum[:]) || e.Rendered != e.Template || len(e.Vars) != 0 {
+				t.Fatalf("raw export entry: %+v", e)
+			}
+			// Both an identical file and a hand-edited one must refuse.
+			for _, content := range []string{string(raw), "my custom template\n"} {
+				if err := os.WriteFile(dest, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				r := runFrom(t, root, env, args...)
+				if r.exitCode != 3 || parseErrorEnvelope(t, r.stderr).Error.Code != "refusal.export-exists" {
+					t.Fatalf("repeat export: %+v", r)
+				}
+				after, err := os.ReadFile(dest)
+				if err != nil || string(after) != content {
+					t.Fatalf("existing export changed: %q, %v", after, err)
+				}
+				after, err = os.ReadFile(manifest)
+				if err != nil || string(after) != string(before) {
+					t.Fatalf("refused export changed manifest: %q, %v", after, err)
+				}
+			}
+		})
+	}
+}
+
+func TestAssetExport_RefusesUnsafeNamesAndDestinations(t *testing.T) {
+	for _, test := range []struct {
+		name, code string
+		exit       int
+	}{
+		{"../outside", "refusal.unsafe-asset", 3},
+		{"templates/../outside", "refusal.unsafe-asset", 3},
+		{"missing.md", "not-found.asset", 1},
+		{shippedAsset, "refusal.unsafe-path", 3},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := initRoot(t)
+			outside := t.TempDir()
+			initWrite(t, root, ".lds/marker", "marker")
+			if err := os.Symlink(outside, filepath.Join(root, ".lds/assets")); err != nil {
+				t.Fatal(err)
+			}
+			r := runFrom(t, root, assetEnv(t.TempDir()), "asset", "export", test.name, "--json")
+			if r.exitCode != test.exit || r.stdout != "" || parseErrorEnvelope(t, r.stderr).Error.Code != test.code {
+				t.Fatalf("unsafe export: %+v", r)
+			}
+			files, err := os.ReadDir(outside)
+			if err != nil || len(files) != 0 {
+				t.Fatalf("export wrote outside root: %v, %v", files, err)
+			}
+		})
+	}
+}
+
+func TestAssetExport_EditRenderAndRecoverBase(t *testing.T) {
+	for _, scope := range []string{"project", "user"} {
+		t.Run(scope, func(t *testing.T) {
+			root, xdg := initRoot(t), t.TempDir()
+			env := assetEnv(xdg)
+			initWrite(t, root, ".lds/marker", "marker")
+			overrides := filepath.Join(root, ".lds/assets")
+			if scope == "user" {
+				overrides = filepath.Join(xdg, "lds")
+			}
+			pageTemplate := "# {{title}}\n\nRecorded date: {{date}}\n\nMy original guide.\n"
+			readmeTemplate := "# Decisions\n\nMy original index.\n\n{{index}}\n"
+			for name, raw := range map[string]string{
+				"templates/user-guide.md": pageTemplate,
+				shippedAsset:              readmeTemplate,
+			} {
+				r := runFrom(t, root, env, "asset", "export", name, "--scope", scope)
+				if r.exitCode != 0 {
+					t.Fatalf("export %s: %+v", name, r)
+				}
+				initWrite(t, overrides, name, raw)
+			}
+			if r := runFrom(t, root, env, "init"); r.exitCode != 0 || r.stderr != "" {
+				t.Fatalf("init with exported override: %+v", r)
+			}
+			if r := runFrom(t, root, env, "new", "guide", "First guide", "--date", "2026-12-11"); r.exitCode != 0 || r.stderr != "" {
+				t.Fatalf("render with exported override: %+v", r)
+			}
+			wantPage := "# First guide\n\nRecorded date: 2026-12-11\n\nMy original guide.\n"
+			got, err := os.ReadFile(filepath.Join(root, "docs/guides/first-guide.md"))
+			if err != nil || string(got) != wantPage {
+				t.Fatalf("rendered guide: %q, %v", got, err)
+			}
+			// Neither later edits nor disappearance of the live overrides may
+			// destroy the base. User bytes must have been retained in the project.
+			for _, name := range []string{"templates/user-guide.md", shippedAsset} {
+				initWrite(t, overrides, name, "replacement template\n")
+				if err := os.Remove(filepath.Join(overrides, name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			data, err := os.ReadFile(filepath.Join(root, project.ManifestFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := project.ParseManifest(project.ManifestFile, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, e := range m.Files {
+				if e.Path != "docs/guides/first-guide.md" {
+					continue
+				}
+				found = true
+				safe, err := safefs.New(root)
+				if err != nil {
+					t.Fatal(err)
+				}
+				base, ok, err := templates.LoadBase(safe, ".lds/bases", strings.TrimPrefix(e.Template, "sha256:"))
+				if err != nil || !ok || string(base) != pageTemplate {
+					t.Fatalf("recover guide template: %q, %v, %v", base, ok, err)
+				}
+				rebuilt, err := templates.Render(base, e.Vars)
+				if err != nil || string(rebuilt) != wantPage {
+					t.Fatalf("recovered page base: %q, %v", rebuilt, err)
+				}
+			}
+			if !found {
+				t.Fatal("new guide has no manifest entry")
+			}
+			// A real command must use the retained README template, rather
+			// than the now-resolved embedded version or an unknown-base warning.
+			if r := runFrom(t, root, env, "new", "decision", "Keep local bases", "--date", "2026-12-11"); r.exitCode != 0 || r.stderr != "" {
+				t.Fatalf("index with retained base: %+v", r)
+			}
+			index, err := os.ReadFile(filepath.Join(root, "engineering/decisions/README.md"))
+			wantIndex := "# Decisions\n\nMy original index.\n\n- [ADR-0001: Keep local bases](0001-keep-local-bases.md)\n"
+			if err != nil || string(index) != wantIndex {
+				t.Fatalf("retained index template was not used: %q, %v", index, err)
+			}
+		})
+	}
 }

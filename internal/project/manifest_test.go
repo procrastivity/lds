@@ -64,3 +64,32 @@ func TestManifest_Remove(t *testing.T) {
 		t.Fatalf("Remove of a missing path changed the manifest: %+v", m.Files)
 	}
 }
+
+func TestManifest_RawExportPaths(t *testing.T) {
+	base := Entry{
+		Path: ".lds/assets/templates/custom.md", Asset: "templates/custom.md", Source: "embedded",
+		Template: HashPrefix + strings.Repeat("1", 64), Rendered: HashPrefix + strings.Repeat("1", 64),
+	}
+	for _, test := range []struct {
+		name   string
+		change func(*Entry)
+		valid  bool
+	}{
+		{"raw export", func(*Entry) {}, true},
+		{"state file", func(e *Entry) { e.Path = ".lds/config.yaml" }, false},
+		{"different asset", func(e *Entry) { e.Asset = "templates/other.md" }, false},
+		{"rendered output", func(e *Entry) { e.Rendered = HashPrefix + strings.Repeat("2", 64) }, false},
+		{"variables", func(e *Entry) { e.Vars = map[string]string{"title": "Custom"} }, false},
+		{"escape", func(e *Entry) { e.Path = ".lds/assets/../config.yaml"; e.Asset = "../config.yaml" }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := base
+			test.change(&e)
+			m := Manifest{Version: ManifestVersion, Files: []Entry{e}}
+			_, err := m.Encode()
+			if (err == nil) != test.valid {
+				t.Fatalf("valid=%v, error=%v", test.valid, err)
+			}
+		})
+	}
+}

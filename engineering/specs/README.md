@@ -7,4 +7,5 @@ implementation, and they link to the ADRs for the reasons. Engineers read
 a spec before they build or change a feature.
 
 - [Appendices](appendices.md)
+- [Asset export and base recovery](asset-export.md)
 - [The shape route](shape-route.md)

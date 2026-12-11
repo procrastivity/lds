@@ -168,8 +168,8 @@ func TestRun_IndexKept(t *testing.T) {
 				e.Template = project.HashPrefix + strings.Repeat("0", 64)
 				setEntry(t, root, e)
 			},
-			warning: "kept " + readme + ": the template version that rendered it (templates/readme-decisions.md, sha256:000000000000) is not available: " +
-				"lds did not ship it, and templates/readme-decisions.md now resolves to another version; link " + page + " by hand",
+			warning: "kept " + readme + ": the template version that rendered it (templates/readme-decisions.md, sha256:000000000000) is not available from history or retained bases, " +
+				"and templates/readme-decisions.md cannot supply that version; link " + page + " by hand",
 		},
 		{
 			name: "symlink", status: ReadmeKeptModified,
@@ -271,8 +271,8 @@ func TestRun_IndexRetiredTemplate(t *testing.T) {
 }
 
 // TestRun_IndexOverride checks a README rendered from a project override:
-// new updates it while the override is the recorded version, and keeps it
-// when the override changed.
+// new keeps using the retained template after the override changes, but
+// keeps the README unchanged when that retained base is corrupt.
 func TestRun_IndexOverride(t *testing.T) {
 	isolate(t)
 	const (
@@ -287,6 +287,12 @@ func TestRun_IndexOverride(t *testing.T) {
 	proj := initProject(t, root, initverb.Options{})
 	if e := entry(t, loadManifest(t, root), readme); e.Source != "project" {
 		t.Fatalf("source = %s", e.Source)
+	}
+	// Simulate an entry from before retention existed. A matching live
+	// override still works and is retained before the index changes.
+	sha := templates.Hash([]byte("# Our decisions\n\n{{index}}\n"))
+	if err := os.Remove(filepath.Join(root, project.BasesDir, sha)); err != nil {
+		t.Fatal(err)
 	}
 
 	res, err := Run(proj, opts("decision", "Use SQLite"))
@@ -305,13 +311,29 @@ func TestRun_IndexOverride(t *testing.T) {
 	}
 
 	write(t, root, override, "# Our ADRs\n\n{{index}}\n")
-	before := read(t, root, readme)
 	res, err = Run(proj, opts("decision", "Use Go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Readme.Status != ReadmeKeptBaseUnknown || !strings.Contains(res.Readme.Warning, "is not available") ||
-		!strings.HasSuffix(res.Readme.Warning, "link engineering/decisions/0002-use-go.md by hand") {
+	if res.Readme.Status != ReadmeUpdated || res.Readme.Warning != "" {
+		t.Fatalf("readme = %+v", res.Readme)
+	}
+	if got := read(t, root, readme); got != "# Our decisions\n\n- [ADR-0001: Use SQLite](0001-use-sqlite.md)\n- [ADR-0002: Use Go](0002-use-go.md)\n" {
+		t.Fatalf("recorded override not preserved: %q", got)
+	}
+	if got := entry(t, loadManifest(t, root), readme); got.Template != e.Template {
+		t.Fatalf("recorded template changed: %s", got.Template)
+	}
+
+	// A live matching override must not conceal corruption of a retained base.
+	write(t, root, override, "# Our decisions\n\n{{index}}\n")
+	write(t, root, project.BasesDir+"/"+strings.TrimPrefix(e.Template, project.HashPrefix), "corrupt base")
+	before := read(t, root, readme)
+	res, err = Run(proj, opts("decision", "Keep bases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Readme.Status != ReadmeKeptBaseUnknown || !strings.Contains(res.Readme.Warning, "is not available") {
 		t.Fatalf("readme = %+v", res.Readme)
 	}
 	if read(t, root, readme) != before {
