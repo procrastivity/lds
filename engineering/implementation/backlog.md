@@ -12,9 +12,18 @@ variable sets, or update raw exported override assets and guides.
 Plan those surfaces separately before implementation.
 
 Automatic three-way merging remains ADR-0002's stretch goal. Recovery
-bundles retain its inputs. A restore command and cleanup of recovery
-bundles or retained bases need separate designs. No automatic deletion
-is authorized by the first-version command.
+bundles retain its inputs. The following draft specifications record
+accepted user policies and proposed engineering details:
+
+- [Opt-in template merge](../specs/template-merge.md), BDS-332.
+- [Recovery restore](../specs/recovery-restore.md), BDS-333.
+- [Explicit bundle cleanup](../specs/recovery-cleanup.md), BDS-334.
+- [Unreferenced base cleanup](../specs/base-cleanup.md), BDS-335.
+
+Implementation remains deferred. [ADR-0008](../decisions/0008-restore-saved-recovery-states.md)
+accepts the page-write boundary extension for saved-state restore.
+Recovery formats and scope coordination need review before destructive
+cleanup. No automatic deletion is authorized.
 
 ## Unstable version stamp
 

@@ -13,3 +13,4 @@ accepted ADR: to change the decision, write a new ADR that supersedes it.
 - [ADR-0005: One projected skill loads its guides, with no copies in projects](0005-one-skill-no-project-copies.md)
 - [ADR-0006: Retain non-embedded template merge bases by hash](0006-retain-override-bases.md)
 - [ADR-0007: Fallback other folders in both tracks](0007-fallback-other-folders-in-both-tracks.md)
+- [ADR-0008: Restore explicitly selected saved recovery states](0008-restore-saved-recovery-states.md)

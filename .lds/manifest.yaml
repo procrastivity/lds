@@ -101,6 +101,15 @@ files:
       number: "0007"
       title: Fallback other folders in both tracks
     rendered: sha256:9f620bfd78a9e7222e535a59c1aca6fd174a51c6eff88a5622d087c56cf3c31a
+  - path: engineering/decisions/0008-restore-saved-recovery-states.md
+    asset: templates/adr-madr-minimal.md
+    source: embedded
+    template: sha256:085d6dfff6ec0608d83ca986baba810c597285d1c1f28c89bdf61cc38c4d6ed0
+    vars:
+      date: "2026-12-11"
+      number: "0008"
+      title: Restore explicitly selected saved recovery states
+    rendered: sha256:f45bbbe034d56b2945dc2cea0f6a8dae329e219b6dc2e38afb89f64bb15e5efc
   - path: engineering/decisions/README.md
     asset: templates/readme-decisions.md
     source: embedded
@@ -114,7 +123,8 @@ files:
         - [ADR-0005: One projected skill loads its guides, with no copies in projects](0005-one-skill-no-project-copies.md)
         - [ADR-0006: Retain non-embedded template merge bases by hash](0006-retain-override-bases.md)
         - [ADR-0007: Fallback other folders in both tracks](0007-fallback-other-folders-in-both-tracks.md)
-    rendered: sha256:381f17d64dd3f300d251029fc6d3cdf70d837da9d34ba86c978919704dc8fc86
+        - [ADR-0008: Restore explicitly selected saved recovery states](0008-restore-saved-recovery-states.md)
+    rendered: sha256:adcf3a4beb3d9138fd1091d069ee23797c47d44fcf58f4ec36304369e8728ca5
   - path: engineering/implementation/README.md
     asset: templates/readme-implementation.md
     source: embedded
@@ -195,10 +205,14 @@ files:
       index: |-
         - [Appendices](appendices.md)
         - [Asset export and base recovery](asset-export.md)
+        - [Base cleanup](base-cleanup.md)
+        - [Recovery cleanup](recovery-cleanup.md)
+        - [Recovery restore](recovery-restore.md)
         - [The shape route](shape-route.md)
         - [The survey](survey.md)
+        - [Template merge](template-merge.md)
         - [Template update](template-update.md)
-    rendered: sha256:4ce3d8d631d863bfc9a3b2d7e1191941cbb2449a4ae0059cc45a2b5874c07070
+    rendered: sha256:7544a4358bce05fcd13da29739a8064eb2ed3cd703f35fa72c3fb07a2a9f14f2
   - path: engineering/specs/asset-export.md
     asset: templates/spec-feature.md
     source: embedded
@@ -215,6 +229,38 @@ files:
       date: "2026-12-11"
       title: The survey
     rendered: sha256:cc8c133ecea3b64cbaf3650fed343fd0fdeffb289dfb342d767627ef082b9fe9
+  - path: engineering/specs/base-cleanup.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: Base cleanup
+    rendered: sha256:34634cc2e310b10e3aaa911c8bb1212864dcb1c644d2945213a3ee8a285f6a36
+  - path: engineering/specs/recovery-cleanup.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: Recovery cleanup
+    rendered: sha256:268a10a892d97858b749f7227320270136e2753a241ddc9f69686fbefe1a2a52
+  - path: engineering/specs/recovery-restore.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: Recovery restore
+    rendered: sha256:36dcbdd85c9e482cca1287382024722b6aa4d410c6a6fd93e95f943e3b03693c
+  - path: engineering/specs/template-merge.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: Template merge
+    rendered: sha256:6dbeac2dc5d5e58b49605a2e78444cc4f131c52b326bf6241378733532872212
   - path: engineering/specs/template-update.md
     asset: templates/spec-feature.md
     source: embedded
