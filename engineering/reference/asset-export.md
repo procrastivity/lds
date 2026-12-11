@@ -74,4 +74,4 @@ and retains the exact edited template as its base.
 
 - [Export and base recovery specification](../specs/asset-export.md)
 - [Retained override bases](../decisions/0006-retain-override-bases.md)
-- [Deferred template updates](../implementation/backlog.md#explicit-template-updates)
+- [Template updates](template-update.md)
