@@ -176,6 +176,10 @@ func checkManifest(t *testing.T, root string) *project.Manifest {
 
 var defaultReadmes = []string{
 	"docs/README.md",
+	"docs/explanation/README.md",
+	"docs/getting-started/README.md",
+	"docs/guides/README.md",
+	"docs/reference/README.md",
 	"engineering/README.md",
 	"engineering/architecture/README.md",
 	"engineering/decisions/README.md",
@@ -239,6 +243,10 @@ thresholds:
 				"eng/product/README.md",
 				"eng/specs/README.md",
 				"site/user docs/README.md",
+				"site/user docs/explanation/README.md",
+				"site/user docs/getting-started/README.md",
+				"site/user docs/guides/README.md",
+				"site/user docs/reference/README.md",
 			}),
 			absent: []string{"eng/reference", "docs", "engineering"},
 		},
@@ -549,6 +557,10 @@ func TestRun_ExistingConfig(t *testing.T) {
 			}
 			want := []string{
 				"docs/README.md",
+				"docs/explanation/README.md",
+				"docs/getting-started/README.md",
+				"docs/guides/README.md",
+				"docs/reference/README.md",
 				"engineering/README.md",
 				"engineering/product/README.md",
 				"engineering/reference/README.md",
@@ -898,6 +910,10 @@ func TestRun_PartialFailure(t *testing.T) {
 	want := []string{
 		project.ConfigFile,
 		"docs/README.md",
+		"docs/explanation/README.md",
+		"docs/getting-started/README.md",
+		"docs/guides/README.md",
+		"docs/reference/README.md",
 		"engineering/README.md",
 		"engineering/architecture/README.md",
 		"engineering/decisions/README.md",
@@ -912,8 +928,8 @@ func TestRun_PartialFailure(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	m := checkManifest(t, root)
-	if len(m.Files) != 5 {
-		t.Fatalf("manifest has %d entries, want the 5 created READMEs", len(m.Files))
+	if len(m.Files) != 9 {
+		t.Fatalf("manifest has %d entries, want the 9 created READMEs", len(m.Files))
 	}
 }
 
@@ -1008,9 +1024,6 @@ func TestReadmeTemplatesAreKnown(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := scaffold.Readmes(r, cfg.cfg)
-	if len(list) != len(templates.Readmes()) {
-		t.Fatalf("init writes %d READMEs, templates has %d", len(list), len(templates.Readmes()))
-	}
 	for _, rd := range list {
 		if _, err := rootassets.FS.ReadFile(rd.Template.Asset); err != nil {
 			t.Errorf("%s: %v", rd.Path, err)

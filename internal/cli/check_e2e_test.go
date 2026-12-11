@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +23,106 @@ func checkFixture(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func TestCheck_IndexGaps(t *testing.T) {
+	type finding struct{ Path, Code, Severity string }
+	check := func(t *testing.T, root string, env []string, exit int, want []finding) {
+		t.Helper()
+		r := runFrom(t, root, env, "check", "--json")
+		if r.exitCode != exit {
+			t.Fatalf("check: exit=%d stdout=%s stderr=%s", r.exitCode, r.stdout, r.stderr)
+		}
+		var p struct{ Findings []finding }
+		if err := json.Unmarshal([]byte(r.stdout), &p); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(p.Findings, want) {
+			t.Fatalf("findings = %+v, want %+v", p.Findings, want)
+		}
+	}
+	for _, kind := range []string{"getting-started", "guide", "user-reference", "explanation"} {
+		t.Run("new "+kind, func(t *testing.T) {
+			env := initEnv(t)
+			root := newProject(t, env)
+			asset := "user-" + kind
+			if kind == "user-reference" {
+				asset = kind
+			}
+			initWrite(t, root, ".lds/assets/templates/"+asset+".md", "# {{title}}\n\nDate: {{date}}\n\n[Full detail](../../engineering/reference/)\n")
+			if r := runFrom(t, root, env, "new", kind, "Save logs"); r.exitCode != 0 {
+				t.Fatalf("new: %s", r.stderr)
+			}
+			check(t, root, env, 0, []finding{})
+		})
+	}
+	t.Run("kept engineering index", func(t *testing.T) {
+		env := initEnv(t)
+		root := initRoot(t)
+		initWrite(t, root, "engineering/README.md", "# Eng\n")
+		if r := runFrom(t, root, env, "init"); r.exitCode != 0 {
+			t.Fatalf("init: %s", r.stderr)
+		}
+		check(t, root, env, 1, []finding{
+			{"engineering/architecture", "index.folder-unlinked", "error"},
+			{"engineering/decisions", "index.folder-unlinked", "error"},
+			{"engineering/implementation", "index.folder-unlinked", "error"},
+			{"engineering/product", "index.folder-unlinked", "error"},
+			{"engineering/reference", "index.folder-unlinked", "error"},
+			{"engineering/specs", "index.folder-unlinked", "error"},
+		})
+	})
+	for _, folder := range []string{"getting-started", "guides", "reference", "explanation"} {
+		t.Run(folder, func(t *testing.T) {
+			env := initEnv(t)
+			root := newProject(t, env)
+			dir := "docs/" + folder
+			if err := os.Remove(filepath.Join(root, filepath.FromSlash(dir), "README.md")); err != nil {
+				t.Fatal(err)
+			}
+			// A page link in the root does not replace a type-folder index.
+			initWrite(t, root, dir+"/usage.md", "# Usage\n\n[Full detail](../../engineering/reference/)\n")
+			initWrite(t, root, "docs/README.md", "# Docs\n\n[Usage]("+folder+"/usage.md)\n")
+			check(t, root, env, 1, []finding{
+				{"docs/README.md", "index.readme-drift", "advisory"},
+				{dir, "index.folder-unlinked", "error"},
+				{dir, "index.readme-missing", "advisory"},
+			})
+			initWrite(t, root, dir+"/README.md", "# Index\n")
+			initWrite(t, root, "docs/README.md", "# Docs\n\n[Type]("+folder+"/README.md)\n")
+			check(t, root, env, 1, []finding{
+				{"docs/README.md", "index.readme-drift", "advisory"},
+				{dir + "/README.md", "index.readme-drift", "advisory"},
+				{dir + "/usage.md", "index.page-unlinked", "error"},
+			})
+			initWrite(t, root, dir+"/README.md", "# Index\n\n[Usage](usage.md)\n")
+			// Both directory and explicit README destinations count.
+			initWrite(t, root, "docs/README.md", "# Docs\n\n[Type]("+folder+"/)\n")
+			check(t, root, env, 0, []finding{
+				{"docs/README.md", "index.readme-drift", "advisory"},
+				{dir + "/README.md", "index.readme-drift", "advisory"},
+			})
+		})
+	}
+	t.Run("recorded README bytes and missing empty layer", func(t *testing.T) {
+		env := initEnv(t)
+		root := newProject(t, env)
+		rel := "engineering/product/README.md"
+		file := filepath.Join(root, filepath.FromSlash(rel))
+		original, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		initWrite(t, root, rel, string(original)+"\nA local note.\n")
+		check(t, root, env, 0, []finding{{rel, "index.readme-drift", "advisory"}})
+		initWrite(t, root, rel, string(original))
+		check(t, root, env, 0, []finding{})
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+		// Use a folder link so the link checker does not mask the missing index.
+		check(t, root, env, 0, []finding{{rel, "index.readme-missing", "advisory"}})
+	})
 }
 
 type checkPayload struct {

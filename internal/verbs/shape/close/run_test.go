@@ -343,6 +343,32 @@ func TestRun_LayerSource(t *testing.T) {
 	initCurrent(t, proj)
 }
 
+func TestRun_UserSourceIndexes(t *testing.T) {
+	const src = "docs/guides/draft.md"
+	proj := initProject(t)
+	if _, err := newverb.Run(proj, newverb.Options{Kind: "guide", Title: "Draft"}); err != nil {
+		t.Fatal(err)
+	}
+	lines := shape.CountLines([]byte(read(t, proj.Root, src)))
+	writeShape(t, proj, body(entry("login", "engineering/specs/login.md", fmt.Sprintf("%s:1-%d", src, lines))), src)
+	extractAll(t, proj)
+	res := run(t, proj)
+	want := []scaffold.IndexResult{
+		{Path: "docs/README.md", Status: scaffold.IndexUpdated, Pages: []string{src}},
+		{Path: "docs/guides/README.md", Status: scaffold.IndexUpdated, Pages: []string{src}},
+	}
+	if !slices.EqualFunc(res.Readmes, want, indexEqual) {
+		t.Fatalf("readmes = %+v", res.Readmes)
+	}
+	for _, idx := range want {
+		if got := read(t, proj.Root, idx.Path); strings.Contains(got, "draft.md") || strings.Contains(got, "(guides/)") {
+			t.Fatalf("stale index after removing last user page:\n%s", got)
+		}
+	}
+	noIndexFindings(t, proj)
+	initCurrent(t, proj)
+}
+
 // TestRun_NewPageSource deletes a source that lds new made: its
 // .lds/manifest.yaml entry goes, and its README index loses it.
 func TestRun_NewPageSource(t *testing.T) {

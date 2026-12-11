@@ -77,15 +77,20 @@ func UserReadme() Readme {
 	return Readme{Asset: "templates/readme-user.md", Vars: vars}
 }
 
+// UserTypeReadme returns the index template shared by the four user types.
+func UserTypeReadme() Readme {
+	return Readme{Asset: "templates/readme-user-type.md", Vars: []string{VarIndex, VarTitle}}
+}
+
 // Readmes returns every README template: the engineering README, one for
-// each layer in display order, then the user README.
+// each layer in display order, then the user root and type templates.
 func Readmes() []Readme {
 	out := []Readme{EngineeringReadme()}
 	for _, c := range catalog {
 		r, _ := LayerReadme(c.layer)
 		out = append(out, r)
 	}
-	return append(out, UserReadme())
+	return append(out, UserReadme(), UserTypeReadme())
 }
 
 // Entry is one line of an index: a link with the given title to file, a

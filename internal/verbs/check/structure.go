@@ -13,6 +13,7 @@ import (
 	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/templates"
 )
 
 // Finding codes for the layer structure.
@@ -28,6 +29,7 @@ const (
 	codeAppendixParentMissing = "appendix.parent-missing"
 	codeAppendixUnlinked      = "appendix.unlinked"
 	codeIndexPageUnlinked     = "index.page-unlinked"
+	codeIndexFolderUnlinked   = "index.folder-unlinked"
 	codeIndexReadmeMissing    = "index.readme-missing"
 	codeMaintenanceCopy       = "maintenance.copy"
 )
@@ -354,24 +356,46 @@ func checkAppendixGroup(r *Report, ps *pageSet, layerDir, groupRel, base string)
 	return nil
 }
 
-// checkIndexes applies the index rule to each track root and each used
-// layer folder: a folder's README.md is its index, and it must link every
-// page in the folder. In the behaviors layer folder, a .feature file is a
-// page too. A folder with content and no README.md gets an advisory
-// finding. Deeper folders and appendices/ are out of scope.
+// checkIndexes checks the track roots, used layers and user type folders.
+// A track index must also link its layers or populated user type folders.
+// Deeper folders and appendices/ are out of scope.
 func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 	folders := []string{cfg.Tracks.Engineering}
+	children := map[string][]string{}
 	if cfg.Tracks.User != "" {
 		folders = append(folders, cfg.Tracks.User)
+		for _, f := range templates.UserFolders {
+			dir := path.Join(cfg.Tracks.User, f.Folder)
+			folders = append(folders, dir)
+			entries, _, err := listDir(ps.root, dir)
+			if err != nil {
+				return err
+			}
+			for _, e := range entries {
+				if e.page && e.name != readmeName {
+					children[cfg.Tracks.User] = append(children[cfg.Tracks.User], dir)
+					break
+				}
+			}
+		}
 	}
 	for _, l := range cfg.Layers {
 		if !l.Skip {
-			folders = append(folders, cfg.LayerDir(l))
+			dir := cfg.LayerDir(l)
+			folders = append(folders, dir)
+			info, err := ps.root.Stat(path.Join(dir, readmeName))
+			switch {
+			case isNotExist(err), errors.Is(err, safefs.ErrSymlink):
+			case err != nil:
+				return err
+			case info.Mode().IsRegular():
+				children[cfg.Tracks.Engineering] = append(children[cfg.Tracks.Engineering], dir)
+			}
 		}
 	}
 	features := featureDir(cfg)
 	for _, dir := range folders {
-		if err := checkIndex(r, ps, dir, dir == features); err != nil {
+		if err := checkIndex(r, ps, dir, dir == features, children[dir]); err != nil {
 			return err
 		}
 	}
@@ -380,7 +404,7 @@ func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 
 // checkIndex applies the index rule to dir. When features is true, the
 // .feature files in dir are pages too.
-func checkIndex(r *Report, ps *pageSet, dir string, features bool) error {
+func checkIndex(r *Report, ps *pageSet, dir string, features bool, folders []string) error {
 	entries, ok, err := listDir(ps.root, dir)
 	if err != nil || !ok {
 		return err
@@ -422,6 +446,14 @@ func checkIndex(r *Report, ps *pageSet, dir string, features bool) error {
 			r.Add(Finding{
 				Code: codeIndexPageUnlinked, Severity: Error, Path: page,
 				Message: fmt.Sprintf("page is not linked from %s", readme),
+			})
+		}
+	}
+	for _, folder := range folders {
+		if !linked[folder] && !linked[path.Join(folder, readmeName)] {
+			r.Add(Finding{
+				Code: codeIndexFolderUnlinked, Severity: Error, Path: folder,
+				Message: fmt.Sprintf("folder is not linked from %s", readme),
 			})
 		}
 	}

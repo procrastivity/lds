@@ -50,6 +50,7 @@ type indexGroup struct {
 // It runs after the verb created or deleted the pages: each index comes
 // from the folder's current pages. A README that indexes several
 // folders, such as the user README, gets one update for each of them.
+// A user folder updates both its type index and the track root index.
 // Pages in a folder that no README indexes give an IndexNone result for
 // that folder. The results are in the order of their first page.
 func UpdateIndexes(w *Writer, cfg *project.Config, pages []string, change PageChange) ([]IndexResult, error) {
@@ -58,21 +59,36 @@ func UpdateIndexes(w *Writer, cfg *project.Config, pages []string, change PageCh
 	byKey := map[string]*indexGroup{}
 	for _, p := range pages {
 		dir := path.Dir(p)
-		r, f, ok := IndexOf(readmes, dir)
-		key := "dir:" + dir
-		if ok {
-			key = "readme:" + r.Path
+		indexed := false
+		for _, r := range readmes {
+			for _, f := range r.Folders {
+				if f.Dir != dir {
+					continue
+				}
+				indexed = true
+				key := "readme:" + r.Path
+				g := byKey[key]
+				if g == nil {
+					g = &indexGroup{readme: r, indexed: true}
+					byKey[key] = g
+					groups = append(groups, g)
+				}
+				if !slices.ContainsFunc(g.folders, func(x Folder) bool { return x.Dir == f.Dir }) {
+					g.folders = append(g.folders, f)
+				}
+				g.pages = append(g.pages, p)
+			}
 		}
-		g := byKey[key]
-		if g == nil {
-			g = &indexGroup{readme: r, indexed: ok}
-			byKey[key] = g
-			groups = append(groups, g)
+		if !indexed {
+			key := "dir:" + dir
+			g := byKey[key]
+			if g == nil {
+				g = &indexGroup{}
+				byKey[key] = g
+				groups = append(groups, g)
+			}
+			g.pages = append(g.pages, p)
 		}
-		if ok && !slices.ContainsFunc(g.folders, func(x Folder) bool { return x.Dir == f.Dir }) {
-			g.folders = append(g.folders, f)
-		}
-		g.pages = append(g.pages, p)
 	}
 
 	// cur is the manifest with each README update so far, so that a

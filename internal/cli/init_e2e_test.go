@@ -50,6 +50,10 @@ func initWrite(t *testing.T, root, rel, data string) {
 var initFresh = []string{
 	".lds/config.yaml",
 	"docs/README.md",
+	"docs/explanation/README.md",
+	"docs/getting-started/README.md",
+	"docs/guides/README.md",
+	"docs/reference/README.md",
 	"engineering/README.md",
 	"engineering/architecture/README.md",
 	"engineering/decisions/README.md",
@@ -262,7 +266,7 @@ func TestInit_PartialFailure(t *testing.T) {
 	}
 	env := parseErrorEnvelope(t, r.stderr)
 	if !strings.Contains(env.Error.Message, "permission denied") ||
-		!strings.HasSuffix(env.Error.Message, "created before the failure: .lds/config.yaml, docs/README.md, engineering/README.md, engineering/architecture/README.md, engineering/decisions/README.md, engineering/implementation/README.md, .lds/manifest.yaml") {
+		!strings.HasSuffix(env.Error.Message, "created before the failure: .lds/config.yaml, docs/README.md, docs/explanation/README.md, docs/getting-started/README.md, docs/guides/README.md, docs/reference/README.md, engineering/README.md, engineering/architecture/README.md, engineering/decisions/README.md, engineering/implementation/README.md, .lds/manifest.yaml") {
 		t.Fatalf("error = %+v", env.Error)
 	}
 }

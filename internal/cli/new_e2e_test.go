@@ -78,13 +78,14 @@ func TestNew_Created(t *testing.T) {
 	sum := sha256.Sum256(data)
 	if p.SchemaVersion != 1 || p.Root != root || p.Kind != "spec" || p.Template != "spec-rfc" || p.Source != "embedded" ||
 		p.Created.Path != "engineering/specs/login.md" || p.Created.SHA256 != hex.EncodeToString(sum[:]) ||
-		p.Readme.Path != "engineering/specs/README.md" || p.Readme.Status != "updated" || p.Readme.Warning != nil || p.Parent != nil || p.Manifest != "updated" {
+		p.Readme.Path != "engineering/specs/README.md" || p.Readme.Status != "updated" || p.Readme.Warning != nil || p.Parent != nil || p.Manifest != "updated" ||
+		strings.Contains(j.stdout, `"readmes"`) {
 		t.Fatalf("payload = %+v", p)
 	}
 
 	// -v names the root on stderr.
 	v := runFrom(t, root, env, "new", "guide", "Send logs to a file", "-v")
-	if v.exitCode != 0 || v.stdout != "created docs/guides/send-logs-to-a-file.md\nupdated docs/README.md\n" || v.stderr != "new: project root "+root+"\n" {
+	if v.exitCode != 0 || v.stdout != "created docs/guides/send-logs-to-a-file.md\nupdated docs/README.md\nupdated docs/guides/README.md\n" || v.stderr != "new: project root "+root+"\n" {
 		t.Fatalf("new -v: exit=%d stdout=%q stderr=%q", v.exitCode, v.stdout, v.stderr)
 	}
 
@@ -96,6 +97,64 @@ func TestNew_Created(t *testing.T) {
 	}
 	if rp.Readme.Path != "" || rp.Readme.Status != "none" || rp.Readme.Warning != nil {
 		t.Fatalf("readme = %+v", rp.Readme)
+	}
+}
+
+func TestNew_UserIndexProtection(t *testing.T) {
+	for _, edited := range [][]string{{"docs/README.md"}, {"docs/guides/README.md"}, {"docs/README.md", "docs/guides/README.md"}} {
+		t.Run(strings.Join(edited, "+"), func(t *testing.T) {
+			env := initEnv(t)
+			root := initRoot(t)
+			initWrite(t, root, ".lds/assets/templates/readme-user-type.md", "# Our index\n\n{{index}}\n")
+			if r := runFrom(t, root, env, "init"); r.exitCode != 0 {
+				t.Fatalf("init: %s", r.stderr)
+			}
+			for _, rel := range edited {
+				initWrite(t, root, rel, "# Kept\n\nA local note.\n")
+			}
+			r := runFrom(t, root, env, "new", "guide", "Save logs", "--json")
+			if r.exitCode != 0 {
+				t.Fatalf("new: %s", r.stderr)
+			}
+			var p struct {
+				SchemaVersion int
+				Readme        struct{ Path, Status string }
+				Readmes       []struct{ Path, Status, Warning string }
+			}
+			if err := json.Unmarshal([]byte(r.stdout), &p); err != nil {
+				t.Fatal(err)
+			}
+			if p.SchemaVersion != 1 || p.Readme.Path != "docs/README.md" || len(p.Readmes) != 2 {
+				t.Fatalf("payload = %+v", p)
+			}
+			for _, idx := range p.Readmes {
+				data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(idx.Path)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				kept := false
+				for _, rel := range edited {
+					kept = kept || rel == idx.Path
+				}
+				if kept {
+					if idx.Status != "kept-modified" || idx.Warning == "" || string(data) != "# Kept\n\nA local note.\n" {
+						t.Fatalf("modified index changed: %+v, %s", idx, data)
+					}
+				} else if idx.Status != "updated" || !strings.Contains(string(data), "save-logs.md") {
+					t.Fatalf("managed index not updated: %+v, %s", idx, data)
+				}
+			}
+			// Text output must surface every kept index, not only the root.
+			text := runFrom(t, root, env, "new", "guide", "More logs")
+			if text.exitCode != 0 {
+				t.Fatalf("new: %s", text.stderr)
+			}
+			for _, rel := range edited {
+				if !strings.Contains(text.stderr, "lds: new: kept "+rel+":") {
+					t.Fatalf("missing warning for %s: %s", rel, text.stderr)
+				}
+			}
+		})
 	}
 }
 

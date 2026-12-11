@@ -11,6 +11,38 @@ files:
       guides: No pages yet.
       reference: No pages yet.
     rendered: sha256:d8dbfc404927c53df184472e19c4960d046a8417c8d5c21bcfb86270ceed77ce
+  - path: docs/explanation/README.md
+    asset: templates/readme-user-type.md
+    source: embedded
+    template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
+    vars:
+      index: No pages yet.
+      title: Explanation
+    rendered: sha256:2ab7e67f6c4ea3202a87b24c38222239d7d988352bdbebfda2c190aef276abc4
+  - path: docs/getting-started/README.md
+    asset: templates/readme-user-type.md
+    source: embedded
+    template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
+    vars:
+      index: No pages yet.
+      title: Getting started
+    rendered: sha256:0b555c5baad3c0ae995659c9520cdc6f5672d8ef295a4c2576cf66072b3891cc
+  - path: docs/guides/README.md
+    asset: templates/readme-user-type.md
+    source: embedded
+    template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
+    vars:
+      index: No pages yet.
+      title: Guides
+    rendered: sha256:a489136943efe42a359a9be5f8b430e050de813b544658006b6dcbacc4344438
+  - path: docs/reference/README.md
+    asset: templates/readme-user-type.md
+    source: embedded
+    template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
+    vars:
+      index: No pages yet.
+      title: Reference
+    rendered: sha256:8514f0436ede5e3955587b9efd0635eaf6920551580c630070ac5a4a09039d3f
   - path: engineering/README.md
     asset: templates/readme-engineering.md
     source: embedded

@@ -122,6 +122,9 @@ type Result struct {
 	// Created is the page, relative to the root, with its sha256.
 	Created scaffold.Created `json:"created"`
 	Readme  Readme           `json:"readme"`
+	// Readmes holds all index results when a user page has two indexes.
+	// Readme keeps the track root result for existing consumers.
+	Readmes []scaffold.IndexResult `json:"readmes,omitempty"`
 	// Parent is the page that got a link to the new appendix. It is nil
 	// for the other kinds.
 	Parent *Parent `json:"parent,omitempty"`
@@ -235,15 +238,16 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 	w.Entries = append(w.Entries, page.Entry)
 
 	readme := Readme{Status: ReadmeNone}
-	if r, f, ok := scaffold.IndexOf(scaffold.Readmes(root, cfg), dir); ok {
-		u, err := scaffold.UpdateIndex(root, verb, manifest, r, f, rel)
-		if err != nil {
-			return nil, w.Fail(err)
-		}
+	indexes, err := scaffold.UpdateIndexes(w, cfg, []string{rel}, scaffold.PagesAdded)
+	if err != nil {
+		return nil, w.Fail(err)
+	}
+	if len(indexes) > 0 {
+		u := indexes[0]
 		readme = Readme{Path: u.Path, Status: u.Status, Warning: u.Warning}
-		if u.Status == ReadmeUpdated {
-			w.Entries = append(w.Entries, u.Entry)
-		}
+	}
+	if len(indexes) < 2 {
+		indexes = nil
 	}
 
 	// Fail must not write the manifest again after WriteManifest failed.
@@ -260,6 +264,7 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 		Source:        source,
 		Created:       w.Created[0],
 		Readme:        readme,
+		Readmes:       indexes,
 		Manifest:      status,
 	}, nil
 }

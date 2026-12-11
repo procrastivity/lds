@@ -34,35 +34,3 @@ section E5 of the
 
 Contract v1.8 does not require these forms. Port them before the first
 release.
-
-## `check` misses three index problems
-
-`check` does not report three index problems. A trial of `init` and
-`check` on a copy of a real project found two of them. Step 6 of the
-[init plan](init-plan.md) found the third:
-
-- **Layer folders that no index links.** `init` keeps an existing
-  engineering README and creates the layer READMEs. When the kept README
-  does not link the layer folders, nothing links them. The index rule
-  covers pages only. Example: an `engineering/README.md` that holds only
-  `# Eng`, then `lds init`, then `lds check`, gives 0 findings.
-- **Pages in the user-track type folders.** A page such as
-  `docs/reference/usage.md`, with no `docs/reference/README.md` and no
-  link from `docs/README.md`, gives no `index.*` finding. The index rule
-  covers only the track roots and the engineering layer folders.
-- **A README that differs from its manifest entry.** `init` keeps an
-  existing README and does not compare it with the `rendered` hash in
-  `.lds/manifest.yaml`. So a README that a person or a hook changed passes
-  `make docs-check`. A deleted README in a layer folder with no pages also
-  gives no `check` finding. Only `init` catches it, because it creates the
-  file again. [ADR-0002](../decisions/0002-embedded-templates-and-manifest.md) already
-  gives `check` the job of reporting stale manifest entries.
-
-The user settled this on 2026-12-10: `check` reports all three.
-
-- An unlinked layer folder is an error, as `index.page-unlinked` is.
-- The index rule covers the four user-track type folders. A type folder
-  with pages needs a README that links each page, and the user track
-  README must link that folder.
-- A README that differs from its `rendered` hash, or a layer README that
-  is missing, is advisory.
