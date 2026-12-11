@@ -388,6 +388,8 @@ func TestAnalyze_Targets(t *testing.T) {
 	}{
 		{name: "engineering track", to: "engineering/specs/e.md"},
 		{name: "user track", to: "docs/guide/e.md"},
+		{name: "engineering other folder", to: "engineering/other/release/HANDOFF.md"},
+		{name: "user other folder", to: "docs/other/handoffs/2026-11.md"},
 		{name: "moved layer folder", to: "impl/e.md"},
 		{name: "upper-case extension", to: "docs/E.MD"},
 		{name: "ADR number 0000, as check allows", to: "engineering/decisions/0000-zero.md"},

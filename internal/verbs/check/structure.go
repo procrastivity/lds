@@ -118,7 +118,8 @@ func checkStructure(r *Report, ps *pageSet, cfg *project.Config) error {
 
 // checkLayout reports each folder directly under the engineering root that
 // is not a layer folder, and each page there other than README.md. The
-// maintenance/ folder is left to checkMaintenance.
+// maintenance/ folder is left to checkMaintenance. The other/ folder is
+// the fallback folder of ADR-0007, so it is a known folder.
 func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 	eng := cfg.Tracks.Engineering
 	entries, ok, err := listDir(ps.root, eng)
@@ -132,7 +133,7 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 	for _, e := range entries {
 		rel := path.Join(eng, e.name)
 		switch {
-		case e.dir && !layerDirs[rel] && e.name != maintenanceName:
+		case e.dir && !layerDirs[rel] && e.name != maintenanceName && e.name != project.OtherName:
 			r.Add(Finding{
 				Code: codeLayoutUnknownFolder, Severity: Error, Path: rel,
 				Message: fmt.Sprintf("folder %s is not a layer folder; layers: %s", rel, strings.Join(project.LayerNames, ", ")),

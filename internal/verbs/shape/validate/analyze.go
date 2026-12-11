@@ -572,6 +572,8 @@ func (a *analysis) targetProblem(to string) (code, why string) {
 				to, cfg.LayerDir(l), l.Name, project.ConfigFile)
 		}
 	}
+	// The other/ folder of each track is below its track root, so the
+	// target rule accepts it (ADR-0007).
 	areas := []string{cfg.Tracks.Engineering}
 	if cfg.Tracks.User != "" {
 		areas = append(areas, cfg.Tracks.User)

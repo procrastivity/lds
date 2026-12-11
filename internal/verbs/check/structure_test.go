@@ -189,3 +189,30 @@ func TestStructure_Symlinks(t *testing.T) {
 		t.Fatalf("skips = %+v, want scan.symlink for engineering/elsewhere", r.Skipped)
 	}
 }
+
+// TestStructure_OtherFolders checks that both other/ folders are known
+// folders, and that no layer or template rule applies to a page in them
+// (ADR-0007).
+func TestStructure_OtherFolders(t *testing.T) {
+	page := "# Handoff\n\n{{unfilled}}\n\n<!-- lds: guidance -->\n\nTODO: fill in.\n\n[gone](missing.md)\n"
+	r := runFixture(t, "clean", func(root string) {
+		for rel, data := range map[string]string{
+			"engineering/other/release/HANDOFF.md": page,
+			"docs/other/handoffs/2026-11.md":       page,
+			"docs/README.md":                       "# Docs\n",
+		} {
+			full := filepath.Join(root, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	for _, f := range r.Findings {
+		if f.Code == codeLayoutUnknownFolder || strings.HasPrefix(f.Code, "content.") || strings.HasPrefix(f.Code, "size.") {
+			t.Fatalf("other/ page got a layer or template finding: %+v", f)
+		}
+	}
+}
