@@ -28,7 +28,8 @@ rule and the template marker rules only. When .lds/shape/manifest.yaml
 exists, an advisory finding says that a shape route is open.
 
 Each finding prints as one line: path:line: severity: code: message,
-sorted by path, line and code. An error finding makes the run exit 1;
+sorted by path, line and code. A whole-file finding omits the line
+number. An error finding makes the run exit 1;
 an advisory finding never fails the run. With --json, the report is one
 JSON value on stdout.`
 

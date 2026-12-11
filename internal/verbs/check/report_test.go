@@ -36,13 +36,14 @@ func TestReport_FinishSortsAndCounts(t *testing.T) {
 
 func TestReport_WriteText(t *testing.T) {
 	r := NewReport("/p")
+	r.Add(Finding{Code: "index.missing", Severity: Advisory, Path: "engineering", Message: "no index"})
 	r.Add(Finding{Code: "link.broken", Severity: Error, Path: "README.md", Line: 12, Message: "no such file: x.md"})
 	r.Finish()
 	var b bytes.Buffer
 	if err := r.WriteText(&b); err != nil {
 		t.Fatal(err)
 	}
-	if want := "README.md:12: error: link.broken: no such file: x.md\n"; b.String() != want {
+	if want := "README.md:12: error: link.broken: no such file: x.md\nengineering: advisory: index.missing: no index\n"; b.String() != want {
 		t.Fatalf("text = %q, want %q", b.String(), want)
 	}
 }

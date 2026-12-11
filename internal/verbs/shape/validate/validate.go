@@ -53,8 +53,9 @@ lds shape validate checks that:
     stay at H6 or above after the shift (shape.setext-heading,
     shape.heading-depth).
 
-Each finding prints as one line: path:line: error: code: message. The
-path is the shape manifest, at the line of the source, entry or
+Each finding prints as one line: path:line: error: code: message. A
+whole-file finding omits the line number. The path is the shape
+manifest, at the line of the source, entry or
 exclusion; for a gap, it is the source file, at the first line of the
 gap. Then one line for each source gives its placed, excluded and free
 blank lines, and one line for each entry gives the state of its target:
@@ -122,11 +123,15 @@ func FindingsError(r *Report) error {
 }
 
 // WriteText writes one "path:line: severity: code: message" line for each
-// finding, then one line for each source with its coverage, then one
-// "<state> <to>" line for each target.
+// finding, omitting the line number for a whole-file finding. Then it
+// writes each source's coverage and one "<state> <to>" line for each target.
 func WriteText(w io.Writer, r *Report) error {
 	for _, f := range r.Findings {
-		if _, err := fmt.Fprintf(w, "%s:%d: %s: %s: %s\n", f.Path, f.Line, f.Severity, f.Code, f.Message); err != nil {
+		where := f.Path
+		if f.Line != 0 {
+			where = fmt.Sprintf("%s:%d", f.Path, f.Line)
+		}
+		if _, err := fmt.Fprintf(w, "%s: %s: %s: %s\n", where, f.Severity, f.Code, f.Message); err != nil {
 			return err
 		}
 	}

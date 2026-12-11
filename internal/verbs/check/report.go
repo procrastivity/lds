@@ -108,10 +108,14 @@ func (r *Report) Finish() {
 }
 
 // WriteText writes one "path:line: severity: code: message" line for each
-// finding.
+// finding. A whole-file finding omits the line number.
 func (r *Report) WriteText(w io.Writer) error {
 	for _, f := range r.Findings {
-		if _, err := fmt.Fprintf(w, "%s:%d: %s: %s: %s\n", f.Path, f.Line, f.Severity, f.Code, f.Message); err != nil {
+		where := f.Path
+		if f.Line != 0 {
+			where = fmt.Sprintf("%s:%d", f.Path, f.Line)
+		}
+		if _, err := fmt.Fprintf(w, "%s: %s: %s: %s\n", where, f.Severity, f.Code, f.Message); err != nil {
 			return err
 		}
 	}

@@ -43,7 +43,11 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 		Path:     path.Join(eng, ReadmeName),
 		Template: templates.EngineeringReadme(),
 		Values: func() (map[string]string, error) {
-			return map[string]string{templates.VarLayers: LayerList(cfg)}, nil
+			behaviors, _ := cfg.Layer("behaviors")
+			return map[string]string{
+				templates.VarLayers:         LayerList(cfg),
+				templates.VarAuthorityOrder: templates.AuthorityOrder(!behaviors.Skip),
+			}, nil
 		},
 	}}
 	for _, l := range cfg.Layers {

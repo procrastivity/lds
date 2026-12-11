@@ -66,15 +66,3 @@ The user settled this on 2026-12-10: `check` reports all three.
   README must link that folder.
 - A README that differs from its `rendered` hash, or a layer README that
   is missing, is advisory.
-
-## Small output and text fixes
-
-The user settled both on 2026-12-10.
-
-- `check` prints line `0` for a finding on a folder or a whole page
-  (`path:0: …`). Some editors and quickfix parsers handle line 0 badly.
-  Leave the line out: print `path: severity code: message`.
-- The engineering README's authority order always lists Behaviors, also
-  when the config skips that layer. `init` leaves Behaviors out when the
-  layer is `skip`. This changes a template, so follow the template
-  history steps in [AGENTS.md](../../AGENTS.md).

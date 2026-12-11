@@ -177,7 +177,10 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 		layers = append(layers, templates.Entry{File: layer + "/", Title: layer})
 	}
 	write(t, root, "engineering/README.md", render(t, templates.EngineeringReadme(),
-		map[string]string{templates.VarLayers: templates.LayerList(layers)}))
+		map[string]string{
+			templates.VarLayers:         templates.LayerList(layers),
+			templates.VarAuthorityOrder: templates.AuthorityOrder(true),
+		}))
 
 	userVars := map[string]string{templates.VarEngineering: "../engineering/"}
 	for _, f := range templates.UserFolders {
