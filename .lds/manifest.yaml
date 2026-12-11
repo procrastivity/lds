@@ -160,8 +160,9 @@ files:
     vars:
       index: |-
         - [Asset export](asset-export.md)
+        - [Survey](survey.md)
         - [Template update](template-update.md)
-    rendered: sha256:8522a2eda51dec70f574438f1d83077a7cea60b3204ce8de69c3a3957d2ce895
+    rendered: sha256:0a73349313adc53dccd5f2d25c7869107d50c151e2e79ad4308a06fc77aca159
   - path: engineering/reference/asset-export.md
     asset: templates/reference-cli.md
     source: embedded
@@ -170,6 +171,14 @@ files:
       date: "2026-12-11"
       title: Asset export
     rendered: sha256:a79bd50e9c5b80a6b4844b68a3805346df7299e0fb379fbaa930021390ae377f
+  - path: engineering/reference/survey.md
+    asset: templates/reference-cli.md
+    source: embedded
+    template: sha256:824a967065c368dff957f1418fdb3819176d1a6c03e1b23baabb38b34ec41606
+    vars:
+      date: "2026-12-11"
+      title: Survey
+    rendered: sha256:67c10930f0447483417eed97744d5f9fd597d27f62892d32e4607d7cd1c26fde
   - path: engineering/reference/template-update.md
     asset: templates/reference-cli.md
     source: embedded

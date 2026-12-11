@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-11
 
-**Status**: draft
+**Status**: accepted
 
 ---
 
@@ -23,6 +23,8 @@ has.
 
 **Related Documents**:
 
+- [The survey reference](../reference/survey.md): the usage, the output
+  and the exit codes of `lds survey`.
 - [The fresh and shape routes](../product/routes.md): the mixed route
   that starts with a survey.
 - [The shape route](shape-route.md): the manifest that the survey feeds.
@@ -75,6 +77,10 @@ the first kind in this table wins.
 | `local-readme` | The file is a `README.md` in a folder that also holds tracked files that are not Markdown. | `stay` |
 | `doc` | Any other Markdown file. | none |
 
+The CLI does not write a default disposition into the state. A file of
+the kind `cited`, `root-readme` or `doc` waits for a disposition. A file
+of another kind counts as decided.
+
 A `cited` file can be a runtime asset, such as a file that a `//go:embed`
 line loads. It can also be a doc that a CI file or a code comment points
 to. The skill reads the citations to tell the two cases apart.
@@ -118,7 +124,9 @@ summary of the others:
 1. A warning when the git work tree has changes. The survey still runs.
 2. The new, changed and deleted files since the last run. A new file gets
    a kind and no disposition. A changed file keeps its disposition, and
-   the run marks it `changed`.
+   the run marks it `changed`. The next step is to check each changed
+   file that has a disposition. The `changed` mark stays until the skill
+   removes it.
 3. The files that have no disposition.
 4. `lds init`, when `.lds/config.yaml` does not exist.
 5. `lds shape scan`, when a `shape` or `move-other` file is not in the
@@ -295,8 +303,10 @@ for the user before it runs `lds init`.
 ## Implementation Notes
 
 - The citation search reads each tracked file that is not Markdown. It
-  skips a file that holds a NUL byte, and looks for the path as plain
-  text.
+  skips a file that holds a NUL byte, a file over 2 MiB, and each file
+  under `.lds/`. It looks for the path as plain text. The path
+  must start a token: the character before it is not a letter, a digit,
+  `_`, `-`, `.` or `/`. A path that starts with `./` still counts.
 - The search does not find a citation by name, for example "the
   conventions doc". The skill reads the text for those.
 - The survey writes only in `.lds/survey/`.

@@ -1,0 +1,168 @@
+# Survey
+
+**Date**: 2026-12-11
+
+---
+
+## Synopsis
+
+```sh
+lds [global-options] survey [--untracked] [--fresh]
+```
+
+Find the Markdown files of a project, and suggest a kind for each. Record
+them, with the files that cite them, in the survey state. The
+[survey spec](../specs/survey.md) gives the design and the reasons.
+
+---
+
+## Global Options
+
+| Option | Short | Description | Default |
+|--------|-------|-------------|---------|
+| `--project-root` | | Name the project root. The root needs no `.lds/` folder. | The nearest folder upward that holds `.lds/`, else the current folder |
+| `--json` | | Print one JSON value on stdout. | `false` |
+| `--verbose` | `-v` | Write extra diagnostic lines on stderr. | `false` |
+| `--help` | `-h` | Show help. | - |
+
+---
+
+## Commands
+
+### `survey`
+
+Survey the Markdown files of a project. The first run writes
+`.lds/survey/manifest.yaml`. A later run compares the project with the
+state, keeps each disposition, and prints the next step. The survey
+writes only in `.lds/survey/`.
+
+The root must be in a git work tree. The survey lists the files with
+`git ls-files`. It skips a symbolic link and writes a warning.
+
+**Usage**:
+
+```sh
+lds survey [--untracked] [--fresh]
+```
+
+**Options**:
+
+| Option | Short | Description | Default |
+|--------|-------|-------------|---------|
+| `--untracked` | | Also list the untracked files that git does not ignore. | `false` |
+| `--fresh` | | Drop the survey state, and run as the first run. | `false` |
+
+**Examples**:
+
+```sh
+lds survey
+lds survey --untracked
+lds survey --fresh --json
+```
+
+#### Kinds
+
+A file gets one kind. When more than one kind applies, the first row wins.
+
+| Kind | Rule | Default disposition |
+|------|------|---------------------|
+| `lds-page` | The file is in a track, and `.lds/config.yaml` exists. | none: lds manages it |
+| `tool-state` | A folder in the path starts with `.`. | `ignore` |
+| `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
+| `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
+| `cited` | A tracked file that is not Markdown names the path. | none |
+| `root-readme` | The file is `README.md` in the project root. | none |
+| `local-readme` | The file is a `README.md` in a folder that also holds tracked files that are not Markdown. | `stay` |
+| `doc` | Any other Markdown file. | none |
+
+The survey does not write a default disposition into the state. A file of
+the kind `cited`, `root-readme` or `doc` waits for a disposition. The
+other kinds do not wait.
+
+#### Citations
+
+A tracked file that is not Markdown cites a Markdown file when it names
+the path of the file as plain text. The search skips files under
+`.lds/`, files with a NUL byte, and files over 2 MiB. The character before
+the path must not be a letter, a digit, `_`, `-`, `.` or `/`. A path that starts
+with `./` still counts. The state records each citation as `path:line`.
+
+#### The survey state
+
+The state is `.lds/survey/manifest.yaml`. The survey writes every field
+except `disposition`, `track` and `note`.
+
+| Field | Meaning |
+|-------|---------|
+| `version` | The schema version, `1`. |
+| `head` | The commit at the last run. It is empty when the repository has no commit. |
+| `dirty` | The work tree had changes at the last run. |
+| `files` | One entry for each Markdown file, by its path from the root. |
+| `sha256`, `lines` | The hash and the line count of the file at the last run. |
+| `kind` | The suggested kind. |
+| `cited_by` | Each `path:line` that names the file. |
+| `changed` | The file changed since the run that set its disposition. The skill removes it after it checks the disposition. |
+| `disposition` | `shape`, `move-other`, `stay` or `ignore`. |
+| `track` | `engineering` or `user`. It is required with `move-other`, and it is not allowed with another disposition. `user` needs a user track in the config. |
+| `note` | A short reason from the skill. |
+
+A state that does not parse, or that breaks a rule, is
+`refusal.survey-invalid`. The message names the file, the line and the
+rule.
+
+#### Report of a later run
+
+A run keeps the disposition, track and note of each file that still
+exists. It reports the new, changed and deleted files, and sets
+`changed: true` on a changed file. It writes a warning when the git work
+tree has changes. Changes under `.lds/survey/` do not count. Then it
+prints the first step that applies:
+
+| Step (`next.step` in JSON) | Message |
+|------|---------|
+| `check-changed` | A file has a disposition and `changed: true`. Check that the disposition still fits. |
+| `decide` | A file waits for a disposition. |
+| `init` | `.lds/config.yaml` does not exist. Run `lds init`. |
+| `shape-scan` | A `shape` or `move-other` file is not a source of the shape manifest. Run `lds shape scan`. |
+| `shape-next` | The shape manifest exists. Run `lds shape validate`. |
+| `check` | `lds check` has error findings. |
+| `none` | Nothing to do. |
+
+#### Output
+
+Text output gives the status of the state file and the file count. It
+then gives the count for each kind, and one line for each new, changed,
+deleted, flagged and undecided file. The last line is `next:`. Warnings
+go to stderr.
+
+JSON output has `schemaVersion: 1`, `root`, `state` (`created`,
+`updated` or `unchanged`), `head`, `dirty`, `first`, `files`, `kinds`,
+the lists `new`, `changed`, `deleted`, `flagged` and `undecided`,
+`checkErrors` (`-1` when the run did not check), `next` and `warnings`.
+
+---
+
+## Environment Variables
+
+The survey reads no environment variable of its own. It runs `git`, so
+the git variables apply.
+
+---
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Success |
+| `1` | General error, such as an invalid config (`validation.config`) |
+| `2` | Invalid arguments |
+| `3` | Refusal: `refusal.not-git`, `refusal.survey-invalid` or `refusal.unsafe-path` |
+| `4` | Internal error, such as `internal.git` when git fails |
+
+---
+
+## See Also
+
+- [The survey spec](../specs/survey.md)
+- [The fresh and shape routes](../product/routes.md)
+- [ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)
