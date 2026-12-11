@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -154,17 +155,38 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 // checkUserUnsorted advises when the user track root holds Markdown
 // outside its type folders and other/. The survey spec and ADR-0007 give
 // "a warning", so the finding is advisory. It names lds survey as the next
-// step. A Markdown file directly in the root gets index.page-unlinked
-// instead, whose message names lds survey too, so that the two findings do
-// not give opposite advice.
+// step. A Markdown file directly in the root that the root README does not
+// link gets index.page-unlinked instead, whose message names lds survey
+// too, so that the two findings do not give opposite advice.
 func checkUserUnsorted(r *Report, ps *pageSet, cfg *project.Config) error {
 	for _, s := range scaffold.Strays(ps.root, cfg) {
 		if s.File {
-			continue // the index rule reports it, and gives the same advice
+			unlinked, err := unlinkedInRoot(ps, cfg, s.Path)
+			if err != nil {
+				return err
+			}
+			if unlinked {
+				continue // the index rule reports it, with the same advice
+			}
 		}
 		r.Add(Finding{Code: codeLayoutUserUnsorted, Severity: Advisory, Path: s.Path, Message: s.Message()})
 	}
 	return nil
+}
+
+// unlinkedInRoot reports whether index.page-unlinked fires for the page
+// rel, directly in the user track root: the root README exists, and it
+// does not link the page.
+func unlinkedInRoot(ps *pageSet, cfg *project.Config, rel string) (bool, error) {
+	readme := path.Join(cfg.Tracks.User, readmeName)
+	if !slices.Contains(ps.scanned, readme) {
+		return false, nil
+	}
+	p, err := ps.get(readme)
+	if err != nil || p.parsed == nil {
+		return false, err
+	}
+	return !linkedPaths(readme, p.parsed)[rel], nil
 }
 
 // checkSkippedLayers reports the folder of a layer that the config sets to

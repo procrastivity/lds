@@ -295,10 +295,16 @@ lds survey ──▶ .lds/survey/manifest.yaml ──▶ lds shape scan ──�
 
 `lds init` and `lds check` write a warning when the user track root holds
 Markdown outside its four type folders and `other/`. The warning names
-`lds survey` as the next step. In `lds check` it is an advisory finding
-(`layout.user-unsorted`), one for each file or folder in the track root.
-In `lds init` it is a line on stderr and an entry in the `warnings` list
-of the `--json` output. Neither changes the exit code.
+`lds survey` as the next step.
+
+In `lds check` the warning is an advisory finding
+(`layout.user-unsorted`). It covers each folder in the track root, and
+each Markdown file there that the root README links. A file that the
+README does not link gets `index.page-unlinked` only, and that message
+names `lds survey` too.
+
+In `lds init` the warning is a line on stderr and an entry in the
+`warnings` list of the `--json` output. Neither changes the exit code.
 
 ### With the skill
 

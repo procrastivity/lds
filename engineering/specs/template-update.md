@@ -44,6 +44,10 @@ template again, instead of using the recorded value: `{{index}}`, the
 uses the recorded variables, so the recorded hash check stays exact. The
 other recorded variables stay, such as `{{engineering}}`, title and date.
 
+This recompute also refreshes a stale index when the template has not
+changed. The base render has the recorded text, and the proposed render has
+the current index, so the page shows `would-update`, not `current`.
+
 Template selection does not consult the layer's current config choice.
 The existing strict renderer refuses both missing and unused variables.
 It does not take new values from the clock or environment.

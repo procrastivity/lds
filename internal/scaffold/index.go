@@ -133,6 +133,11 @@ func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 	}
 	vars[f.Var] = idx
 	names, err := templates.Placeholders(tmpl)
+	if err == nil && !slices.Contains(names, f.Var) && change == PagesRemoved {
+		// The README never had this index, so no link to a deleted page.
+		u.Status = IndexCurrent
+		return u, nil
+	}
 	if err == nil && !slices.Contains(names, f.Var) {
 		return keep(IndexKeptBaseUnknown, fmt.Sprintf(
 			"its template (%s, %s) has no {{%s}} variable, so it has no place for this index; run lds template update %s to give it one",

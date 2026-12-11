@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"path"
+	"strings"
 
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/markdown"
@@ -72,6 +73,7 @@ func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, er
 
 	var out bytes.Buffer
 	delta := 0
+	var state healState
 	if e.Title != "" {
 		want += 2
 		if lo, _, ok := headingLevels(e, texts); ok {
@@ -97,7 +99,7 @@ func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, er
 				}
 			}
 			if heal {
-				line = h.healLine(line, t.Page.Code[n-1], s.File, path.Clean(e.To))
+				line = h.healLine(line, t.Page.Code[n-1], blockStart(t, n), s.File, path.Clean(e.To), &state)
 			}
 			out.Write(line)
 		}
@@ -167,4 +169,15 @@ func shiftHeading(line []byte, level, delta int) ([]byte, error) {
 	out = append(out, line[:sp]...)
 	out = append(out, bytes.Repeat([]byte{'#'}, to)...)
 	return append(out, line[end:]...), nil
+}
+
+// blockStart reports whether line n of t starts a block: it is the first
+// line, or the line before it is blank, code or a link reference
+// definition.
+func blockStart(t *Text, n int) bool {
+	if n == 1 {
+		return true
+	}
+	prev := strings.TrimRight(string(t.Lines[n-2]), "\r\n")
+	return strings.TrimSpace(prev) == "" || t.Page.Code[n-2] || definition.MatchString(prev)
 }

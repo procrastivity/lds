@@ -82,7 +82,7 @@ func Strays(root *safefs.Root, cfg *project.Config) []Stray {
 // not ignore, and that exist. ok is false when git cannot list them: no
 // git, or no work tree.
 func gitMarkdown(root *safefs.Root, dir string) ([]string, bool) {
-	cmd := exec.Command("git", "-C", root.Path(), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir)
+	cmd := exec.Command("git", "-C", root.Path(), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ":(literal)"+dir)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {

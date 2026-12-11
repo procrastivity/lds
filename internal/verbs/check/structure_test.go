@@ -270,3 +270,39 @@ func TestStructure_UserUnsorted(t *testing.T) {
 		t.Fatalf("findings = %+v, want one advisory for docs/handoffs that names lds survey", got)
 	}
 }
+
+// TestStructure_UserRootFile checks that a Markdown file directly in the
+// user track root gets one finding: index.page-unlinked when the README
+// does not link it, layout.user-unsorted when it does.
+func TestStructure_UserRootFile(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		r := runFixture(t, "clean", func(root string) {
+			readme := "# Docs\n"
+			if linked {
+				readme += "\n[Install](install.md)\n"
+			}
+			for rel, data := range map[string]string{"docs/README.md": readme, "docs/install.md": "# Install\n"} {
+				full := filepath.Join(root, filepath.FromSlash(rel))
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+		var codes []string
+		for _, f := range r.Findings {
+			if f.Path == "docs/install.md" {
+				codes = append(codes, f.Code)
+			}
+		}
+		want := codeIndexPageUnlinked
+		if linked {
+			want = codeLayoutUserUnsorted
+		}
+		if len(codes) != 1 || codes[0] != want {
+			t.Fatalf("linked=%v: findings %v, want only %s", linked, codes, want)
+		}
+	}
+}

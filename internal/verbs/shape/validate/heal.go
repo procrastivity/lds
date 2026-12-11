@@ -57,46 +57,88 @@ func wholeFile(e shape.Entry, texts map[string]*Text) (string, bool) {
 }
 
 var (
-	inlineLink = regexp.MustCompile(`!?\[[^\]\n]*\]\(([^)\n]*)\)`)
-	definition = regexp.MustCompile(`^( {0,3}\[[^\]\n]+\]:[ \t]*)(<[^>\n]*>|\S+)`)
+	// inlineLink matches [text](dest), and ![alt](dest). The text may hold
+	// one level of brackets, as in [a [b] c](dest).
+	inlineLink = regexp.MustCompile(`!?\[((?:[^\[\]\n]|\[[^\[\]\n]*\])*)\]\(([^)\n]*)\)`)
+	definition = regexp.MustCompile(`^( {0,3}\[([^\]\n]+)\]:[ \t]*)(<[^>\n]*>|\S+)`)
 	scheme     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	// htmlBlock is the start of a CommonMark HTML block of the block tags
+	// that lds knows. The block runs to the next blank line.
+	htmlBlock = regexp.MustCompile(`(?i)^ {0,3}</?(?:address|article|aside|blockquote|center|details|div|dl|fieldset|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|script|section|style|summary|table|tbody|td|th|thead|tr|ul)(?:[\s/>]|$)`)
 )
 
+// healState is what healLine remembers from one line to the next.
+type healState struct {
+	comment bool // inside an HTML comment that spans lines
+	html    bool // inside an HTML block
+}
+
 // healLine rewrites the links of one source line, from the file from to
-// the file to. It keeps the line ending. A line in code is not changed.
-func (h *Healer) healLine(line []byte, code bool, from, to string) []byte {
+// the file to. It keeps the line ending. A line in code, in an HTML
+// comment or in an HTML block is not changed. blockStart tells that the
+// line starts a block: a link reference definition rewrites only there,
+// because a definition cannot interrupt a paragraph.
+func (h *Healer) healLine(line []byte, code, blockStart bool, from, to string, st *healState) []byte {
 	if code {
 		return line
 	}
 	body := strings.TrimRight(string(line), "\r\n")
 	ending := string(line)[len(body):]
-	mask := codeMask(body)
+	if st.html {
+		if strings.TrimSpace(body) == "" {
+			st.html = false
+		}
+		return line
+	}
+	mask := lineMask(body, st)
+	if !st.comment && htmlBlock.MatchString(body) && !mask[0] {
+		st.html = true
+		return line
+	}
 
+	out := h.healInline(body, 0, len(body), mask, from, to)
+
+	// A link reference definition. It is a block start, and its label is
+	// not a footnote.
+	prefix := len(out) - len(markdown.StripQuote(out))
+	if m := definition.FindStringSubmatchIndex(out[prefix:]); m != nil && blockStart && !mask[prefix] && !strings.HasPrefix(out[prefix+m[4]:prefix+m[5]], "^") {
+		dest := out[prefix+m[6] : prefix+m[7]]
+		if nd, ok := healDest(dest, from, to, h); ok {
+			out = out[:prefix+m[6]] + nd + out[prefix+m[7]:]
+		}
+	}
+	return []byte(out + ending)
+}
+
+// healInline rewrites the inline links in body[lo:hi], and the links inside
+// their text, such as the image in [![b](img.png)](b.md). The mask marks
+// the bytes that no link may start in. Offsets of body stay valid for the
+// mask because healInline works on the original body and builds the result
+// as it goes.
+func (h *Healer) healInline(body string, lo, hi int, mask []bool, from, to string) string {
 	var out strings.Builder
-	last := 0
-	for _, m := range inlineLink.FindAllStringSubmatchIndex(body, -1) {
+	last := lo
+	for _, m := range inlineLink.FindAllStringSubmatchIndex(body[lo:hi], -1) {
+		for i := range m {
+			if m[i] >= 0 {
+				m[i] += lo
+			}
+		}
 		if mask[m[0]] || escapedAt(body, m[0]) {
 			continue
 		}
-		dest := body[m[2]:m[3]]
+		out.WriteString(body[last:m[2]])
+		out.WriteString(h.healInline(body, m[2], m[3], mask, from, to))
+		out.WriteString(body[m[3]:m[4]])
+		dest := body[m[4]:m[5]]
 		if nd, ok := healDest(dest, from, to, h); ok {
-			out.WriteString(body[last:m[2]])
-			out.WriteString(nd)
-			last = m[3]
+			dest = nd
 		}
+		out.WriteString(dest)
+		last = m[5]
 	}
-	out.WriteString(body[last:])
-	body = out.String()
-
-	// A link reference definition, outside a blockquote or inside one.
-	prefix := len(body) - len(markdown.StripQuote(body))
-	if m := definition.FindStringSubmatchIndex(body[prefix:]); m != nil {
-		dest := body[prefix+m[4] : prefix+m[5]]
-		if nd, ok := healDest(dest, from, to, h); ok {
-			body = body[:prefix+m[4]] + nd + body[prefix+m[5]:]
-		}
-	}
-	return []byte(body + ending)
+	out.WriteString(body[last:hi])
+	return out.String()
 }
 
 // healDest rewrites the destination part of a link: the target, and an
@@ -143,6 +185,9 @@ func (h *Healer) retarget(target, from, to string) (rel, suffix string, ok bool)
 	if target == "" || target[0] == '#' || target[0] == '/' || scheme.MatchString(target) {
 		return "", "", false
 	}
+	if strings.Contains(target, `\`) {
+		return "", "", false
+	}
 	p := target
 	if i := strings.IndexAny(target, "?#"); i >= 0 {
 		p, suffix = target[:i], target[i:]
@@ -152,13 +197,30 @@ func (h *Healer) retarget(target, from, to string) (rel, suffix string, ok bool)
 	}
 	raw := p
 	if strings.Contains(p, "%") {
-		if u, err := url.PathUnescape(p); err == nil {
-			p = u
+		// Decode each segment. A segment that decodes to a separator,
+		// such as %2F, changes meaning when it is plain, so the link stays.
+		segs := strings.Split(p, "/")
+		for i, seg := range segs {
+			u, err := url.PathUnescape(seg)
+			if err != nil || strings.ContainsAny(u, `/\`) {
+				return "", "", false
+			}
+			segs[i] = u
 		}
+		p = strings.Join(segs, "/")
 	}
 	resolved := path.Join(path.Dir(from), p)
 	if resolved == ".." || strings.HasPrefix(resolved, "../") {
-		return "", "", false
+		// The target is outside the project. Keep that target: climb from
+		// the new folder to the root, then follow the same outside path.
+		rel = path.Clean(strings.Repeat("../", strings.Count(path.Dir(to), "/")+1) + resolved)
+		if strings.HasSuffix(p, "/") {
+			rel += "/"
+		}
+		if rel == raw {
+			return "", "", false
+		}
+		return rel, suffix, true
 	}
 	dest := resolved
 	if n, ok := h.Moved[resolved]; ok {
@@ -172,6 +234,47 @@ func (h *Healer) retarget(target, from, to string) (rel, suffix string, ok bool)
 		return "", "", false
 	}
 	return rel, suffix, true
+}
+
+// lineMask marks each byte of line that is inside an inline code span or
+// an HTML comment. It tracks a comment that spans lines in st.
+func lineMask(line string, st *healState) []bool {
+	mask := codeMask(line)
+	i := 0
+	if st.comment {
+		j := strings.Index(line, "-->")
+		if j < 0 {
+			for k := range mask {
+				mask[k] = true
+			}
+			return mask
+		}
+		for k := 0; k < j+3; k++ {
+			mask[k] = true
+		}
+		st.comment = false
+		i = j + 3
+	}
+	for {
+		k := strings.Index(line[i:], "<!--")
+		if k < 0 {
+			return mask
+		}
+		start := i + k
+		j := strings.Index(line[start+4:], "-->")
+		if j < 0 {
+			for x := start; x < len(mask); x++ {
+				mask[x] = true
+			}
+			st.comment = true
+			return mask
+		}
+		end := start + 4 + j + 3
+		for x := start; x < end; x++ {
+			mask[x] = true
+		}
+		i = end
+	}
 }
 
 // codeMask marks each byte of line that is inside an inline code span.
