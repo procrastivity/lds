@@ -193,11 +193,12 @@ func withConfigAndManifest(readmes []string) []string {
 func TestRun_Fresh(t *testing.T) {
 	isolate(t)
 	tests := []struct {
-		name    string
-		opts    Options
-		config  string // "" means lds's own config
-		created []string
-		absent  []string
+		name      string
+		opts      Options
+		config    string // "" means lds's own config
+		created   []string
+		absent    []string
+		behaviors bool
 	}{
 		{
 			name:    "defaults",
@@ -205,7 +206,8 @@ func TestRun_Fresh(t *testing.T) {
 			absent:  []string{"engineering/behaviors"},
 		},
 		{
-			name: "custom flags and a moved user track",
+			name:      "custom flags and a moved user track",
+			behaviors: true,
 			opts: Options{
 				Layers:      []string{"behaviors=behavior-gherkin", "reference=skip", "specs=spec-rfc", "specs=spec-rfc"},
 				Engineering: "eng", EngineeringSet: true,
@@ -304,6 +306,24 @@ thresholds:
 			}
 			if got := read(t, root, project.ConfigFile); got != want {
 				t.Fatalf("config:\n%s\nwant:\n%s", got, want)
+			}
+			eng := "engineering"
+			if tt.opts.EngineeringSet {
+				eng = tt.opts.Engineering
+			}
+			authority := strings.SplitN(read(t, root, eng+"/README.md"), "## Authority order\n", 2)[1]
+			if strings.Contains(authority, "Behaviors") != tt.behaviors {
+				t.Fatalf("authority order does not match behaviors selection:\n%s", authority)
+			}
+			productRank, userRank := "2. Product", "7. The user track"
+			if tt.behaviors {
+				productRank, userRank = "3. Product", "8. The user track"
+				if !strings.Contains(authority, "2. Behaviors, but only when they run in CI and pass.") {
+					t.Fatalf("Behaviors lost its authority rule:\n%s", authority)
+				}
+			}
+			if !strings.Contains(authority, productRank) || !strings.Contains(authority, userRank) {
+				t.Fatalf("authority order has incorrect ranks:\n%s", authority)
 			}
 			m := checkManifest(t, root)
 			if len(m.Files) != len(tt.created)-2 {

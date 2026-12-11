@@ -14,8 +14,18 @@ files:
   - path: engineering/README.md
     asset: templates/readme-engineering.md
     source: embedded
-    template: sha256:aa01c2b54a76b1271c047e07545874d024f6ce6d4dafea7385b33cca9a311bba
+    template: sha256:633311bf328104e646bc0eb3ac033dfff4668594d09f59bd1bcd33f900991dff
     vars:
+      authority_order: |-
+        1. Decisions: the accepted ADRs. To change one, write a new ADR that
+           supersedes it.
+        2. Product
+        3. Architecture
+        4. Specs
+        5. Reference
+        6. Implementation
+        7. The user track, below all of engineering. It is a view of these
+           documents, so in a conflict the user page is wrong.
       layers: |-
         - [Decisions](decisions/)
         - [Product](product/)
@@ -23,7 +33,7 @@ files:
         - [Specs](specs/)
         - [Reference](reference/)
         - [Implementation](implementation/)
-    rendered: sha256:b88c9e3699e1e8dad3fc8fa625aa4a15fa887c46bd216bb0842940a0bd193ba6
+    rendered: sha256:c7005bbe2cd69aa074caa3c78267bfa533b89037c3079a88e631e1f130e7caa9
   - path: engineering/architecture/README.md
     asset: templates/readme-architecture.md
     source: embedded

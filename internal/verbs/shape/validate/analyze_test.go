@@ -507,11 +507,13 @@ func TestWriteText(t *testing.T) {
 		body:     entries(entry("use-go", adr1, "", "notes.md:3-4")) + excluded("notes.md:6-7"),
 	}
 	r := f.analyze(t)
+	r.Findings = append(r.Findings, Finding{Path: shape.File, Severity: SeverityError, Code: "shape.test", Message: "whole manifest"})
 	var b strings.Builder
 	if err := WriteText(&b, r); err != nil {
 		t.Fatal(err)
 	}
 	want := "notes.md:1: error: shape.gap: lines 1-2 of notes.md are in no entry and no exclusion; add them to an entry's range, or exclude them with a reason\n" +
+		shape.File + ": error: shape.test: whole manifest\n" +
 		"notes.md: 2 placed, 2 excluded, 1 blank free, 7 lines\n" +
 		"pending " + adr1 + "\n"
 	if b.String() != want {

@@ -22,6 +22,7 @@ type Readme struct {
 const (
 	VarIndex          = "index"
 	VarLayers         = "layers"
+	VarAuthorityOrder = "authority_order"
 	VarGettingStarted = "getting_started"
 	VarGuides         = "guides"
 	VarReference      = "reference"
@@ -58,9 +59,9 @@ func LayerReadme(layer string) (r Readme, ok bool) {
 }
 
 // EngineeringReadme returns the README template of the engineering track
-// root. Its one variable is VarLayers.
+// root. Its variables are VarAuthorityOrder and VarLayers.
 func EngineeringReadme() Readme {
-	return Readme{Asset: "templates/readme-engineering.md", Vars: []string{VarLayers}}
+	return Readme{Asset: "templates/readme-engineering.md", Vars: []string{VarAuthorityOrder, VarLayers}}
 }
 
 // UserReadme returns the README template of the user track root. It takes
@@ -112,6 +113,22 @@ func Index(entries []Entry) string {
 // Index, it has no trailing newline.
 func LayerList(entries []Entry) string {
 	return list(entries, EmptyLayers)
+}
+
+// AuthorityOrder builds the engineering README's numbered authority list.
+// It omits Behaviors when that layer is skipped. The other ranks stay in
+// the same order.
+func AuthorityOrder(behaviors bool) string {
+	items := []string{"Decisions: the accepted ADRs. To change one, write a new ADR that\n   supersedes it."}
+	if behaviors {
+		items = append(items, "Behaviors, but only when they run in CI and pass. When they do not\n   run, they rank with Specs.")
+	}
+	items = append(items, "Product", "Architecture", "Specs", "Reference", "Implementation",
+		"The user track, below all of engineering. It is a view of these\n   documents, so in a conflict the user page is wrong.")
+	for i, item := range items {
+		items[i] = fmt.Sprintf("%d. %s", i+1, item)
+	}
+	return strings.Join(items, "\n")
 }
 
 func list(entries []Entry, empty string) string {

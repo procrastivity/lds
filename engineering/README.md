@@ -21,12 +21,10 @@ to agree with it.
 
 1. Decisions: the accepted ADRs. To change one, write a new ADR that
    supersedes it.
-2. Behaviors, but only when they run in CI and pass. When they do not
-   run, they rank with Specs.
-3. Product
-4. Architecture
-5. Specs
-6. Reference
-7. Implementation
-8. The user track, below all of engineering. It is a view of these
+2. Product
+3. Architecture
+4. Specs
+5. Reference
+6. Implementation
+7. The user track, below all of engineering. It is a view of these
    documents, so in a conflict the user page is wrong.
