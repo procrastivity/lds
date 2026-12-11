@@ -129,9 +129,16 @@ to. The skill reads the citations to tell the two cases apart.
 | `stay` | The file stays in place. lds does not change it. |
 | `ignore` | The file is not documentation. lds does not change it. |
 
-The skill shapes the useful ranges of a file before it moves the rest
-to `other/`. In a shape manifest, one file can have some ranges in the
-layers and its other lines in one whole-file entry under `other/`.
+`move-other` follows the last-choice rule of ADR-0007. The skill reads the
+file first. It shapes the useful ranges before it moves the rest to
+`other/`. In a shape manifest, one file can have some ranges in the layers
+and its other lines in one entry under `other/`.
+
+Only a file with no lasting fact moves whole. A file never moves whole when
+code cites it by name, by a rule number or by an ID. A file with a decision
+table never moves whole either. The survey cannot tell these cases, so the skill
+checks the citations and reads the file. The `track` field is only for
+`move-other`.
 
 ### State Machine
 

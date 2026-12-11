@@ -1,6 +1,6 @@
 # ADR-0007: Fallback other folders in both tracks
 
-**Status**: proposed
+**Status**: accepted
 
 **Date**: 2026-12-11
 
@@ -26,6 +26,11 @@ manifest had two choices for such a file:
 - Force the file into a layer. The layer then holds history that is not
   authority, for example a stale plan as an `implementation` page.
 
+The evaluation runs on a small test project and two medium ones tested
+this decision (see [Evidence](#evidence)). They kept the folders and the
+idea of a last choice. They showed that the setup guide let an agent move a
+live file whole, so this decision says more about what can move whole.
+
 The test projects also keep design records in `docs/`. A design record and
 user docs can be in the same `docs/` folder, so a fallback in the user
 track alone is not sufficient.
@@ -49,12 +54,42 @@ ADR-0004).
 The `other/` folders are a last choice:
 
 - The skill first shapes the ranges of a file that fit a layer or a user
-  type. Only the rest of the file can move to `other/`.
+  type. Only the rest of the file can move to `other/`. This holds for
+  the survey disposition `move-other` too: the skill reads the file
+  first, and only a file with no lasting fact moves whole.
+- A file that code cites by name, by a rule number or by an ID, or that
+  holds a decision table, never moves whole. The skill shapes its lasting
+  parts into the layers and the user types. Only its session-only rest goes
+  to `other/`.
 - A page in `other/` holds no authority. It is not in the authority order.
   When it conflicts with a page in a layer or a user type, the other page
   is correct.
+- A page in `other/` is never a live entry point for agents. No "read
+  first" file, rule file or instruction file lives there. When a file is
+  such an entry point, its rules go to a layer page, and the entry point
+  links that page. Code and docs can cite a page in `other/`, for example
+  an evidence record. Such a citation gives the page no authority.
 - Each `other/` folder gets a plain README index that lists its pages.
   The track README links the `other/` folder when the folder has pages.
+
+The extract stays verbatim. The reshape commit is the place to correct an
+`other/` page:
+
+- It can fix a stale path in an `other/` page: a path to a moved page, a
+  closed source or a renamed folder, in plain text or in a code span. A
+  verbatim move freezes such paths inside the page, and the sources of
+  the paths are gone after `lds shape close`.
+- It can remove or rewrite a claim of authority in an `other/` page, such
+  as "this file is the design of record". The claim contradicts the
+  `other/` README.
+- It changes nothing else in the page.
+
+This agrees with ADR-0004. Its verbatim rule binds `extract`, and the
+reshape is a separate commit whose diff shows each change. The link
+healing of the amendment of 2026-12-11 is the one change that `extract`
+makes itself. It fixes a relative link, because that link breaks at once.
+A path in text breaks only when the source goes, at `lds shape close`. So
+the reshape fixes it, and `lds shape close` lists each remaining mention.
 
 `lds check` accepts `engineering/other/` as a known folder. It does not
 apply the layer rules or the template rules to the pages in it.
@@ -77,10 +112,33 @@ apply the layer rules or the template rules to the pages in it.
 
 ### Neutral
 
-- The user can change the fallback after the evaluation runs on the
-  test projects. This ADR stays `proposed` until those runs end.
+- The evaluation runs on the large test projects are still to do. They
+  test the changed guide. A later change to this decision follows the ADR
+  change policy.
 
 ---
+
+## Evidence
+
+The evaluation runs used a cold agent session on a copy of three test
+projects: one small and two medium. They found these things:
+
+- The folder did its job. Most files that went to `other/` were history
+  with no lasting fact: verification records, seed cards for past sessions,
+  and a feedback list for another project. The folder kept them without a
+  forced layer.
+- A session handoff note was a bad use. It was a live "read first" file with
+  numbered decisions, numbered rules that code cites, a backlog of open
+  work and operating rules. The guide said "such as a handoff note", and
+  the runner moved it whole. The `other/` README then called it history,
+  which was false. The verbatim move also froze stale paths inside it.
+- A code comment cited an evidence record in `other/`. That was fine,
+  and the link fix was simple.
+- The advisory link check for `other/` pages let the close finish. The
+  pages were fixed by hand.
+- The evaluation neither confirmed nor refuted the rationale for a folder
+  in both tracks. In one project the only non-user material in `docs/` was
+  design records, and all of it went to engineering.
 
 ## Notes
 
@@ -90,3 +148,12 @@ apply the layer rules or the template rules to the pages in it.
   disposition, which sends a file to `other/`.
 
 ## Amendments
+
+2026-12-11: The status is `accepted`, after the evaluation runs on a small
+test project and two medium ones. The Decision section has four new rules:
+
+- The last choice binds `move-other`.
+- A file that code cites, or that holds a decision table, never moves whole.
+- The reshape commit can fix stale paths and strip authority claims in
+  `other/` pages.
+- No `other/` page is a live entry point.

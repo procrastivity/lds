@@ -145,12 +145,12 @@ folder stays, and the command writes a warning.
 
 A Markdown link is not the only way to point to a source. A page, a page
 below `other/`, a code comment, a script or a config file can name the
-path of a source in plain text or in a code span. After the close, such a
+path of a source. It can do so in plain text or in a code span. After the close, such a
 line points to a file that does not exist, and `lds check` cannot see it.
 
-`lds shape close` reports these lines, as advisory warnings. It does not
-refuse, because the sources are already in the pages and the fix is a text
-edit that the skill does after the close.
+`lds shape close` reports these lines as advisory warnings. It does not
+refuse. The sources are already in the pages, and the fix is a text edit
+that the skill makes after the close.
 
 - It reads each file that git lists, tracked or untracked and not ignored.
   Outside a git work tree it reads each file below the root, except the
@@ -260,6 +260,11 @@ these things:
 
 A target can be in the `other/` folder of a track
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
+That ADR makes `other/` a last choice. A file that code cites does not
+move whole, and neither does a file that holds a decision table.
+
+The reshape commit can fix stale paths in an `other/` page and strip its
+authority claims. It changes nothing else there.
 `lds shape validate` accepts such a target, as it accepts any path below a
 track root. It also accepts a `README.md` target below `other/`, such as
 `docs/other/handoffs/README.md`, but not the index of `other/` itself.
