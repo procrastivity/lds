@@ -270,7 +270,7 @@ func TestRun_EmbedAndRelativeCitations(t *testing.T) {
 		"assets/docs/d.md":      true,
 		"assets/docs/deep/e.md": false,
 		"assets/quoted/q.md":    true,
-		"assets/other.md":       false, // "../assets/other.md" does not start a path
+		"assets/other.md":       true,  // the base name "other.md", with and without a folder
 		"scripts/a.md":          false, // "a.mdx" is another name
 		"docs/free.md":          false, // only vendored code names it
 	}
@@ -355,5 +355,109 @@ func TestRun_ProjectRootErrorNamesFlag(t *testing.T) {
 	_, err := Run(Options{Cwd: t.TempDir(), ProjectRoot: "/nonexistent/x"})
 	if err == nil || !strings.HasPrefix(err.Error(), "--project-root /nonexistent/x") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRun_HeadAloneDoesNotRewriteState(t *testing.T) {
+	dir := repo(t, map[string]string{"a.md": "a\n"})
+	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "one")
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, filepath.FromSlash(survey.File))
+	before, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A new commit moves HEAD, and no Markdown file changes.
+	put(t, dir, map[string]string{"code.go": "package x\n"})
+	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "two")
+	res, err := Run(Options{Cwd: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.State != StateUnchanged || string(before) != string(after) {
+		t.Fatalf("state = %s; the file changed:\n%s\n%s", res.State, before, after)
+	}
+	// A real change still rewrites the file, with the new head.
+	put(t, dir, map[string]string{"a.md": "changed\n"})
+	if res, err = Run(Options{Cwd: dir}); err != nil || res.State != StateUpdated {
+		t.Fatalf("after a change: %v %+v", err, res)
+	}
+	if load(t, dir).Head != res.Head {
+		t.Error("the head was not updated with the files")
+	}
+}
+
+func TestRun_BaseNameFolderAndMarkdownCitations(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"docs/log/DECISIONS.md":   "d\n",
+		"docs/log/README.md":      "r\n",
+		"docs/guides/README.md":   "r2\n",
+		"docs/guides/start.md":    "s\n",
+		"docs/guides/deep/one.md": "o\n",
+		"docs/rules.md":           "x\n",
+		"notes/PLAN.md":           "p\n",
+		"src/app.go":              "// see DECISIONS.md D12, and the README.md\n// docs/log/ has the rest\n",
+		"src/app_test.go":         "// writes PLAN.md\n",
+		"ci/job.yml":              "paths: docs/guides/**\nfile: docs/rules.md.bak\n",
+		"scripts/x.sh":            "cat docs/rules.md\n",
+		"RULES.md":                "Keep notes/ in sync; see src/ and docs/guides/start.md\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	// The first run has no dispositions: RULES.md is cited by nothing, so
+	// it does not cite yet. Mark it stay, and run again.
+	st := load(t, dir)
+	it := st.Files["RULES.md"]
+	it.Disposition = survey.DispStay
+	st.Files["RULES.md"] = it
+	data, err := st.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(survey.File)), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st = load(t, dir)
+	has := func(p, cite string) bool {
+		for _, c := range st.Files[p].CitedBy {
+			if c == cite {
+				return true
+			}
+		}
+		return false
+	}
+	cases := []struct {
+		file, cite string
+		want       bool
+	}{
+		{"docs/log/DECISIONS.md", "src/app.go:1", true},   // base name
+		{"docs/log/README.md", "src/app.go:1", false},     // a generic base name
+		{"docs/log/README.md", "src/app.go:2", true},      // a folder path
+		{"docs/log/DECISIONS.md", "src/app.go:2", true},   // a folder cites each file below it
+		{"notes/PLAN.md", "src/app_test.go:1", false},     // a base name in a test file
+		{"docs/guides/start.md", "ci/job.yml:1", true},    // docs/guides/**
+		{"docs/guides/deep/one.md", "ci/job.yml:1", true}, // below the folder
+		{"docs/guides/README.md", "ci/job.yml:1", true},   // a README below the folder
+		{"docs/rules.md", "ci/job.yml:2", false},          // "rules.md.bak" is another name
+		{"docs/rules.md", "scripts/x.sh:1", true},         // a full path
+		{"notes/PLAN.md", "RULES.md:1", true},             // a stay Markdown file cites a folder
+		{"docs/guides/start.md", "RULES.md:1", true},      // and a path
+		{"RULES.md", "RULES.md:1", false},                 // never itself
+		{"docs/log/DECISIONS.md", "ci/job.yml:1", false},  // another folder
+	}
+	for _, c := range cases {
+		if got := has(c.file, c.cite); got != c.want {
+			t.Errorf("%s cited by %s = %v, want %v (cited_by %v)", c.file, c.cite, got, c.want, st.Files[c.file].CitedBy)
+		}
 	}
 }

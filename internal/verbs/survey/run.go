@@ -215,18 +215,26 @@ func Run(opts Options) (*Result, error) {
 		}
 	}
 	slices.Sort(md)
-	needles := map[string]map[string][]needle{}
+	hasConfig := cfg != nil
+	// The files that a citation can name. A page that lds manages is not
+	// one of them for a base name or a folder, but a full path still names
+	// it.
+	var cite []string
+	for _, p := range md {
+		if !hasConfig || !isLDSPage(cfg, p) {
+			cite = append(cite, p)
+		}
+	}
+	bases := distinctBase(md)
+	for p := range bases {
+		if !slices.Contains(cite, p) {
+			delete(bases, p)
+		}
+	}
 	cites := map[string]map[string][]int{}
-	for _, c := range codePaths {
-		data, err := sroot.ReadFile(c, maxCitingBytes)
-		if err != nil {
-			continue // a link, a large file or a file that is gone: not a source of citations
-		}
+	scan := func(c string, data []byte) {
 		dir := path.Dir(c)
-		if needles[dir] == nil {
-			needles[dir] = needlesFor(dir, md)
-		}
-		found := citations(data, needles[dir])
+		found := citations(data, needlesFor(dir, c, md, cite, bases), isTestFile(c))
 		if path.Ext(c) == ".go" {
 			var below []string
 			for _, p := range md {
@@ -253,8 +261,32 @@ func Run(opts Options) (*Result, error) {
 			cites[p][c] = lines
 		}
 	}
+	for _, c := range codePaths {
+		data, err := sroot.ReadFile(c, maxCitingBytes)
+		if err != nil {
+			continue // a link, a large file or a file that is gone: not a source of citations
+		}
+		scan(c, data)
+	}
+	// A Markdown file that stays, or that code cites and nobody has
+	// decided, can also cite a file: a rule file that a tool reads, or a
+	// README that names a folder.
+	var citers []string
+	for _, p := range md {
+		if hasConfig && isLDSPage(cfg, p) || inLDS(p) || inVendor(p) || inDotFolder(p) {
+			continue
+		}
+		prev, had := stateGet(old, p)
+		if (had && prev.Disposition == survey.DispStay) || (prev.Disposition == "" && len(cites[p]) > 0) {
+			citers = append(citers, p)
+		}
+	}
+	for _, p := range citers {
+		if data, err := sroot.ReadFile(p, maxCitingBytes); err == nil {
+			scan(p, data)
+		}
+	}
 
-	hasConfig := cfg != nil
 	for p, it := range items {
 		if kept[p] {
 			res.Kinds[it.Kind]++
@@ -293,6 +325,11 @@ func Run(opts Options) (*Result, error) {
 	res.Files = len(items)
 
 	state := &survey.State{Version: survey.Version, Head: res.Head, Dirty: res.Dirty, Files: items}
+	if old != nil && sameFiles(old, state) {
+		// Only head or dirty differ: keep the old values, so that a
+		// read-only run leaves the committed file alone.
+		state.Head, state.Dirty = old.Head, old.Dirty
+	}
 	if res.State, err = write(sroot, state, old != nil); err != nil {
 		return nil, err
 	}
@@ -315,6 +352,16 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 	return res, nil
+}
+
+// sameFiles reports whether two states hold the same files, and so differ
+// at most in head and dirty.
+func sameFiles(a, b *survey.State) bool {
+	x, y := *a, *b
+	x.Head, x.Dirty, y.Head, y.Dirty = "", false, "", false
+	ea, err1 := x.Encode()
+	eb, err2 := y.Encode()
+	return err1 == nil && err2 == nil && bytes.Equal(ea, eb)
 }
 
 // nextStep sets Next, and CheckErrors when the run reaches the check.
@@ -483,7 +530,7 @@ func loadState(sroot *safefs.Root, root string, cfg *project.Config) (*survey.St
 	file := filepath.Join(root, filepath.FromSlash(survey.File))
 	data, err := sroot.ReadFile(survey.File, scaffold.MaxStateBytes)
 	if err != nil {
-		return nil, ldserr.New(survey.CodeInvalid, fmt.Sprintf("%s: %v; fix the file, or run lds survey --fresh", file, scaffold.UnwrapPath(err)))
+		return nil, ldserr.New(survey.CodeInvalid, fmt.Sprintf("%s: %v; fix the file (lds survey --fresh would drop every disposition)", file, scaffold.UnwrapPath(err)))
 	}
 	st, err := survey.Parse(file, data)
 	if err != nil {
@@ -542,6 +589,33 @@ func isMarkdown(p string) bool { return strings.EqualFold(path.Ext(p), ".md") }
 
 func inLDS(p string) bool {
 	return p == project.MarkerDir || strings.HasPrefix(p, project.MarkerDir+"/")
+}
+
+func inDotFolder(p string) bool {
+	for _, d := range strings.Split(path.Dir(p), "/") {
+		if strings.HasPrefix(d, ".") && d != "." {
+			return true
+		}
+	}
+	return false
+}
+
+// isTestFile reports whether p is a test file or a fixture, by its name
+// or by a folder in its path.
+func isTestFile(p string) bool {
+	base := strings.ToLower(path.Base(p))
+	stem := strings.TrimSuffix(base, path.Ext(base))
+	if strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, ".test") || strings.HasSuffix(stem, ".spec") ||
+		strings.HasPrefix(stem, "test_") || strings.HasSuffix(stem, "-test") {
+		return true
+	}
+	for _, d := range strings.Split(path.Dir(p), "/") {
+		switch strings.ToLower(d) {
+		case "test", "tests", "testdata", "__tests__", "fixtures", "fixture", "spec", "specs":
+			return true
+		}
+	}
+	return false
 }
 
 func inVendor(p string) bool {

@@ -39,7 +39,8 @@ The kinds, in the order that decides a tie:
   tool-state    a folder in the path starts with "."
   vendored      a folder in the path is vendor or node_modules
   legal         LICENSE*, NOTICE* or COPYING*, or a third-party folder
-  cited         a tracked file that is not Markdown names the path
+  cited         a code, config or staying Markdown file names its path,
+                its distinctive base name, or a folder that holds it
   root-readme   README.md in the project root
   local-readme  README.md in a folder that also holds code
   doc           any other Markdown file
@@ -68,8 +69,10 @@ step. The first of these that applies:
   - nothing to do
 
 --untracked also lists the untracked files that git does not ignore.
---fresh drops the state and runs as the first run. A state that does not
-parse, or that breaks a rule, is refusal.survey-invalid.
+--fresh drops the state and runs as the first run. It drops every
+disposition, so use it only when you want a new start. A state that does
+not parse, or that breaks a rule, is refusal.survey-invalid. For a YAML
+error, quote the value that holds a colon followed by a space, or a #.
 
 With --json, stdout is one JSON value.`
 }

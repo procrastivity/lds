@@ -8,36 +8,113 @@ import (
 	"strings"
 )
 
-// needle is a text that cites a Markdown file: the path of the file, as
-// the citing file writes it.
+// needle is a text that cites Markdown files: the path of a file as the
+// citing file writes it, its base name, or a folder path. A folder needle
+// cites each file below the folder, so it holds several paths.
 type needle struct {
-	text string
-	path string
+	text  string
+	paths []string
+	// base marks a base-name needle. A path separator may come before it,
+	// and a citing test file does not count it.
+	base bool
 }
 
-// needlesFor returns, for a citing file in dir, the texts that name each
-// Markdown file, grouped by the lowercase extension of the text. A file
-// names a Markdown file by its path from the root, and by its path from
-// the folder of the citing file when the Markdown file is below that
-// folder.
-func needlesFor(dir string, md []string) map[string][]needle {
-	out := map[string][]needle{}
+// needleSet holds the needles for the citing files of one folder.
+type needleSet struct {
+	// byExt groups the file and base-name needles by the lowercase
+	// extension of the text.
+	byExt map[string][]needle
+	// folders holds the folder needles.
+	folders []needle
+}
+
+// genericStems are file stems that many folders hold. A base name with one
+// of these stems is too common to count as a citation.
+var genericStems = map[string]bool{
+	"readme": true, "index": true, "changelog": true, "contributing": true,
+	"license": true, "notes": true, "todo": true, "history": true,
+	"authors": true, "security": true,
+}
+
+// minStem is the shortest file stem that counts as a base-name citation.
+const minStem = 5
+
+// distinctBase returns the base names of md that identify one file: no
+// other Markdown file has the same name (any case), the stem has at least
+// minStem characters, and the stem is not generic.
+func distinctBase(md []string) map[string]string {
+	count := map[string]int{}
 	for _, p := range md {
-		ext := strings.ToLower(path.Ext(p))
-		out[ext] = append(out[ext], needle{p, p})
-		if dir != "." && strings.HasPrefix(p, dir+"/") {
-			out[ext] = append(out[ext], needle{p[len(dir)+1:], p})
+		count[strings.ToLower(path.Base(p))]++
+	}
+	out := map[string]string{}
+	for _, p := range md {
+		b := path.Base(p)
+		stem := strings.ToLower(strings.TrimSuffix(b, path.Ext(b)))
+		if count[strings.ToLower(b)] == 1 && len(stem) >= minStem && !genericStems[stem] {
+			out[p] = b
 		}
 	}
 	return out
 }
 
+// needlesFor returns, for a citing file in dir, the texts that name a
+// Markdown file. md lists the files that a full path can name. cite lists
+// the files that a base name or a folder can name. A file
+// names a Markdown file by its path from the root, and by its path from
+// the folder of the citing file when the Markdown file is below that
+// folder. It also names a file by the base name, for each file in bases,
+// and a folder by its path: the folder cites each file below it. A
+// folder that has one segment counts only with a "/" after it, as in
+// "docs/". self is the citing file, which no needle names.
+func needlesFor(dir, self string, md, cite []string, bases map[string]string) *needleSet {
+	set := &needleSet{byExt: map[string][]needle{}}
+	folders, local := map[string][]string{}, map[string][]string{}
+	for _, p := range md {
+		if p == self {
+			continue
+		}
+		ext := strings.ToLower(path.Ext(p))
+		set.byExt[ext] = append(set.byExt[ext], needle{text: p, paths: []string{p}})
+		if dir != "." && strings.HasPrefix(p, dir+"/") {
+			set.byExt[ext] = append(set.byExt[ext], needle{text: p[len(dir)+1:], paths: []string{p}})
+		}
+	}
+	for _, p := range cite {
+		if p == self {
+			continue
+		}
+		ext := strings.ToLower(path.Ext(p))
+		if b, ok := bases[p]; ok {
+			set.byExt[ext] = append(set.byExt[ext], needle{text: b, paths: []string{p}, base: true})
+		}
+		for d := path.Dir(p); d != "."; d = path.Dir(d) {
+			if dir != "." && strings.HasPrefix(d, dir+"/") {
+				local[d[len(dir)+1:]] = append(local[d[len(dir)+1:]], p)
+			}
+			folders[d] = append(folders[d], p)
+		}
+	}
+	// A folder path that fits below the citing file's own folder names that
+	// folder, not the one of the same text at the root.
+	for d, ps := range local {
+		folders[d] = ps
+	}
+	for d, ps := range folders {
+		set.folders = append(set.folders, needle{text: d, paths: ps})
+	}
+	slices.SortFunc(set.folders, func(a, b needle) int { return strings.Compare(a.text, b.text) })
+	return set
+}
+
 // citations finds, in content, each line that names a Markdown file. A
 // needle is named when its text is in the line, the character before it
 // does not continue a longer path, and the character after it does not
-// either. A path that starts with "./" counts. It returns the line
-// numbers for each path. A file that holds a NUL byte has none.
-func citations(content []byte, byExt map[string][]needle) map[string][]int {
+// either. A path that starts with "./" counts. A base name may follow a
+// "/". A folder cites each file below it. It returns the line numbers for
+// each path. A file that holds a NUL byte has none. inTest tells that the
+// citing file is a test file: it cites no file by base name.
+func citations(content []byte, set *needleSet, inTest bool) map[string][]int {
 	if bytes.IndexByte(content, 0) >= 0 {
 		return nil
 	}
@@ -56,7 +133,7 @@ func citations(content []byte, byExt map[string][]needle) map[string][]int {
 			continue
 		}
 		line := content[lineStart:i]
-		for _, p := range candidates(line, byExt) {
+		for _, p := range candidates(line, set, inTest) {
 			add(p, lineNo)
 		}
 		lineNo++
@@ -67,19 +144,37 @@ func citations(content []byte, byExt map[string][]needle) map[string][]int {
 
 // candidates returns the paths that line names. The fast test is that the
 // line holds a dot and an extension that one of the needles ends with.
-func candidates(line []byte, byExt map[string][]needle) []string {
+func candidates(line []byte, set *needleSet, inTest bool) []string {
+	var found []string
+	addAll := func(ps []string) {
+		for _, p := range ps {
+			if !slices.Contains(found, p) {
+				found = append(found, p)
+			}
+		}
+	}
+	if bytes.IndexByte(line, '/') >= 0 {
+		for _, n := range set.folders {
+			if namesFolder(line, n.text) {
+				addAll(n.paths)
+			}
+		}
+	}
 	if bytes.IndexByte(line, '.') < 0 {
-		return nil
+		return found
 	}
 	lower := bytes.ToLower(line)
-	var found []string
-	for ext, ns := range byExt {
+	for ext, ns := range set.byExt {
 		if !bytes.Contains(lower, []byte(ext)) {
 			continue
 		}
 		for _, n := range ns {
-			if namesPath(line, n.text) && !slices.Contains(found, n.path) {
-				found = append(found, n.path)
+			if n.base {
+				if !inTest && namesBase(line, n.text) {
+					addAll(n.paths)
+				}
+			} else if namesPath(line, n.text) {
+				addAll(n.paths)
 			}
 		}
 	}
@@ -96,6 +191,56 @@ func namesPath(line []byte, p string) bool {
 		i += from
 		if startBoundary(line, i) && endBoundary(line, i+len(needle)) {
 			return true
+		}
+		from = i + 1
+	}
+}
+
+// namesBase reports whether line holds the base name b as a token: the
+// character before it is not a letter, a digit, "_", "-" or ".", and the
+// character after it does not continue a path. A "/" before it is fine,
+// because a stale folder in front of the name still cites the file.
+func namesBase(line []byte, b string) bool {
+	needle := []byte(b)
+	for from := 0; ; {
+		i := bytes.Index(line[from:], needle)
+		if i < 0 {
+			return false
+		}
+		i += from
+		before := i == 0 || (!alnum(line[i-1]) && line[i-1] != '_' && line[i-1] != '-' && line[i-1] != '.')
+		if before && endBoundary(line, i+len(needle)) {
+			return true
+		}
+		from = i + 1
+	}
+}
+
+// namesFolder reports whether line holds the folder path d. It starts a
+// token, as a file path does. It ends there, or with a "/" that no path
+// character follows, as in "docs/x/" and "docs/x/**". A "/" that a name
+// or a single "*" follows is a path or a pattern of files, which a file
+// needle or an embed pattern handles. A folder with one segment counts
+// only with the "/" after it.
+func namesFolder(line []byte, d string) bool {
+	needle := []byte(d)
+	single := !strings.Contains(d, "/")
+	for from := 0; ; {
+		i := bytes.Index(line[from:], needle)
+		if i < 0 {
+			return false
+		}
+		i += from
+		j := i + len(needle)
+		if startBoundary(line, i) {
+			if j < len(line) && line[j] == '/' {
+				rest := line[j+1:]
+				if len(rest) == 0 || bytes.HasPrefix(rest, []byte("**")) || (!pathChar(rest[0]) && rest[0] != '*') {
+					return true
+				}
+			} else if !single && endBoundary(line, j) {
+				return true
+			}
 		}
 		from = i + 1
 	}
