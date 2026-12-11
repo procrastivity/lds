@@ -133,6 +133,11 @@ func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 	}
 	vars[f.Var] = idx
 	names, err := templates.Placeholders(tmpl)
+	if err == nil && !slices.Contains(names, f.Var) {
+		return keep(IndexKeptBaseUnknown, fmt.Sprintf(
+			"its template (%s, %s) has no {{%s}} variable, so it has no place for this index; run lds template update %s to give it one",
+			entry.Asset, shortHash(entry.Template), f.Var, r.Path))
+	}
 	if err != nil || !slices.Equal(names, slices.Sorted(maps.Keys(vars))) {
 		return keep(IndexKeptBaseUnknown, fmt.Sprintf(
 			"its manifest entry's vars and %s do not fit the placeholders of its template (%s, %s)",

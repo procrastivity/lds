@@ -1,0 +1,73 @@
+package validate
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/procrastivity/lds/internal/shape"
+)
+
+func TestComposeHealed(t *testing.T) {
+	src := strings.Join([]string{
+		"# Handoff",
+		"",
+		"[guide](../guides/x.md) and [root](../../README.md#top) and ![shot](shot.png).",
+		"[sibling](y.md?plain=1) [site](https://example.com/a.md) [anchor](#top) [abs](/docs/a.md)",
+		"[ref]: ../guides/ref.md \"title\"",
+		"`[code](../guides/x.md)` stays.",
+		"[spaced](<../guides/a b.md>)",
+		"",
+		"```",
+		"[fenced](../guides/x.md)",
+		"```",
+		"",
+	}, "\n")
+	files := map[string]string{
+		"docs/handoffs/2026-11.md": src,
+		"docs/handoffs/y.md":       "# Y\n",
+	}
+	texts := map[string]*Text{}
+	for f, s := range files {
+		texts[f] = NewText([]byte(s))
+	}
+	whole := func(file, to string) shape.Entry {
+		return shape.Entry{ID: "e", To: to, From: []shape.Span{span(file, "1-"+strconv.Itoa(len(texts[file].Lines)))}}
+	}
+	main := whole("docs/handoffs/2026-11.md", "docs/other/handoffs/2026-11.md")
+	m := &shape.Manifest{Entries: []shape.Entry{main, whole("docs/handoffs/y.md", "docs/other/handoffs/y.md")}}
+	h := NewHealer(m, texts, func(to string) bool { return strings.HasPrefix(to, "docs/other/") })
+
+	got, err := ComposeHealed(main, texts, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{
+		"# Handoff",
+		"",
+		"[guide](../../guides/x.md) and [root](../../../README.md#top) and ![shot](../../handoffs/shot.png).",
+		"[sibling](y.md?plain=1) [site](https://example.com/a.md) [anchor](#top) [abs](/docs/a.md)",
+		"[ref]: ../../guides/ref.md \"title\"",
+		"`[code](../guides/x.md)` stays.",
+		"[spaced](<../../guides/a b.md>)",
+		"",
+		"```",
+		"[fenced](../guides/x.md)",
+		"```",
+		"",
+	}, "\n")
+	if string(got) != want {
+		t.Fatalf("healed page:\n%s\nwant:\n%s", got, want)
+	}
+
+	// Outside an other/ folder, and for a partial range, nothing changes.
+	plain := whole("docs/handoffs/2026-11.md", "docs/guides/z.md")
+	if got, _ := ComposeHealed(plain, texts, h); string(got) != src {
+		t.Fatalf("a target outside other/ changed:\n%s", got)
+	}
+	part := main
+	part.From = []shape.Span{span("docs/handoffs/2026-11.md", "3")}
+	if got, _ := ComposeHealed(part, texts, h); !strings.Contains(string(got), "(../guides/x.md)") {
+		t.Fatalf("a partial range changed:\n%s", got)
+	}
+}

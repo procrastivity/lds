@@ -104,7 +104,7 @@ func Run(proj *project.Project) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkLinks(report, pages); err != nil {
+	if err := checkLinks(report, pages, proj.Config); err != nil {
 		return nil, err
 	}
 	if err := checkStructure(report, pages, proj.Config); err != nil {

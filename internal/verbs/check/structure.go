@@ -154,13 +154,14 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 // checkUserUnsorted advises when the user track root holds Markdown
 // outside its type folders and other/. The survey spec and ADR-0007 give
 // "a warning", so the finding is advisory. It names lds survey as the next
-// step.
+// step. A Markdown file directly in the root gets index.page-unlinked
+// instead, whose message names lds survey too, so that the two findings do
+// not give opposite advice.
 func checkUserUnsorted(r *Report, ps *pageSet, cfg *project.Config) error {
-	strays, err := scaffold.Strays(ps.root, cfg)
-	if err != nil {
-		return err
-	}
-	for _, s := range strays {
+	for _, s := range scaffold.Strays(ps.root, cfg) {
+		if s.File {
+			continue // the index rule reports it, and gives the same advice
+		}
 		r.Add(Finding{Code: codeLayoutUserUnsorted, Severity: Advisory, Path: s.Path, Message: s.Message()})
 	}
 	return nil
@@ -414,16 +415,27 @@ func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 	}
 	features := featureDir(cfg)
 	for _, dir := range folders {
-		if err := checkIndex(r, ps, dir, dir == features, children[dir]); err != nil {
+		if err := checkIndex(r, ps, cfg, dir, dir == features, children[dir]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// unlinkedMessage is the message of index.page-unlinked. A page directly
+// in the user track root can also go to a type folder or other/, so the
+// message names lds survey.
+func unlinkedMessage(cfg *project.Config, dir, readme string) string {
+	msg := fmt.Sprintf("page is not linked from %s", readme)
+	if cfg.Tracks.User != "" && dir == cfg.Tracks.User {
+		msg += "; link it, or run lds survey to choose a user type folder or other/ for it"
+	}
+	return msg
+}
+
 // checkIndex applies the index rule to dir. When features is true, the
 // .feature files in dir are pages too.
-func checkIndex(r *Report, ps *pageSet, dir string, features bool, folders []string) error {
+func checkIndex(r *Report, ps *pageSet, cfg *project.Config, dir string, features bool, folders []string) error {
 	entries, ok, err := listDir(ps.root, dir)
 	if err != nil || !ok {
 		return err
@@ -464,7 +476,7 @@ func checkIndex(r *Report, ps *pageSet, dir string, features bool, folders []str
 		if !linked[page] {
 			r.Add(Finding{
 				Code: codeIndexPageUnlinked, Severity: Error, Path: page,
-				Message: fmt.Sprintf("page is not linked from %s", readme),
+				Message: unlinkedMessage(cfg, dir, readme),
 			})
 		}
 	}

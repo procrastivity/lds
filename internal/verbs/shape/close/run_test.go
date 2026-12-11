@@ -493,3 +493,36 @@ func manifestEntry(t *testing.T, root, rel string) (project.Entry, bool) {
 	}
 	return m.Files[i], true
 }
+
+// TestRun_LastPageLeavesOther checks that the other/ README renders the
+// empty index when its last page leaves the folder, so it keeps no link to
+// the deleted page.
+func TestRun_LastPageLeavesOther(t *testing.T) {
+	proj := initProject(t)
+	write(t, proj.Root, "docs/other/notes/h2.md", "# H2\n\nA guide.\n")
+	if _, err := initverb.Run(proj.Root, initverb.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, proj.Root, "docs/other/README.md"); !strings.Contains(got, "(notes/h2.md)") {
+		t.Fatalf("the other/ README does not list the page:\n%s", got)
+	}
+	writeShape(t, proj, body(entry("h2", "docs/guides/h2.md", "docs/other/notes/h2.md:1-3")), "docs/other/notes/h2.md")
+	extractAll(t, proj)
+	run(t, proj)
+	if exists(t, proj.Root, "docs/other/notes/h2.md") {
+		t.Fatal("the source still exists")
+	}
+	got := read(t, proj.Root, "docs/other/README.md")
+	if strings.Contains(got, "h2.md") || !strings.Contains(got, "No pages yet.") {
+		t.Fatalf("the other/ README keeps the deleted page:\n%s", got)
+	}
+	report, err := check.Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range report.Findings {
+		if strings.HasPrefix(f.Code, "link.") {
+			t.Errorf("%s:%d: %s: %s", f.Path, f.Line, f.Code, f.Message)
+		}
+	}
+}

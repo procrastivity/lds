@@ -3,6 +3,7 @@ package validate
 import (
 	"bytes"
 	"fmt"
+	"path"
 
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/markdown"
@@ -36,7 +37,7 @@ func NewText(data []byte) *Text {
 // the end of a range that has none. With a title, the page starts with
 // "# <title>" and a blank line, and every ATX heading in the ranges moves
 // by the same number of levels, so that the shallowest is H2. The bytes
-// are otherwise as in the sources: "\r" stays, and so do indentation,
+// are otherwise as in the sources (but see ComposeHealed): "\r" stays, and so do indentation,
 // heading text and closing # runs.
 //
 // texts holds the text of each source file of e. Compose fails when one
@@ -44,6 +45,19 @@ func NewText(data []byte) *Text {
 // would pass H6; Analyze reports these as findings first. A line count
 // that is not the parity sum is a CodeParity failure.
 func Compose(e shape.Entry, texts map[string]*Text) ([]byte, error) {
+	return ComposeHealed(e, texts, nil)
+}
+
+// ComposeHealed is Compose with link healing. When e moves one source file
+// whole into an other/ folder, each relative link in the page is rewritten
+// so that it keeps its target (see Healer). Every other byte stays as in
+// the source, and the line count is the parity sum. With a nil Healer it is
+// Compose.
+func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, error) {
+	heal := false
+	if h != nil && h.InOther(path.Clean(e.To)) {
+		_, heal = wholeFile(e, texts)
+	}
 	want := len(e.From) - 1
 	for _, s := range e.From {
 		t := texts[s.File]
@@ -81,6 +95,9 @@ func Compose(e shape.Entry, texts map[string]*Text) ([]byte, error) {
 					}
 					line = shifted
 				}
+			}
+			if heal {
+				line = h.healLine(line, t.Page.Code[n-1], s.File, path.Clean(e.To))
 			}
 			out.Write(line)
 		}

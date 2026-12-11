@@ -504,3 +504,90 @@ func TestRun_OtherFolders(t *testing.T) {
 		}
 	}
 }
+
+// TestRun_OtherFoldersHealLinks checks that a whole-file move into an
+// other/ folder keeps each relative link pointing at its old target, and
+// that check is clean after the move.
+func TestRun_OtherFoldersHealLinks(t *testing.T) {
+	a := "# A\n\n[root](../../README.md) [guide](../getting-started/README.md#getting-started) ![shot](shot.png)\n[sibling](b.md) [site](https://example.com) [here](#a)\n"
+	b := "# B\n\n[back](a.md)\n"
+	proj := newProject(t, map[string]string{"docs/handoffs/a.md": a, "docs/handoffs/b.md": b}, body(
+		entry("a", "docs/other/handoffs/a.md", "", "docs/handoffs/a.md:1-4"),
+		entry("b", "docs/other/handoffs/b.md", "", "docs/handoffs/b.md:1-3"),
+	))
+	write(t, proj.Root, "README.md", "# Project\n")
+	write(t, proj.Root, "docs/handoffs/shot.png", "png")
+	rep, _, err := Run(proj)
+	if err != nil {
+		t.Fatalf("%v\n%+v", err, rep.Findings)
+	}
+	want := "# A\n\n[root](../../../README.md) [guide](../../getting-started/README.md#getting-started) ![shot](../../handoffs/shot.png)\n[sibling](b.md) [site](https://example.com) [here](#a)\n"
+	if got := read(t, proj.Root, "docs/other/handoffs/a.md"); got != want {
+		t.Fatalf("a.md:\n%s\nwant:\n%s", got, want)
+	}
+	if got := read(t, proj.Root, "docs/other/handoffs/b.md"); got != b {
+		t.Fatalf("b.md changed:\n%s", got)
+	}
+	report, err := check.Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range report.Findings {
+		if f.Severity == check.Error || strings.HasPrefix(f.Code, "link.") {
+			t.Errorf("finding after the move: %+v", f)
+		}
+	}
+}
+
+// TestRun_OtherFolderOldUserReadme checks that a user README from the
+// template with no {{other}} variable stays, and that the warning says
+// which command gives it the variable.
+func TestRun_OtherFolderOldUserReadme(t *testing.T) {
+	src := "# Handoff\n\nNotes.\n"
+	proj := newProject(t, map[string]string{"docs-old/x.md": src}, body(
+		entry("usr", "docs/other/handoffs/x.md", "", "docs-old/x.md:1-3"),
+	))
+	const oldSHA = "616a10c402aae45fe35ecb3b9b6e3dcd7be3f61838cc8000a736523969ec4e12"
+	old, ok := templates.ByHash(oldSHA)
+	if !ok {
+		t.Fatal("the history has no old readme-user.md")
+	}
+	mpath := filepath.Join(proj.Root, filepath.FromSlash(project.ManifestFile))
+	data, err := os.ReadFile(mpath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := project.ParseManifest(mpath, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range m.Files {
+		if e.Path != "docs/README.md" {
+			continue
+		}
+		delete(e.Vars, templates.VarOther)
+		out, err := templates.Render(old, e.Vars)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, proj.Root, e.Path, string(out))
+		e.Template = project.HashPrefix + oldSHA
+		e.Rendered = project.HashPrefix + templates.Hash(out)
+		m.Merge([]project.Entry{e})
+	}
+	if data, err = m.Encode(); err != nil {
+		t.Fatal(err)
+	}
+	write(t, proj.Root, project.ManifestFile, string(data))
+
+	res := run(t, proj)
+	for _, r := range res.Readmes {
+		if r.Path == "docs/README.md" {
+			if r.Status != ReadmeKeptBaseUnknown || !strings.Contains(r.Warning, "lds template update docs/README.md") {
+				t.Fatalf("docs/README.md: status %q, warning %q", r.Status, r.Warning)
+			}
+			return
+		}
+	}
+	t.Fatal("no result for docs/README.md")
+}

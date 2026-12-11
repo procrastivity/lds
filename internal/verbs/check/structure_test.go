@@ -69,7 +69,6 @@ func TestStructure_Fixtures(t *testing.T) {
 		{"structure-index", []findingKey{
 			{"docs/guides", 0, Advisory, codeIndexReadmeMissing},
 			{"docs/install.md", 0, Error, codeIndexPageUnlinked},
-			{"docs/install.md", 0, Advisory, codeLayoutUserUnsorted},
 			{"engineering/implementation", 0, Advisory, codeIndexReadmeMissing},
 			{"engineering/product/roadmap.md", 0, Error, codeIndexPageUnlinked},
 			{"engineering/specs", 0, Advisory, codeIndexReadmeMissing},
@@ -201,6 +200,7 @@ func TestStructure_OtherFolders(t *testing.T) {
 			"engineering/other/release/HANDOFF.md": page,
 			"docs/other/handoffs/2026-11.md":       page,
 			"docs/README.md":                       "# Docs\n",
+			"docs/other/README.md":                 "# Other\n\n[gone](missing.md)\n",
 		} {
 			full := filepath.Join(root, filepath.FromSlash(rel))
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -215,6 +215,24 @@ func TestStructure_OtherFolders(t *testing.T) {
 		if f.Code == codeLayoutUnknownFolder || strings.HasPrefix(f.Code, "content.") || strings.HasPrefix(f.Code, "size.") {
 			t.Fatalf("other/ page got a layer or template finding: %+v", f)
 		}
+	}
+	// A broken link in a moved page is advisory. In the index that lds
+	// writes, it is an error.
+	want := map[string]Severity{
+		"engineering/other/release/HANDOFF.md": Advisory,
+		"docs/other/handoffs/2026-11.md":       Advisory,
+		"docs/other/README.md":                 Error,
+	}
+	for _, f := range r.Findings {
+		if f.Code == codeLinkBroken {
+			if want[f.Path] != f.Severity {
+				t.Errorf("%s: link.broken is %s, want %s", f.Path, f.Severity, want[f.Path])
+			}
+			delete(want, f.Path)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("no link.broken finding for %v", want)
 	}
 }
 

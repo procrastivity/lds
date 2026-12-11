@@ -39,8 +39,8 @@ var (
 // markers and TODO: stubs, each main page for blocks that may belong in an
 // appendix, and each user reference page for its link into the
 // engineering reference. A page in an other/ folder gets none of these.
-// Code (fences, indented blocks and code spans) is never examined. A .feature page gets the marker rules only, on its raw
-// lines.
+// Code (fences, indented blocks and code spans) is never examined. A
+// .feature page gets the marker rules only, on its raw lines.
 func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
 	for _, rel := range ps.scanned {
 		p, err := ps.get(rel)

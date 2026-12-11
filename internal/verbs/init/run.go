@@ -150,11 +150,7 @@ func Run(rootPath string, opts Options) (*Result, error) {
 	if len(res.Created) > 0 || res.Manifest != StatusCurrent {
 		res.Status = StatusCreated
 	}
-	strays, err := scaffold.Strays(root, cfg)
-	if err != nil {
-		return res, err
-	}
-	for _, s := range strays {
+	for _, s := range scaffold.Strays(root, cfg) {
 		res.Warnings = append(res.Warnings, s.Message())
 	}
 	return res, nil

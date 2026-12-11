@@ -147,17 +147,24 @@ func otherFolder(trackRoot, variable string, section func(pages bool) string) Fo
 }
 
 // otherReadme is the README of the other/ folder that track names. It
-// exists only when the folder has pages, so ok is false for an empty or a
-// missing folder. A verb that adds the first page creates the README
-// (Optional).
+// exists when the folder has pages, or when its README is there already,
+// so an index that lost its last page renders the empty index. ok is
+// false for a folder with no pages and no README. A verb that adds the
+// first page creates the README (Optional).
 func otherReadme(root *safefs.Root, track Folder) (Readme, bool) {
 	entries, err := PagesTree(root, track.Dir, "", track.Exts)
-	if err != nil || len(entries) == 0 {
+	if err != nil {
 		return Readme{}, false
+	}
+	readme := path.Join(track.Dir, ReadmeName)
+	if len(entries) == 0 {
+		if info, err := root.Stat(readme); err != nil || !info.Mode().IsRegular() {
+			return Readme{}, false
+		}
 	}
 	folders := []Folder{{Dir: track.Dir, Var: templates.VarIndex, Exts: track.Exts, Tree: true}}
 	return Readme{
-		Path:     path.Join(track.Dir, ReadmeName),
+		Path:     readme,
 		Template: templates.OtherReadme(),
 		Folders:  folders,
 		Values:   indexValues(root, folders, nil),
@@ -195,4 +202,29 @@ func IndexOf(readmes []Readme, dir string) (r Readme, f Folder, ok bool) {
 		}
 	}
 	return Readme{}, Folder{}, false
+}
+
+// IndexVars returns the values that lds computes for the README rel from
+// the pages in its folders, for each of the names: the README index
+// variables. A name that is not an index variable of rel is left out, and
+// so is a README that lds does not manage. lds template update uses this
+// to fill an index variable that the recorded entry does not have.
+func IndexVars(root *safefs.Root, cfg *project.Config, rel string, names []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, r := range Readmes(root, cfg) {
+		if r.Path != rel {
+			continue
+		}
+		for _, f := range r.Folders {
+			if !slices.Contains(names, f.Var) {
+				continue
+			}
+			idx, err := f.Index(root)
+			if err != nil {
+				return nil, err
+			}
+			out[f.Var] = idx
+		}
+	}
+	return out, nil
 }

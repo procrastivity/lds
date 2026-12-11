@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -273,7 +274,14 @@ func planPage(root *safefs.Root, entries map[string]project.Entry, rel string, f
 	if project.HashPrefix+templates.Hash(c.base) != e.Rendered {
 		return c, fmt.Errorf("recovered base does not match the recorded rendered hash")
 	}
-	c.theirs, err = templates.Render(c.newTemplate, e.Vars)
+	// A README index variable is a value that lds computes from the
+	// folders, so the update computes it again, and fills one that the
+	// recorded entry lacks, such as {{other}} in an older user README.
+	vars, err := indexVars(root, c.newTemplate, e)
+	if err != nil {
+		return c, err
+	}
+	c.theirs, err = templates.Render(c.newTemplate, vars)
 	if err != nil {
 		return c, err
 	}
@@ -283,6 +291,7 @@ func planPage(root *safefs.Root, entries map[string]project.Entry, rel string, f
 		return c, fmt.Errorf("cannot retain proposed template base: %w", err)
 	}
 	c.after = e
+	c.after.Vars = vars
 	c.after.Source = resolved.Source.String()
 	c.after.Template = project.HashPrefix + templates.Hash(c.newTemplate)
 	c.after.Rendered = project.HashPrefix + templates.Hash(c.theirs)
@@ -290,6 +299,29 @@ func planPage(root *safefs.Root, entries map[string]project.Entry, rel string, f
 		return c, fmt.Errorf("modified; use --force to replace edits after saving recovery data")
 	}
 	return c, nil
+}
+
+// indexVars returns the recorded variables of e, with each README index
+// variable of the new template computed from the folders.
+func indexVars(root *safefs.Root, newTemplate []byte, e project.Entry) (map[string]string, error) {
+	names, err := templates.Placeholders(newTemplate)
+	if err != nil {
+		return nil, err
+	}
+	vars := maps.Clone(e.Vars)
+	if vars == nil {
+		vars = map[string]string{}
+	}
+	cfg, err := project.LoadConfig(root.Path())
+	if err != nil {
+		return vars, nil // no config: keep the recorded variables
+	}
+	computed, err := scaffold.IndexVars(root, cfg, e.Path, names)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(vars, computed)
+	return vars, nil
 }
 
 func unchanged(root *safefs.Root, rel string, want []byte) error {
