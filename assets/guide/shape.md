@@ -96,6 +96,10 @@ Follow these rules:
   folder. Never use a number again.
 - Write each `to` page in a track, not in a `migration/` folder or a
   folder for each confidence level.
+- Work by section, not by file. Give each section the layer where its
+  facts belong. One file often feeds several layers.
+- Keep a long journal, such as a handoff log, as one whole file in the
+  `other/` folder. Do not sort it by section.
 
 ## Reshape
 
@@ -110,6 +114,14 @@ summarize it.
   grammar. Do not remove a fact.
 - When a fact is missing, write a `TODO:` stub. Do not invent a fact.
 - Fix the links that point to a source or to an old heading.
+- Fix the citations from code and config in this commit. Code, CI files
+  and scripts can name a source path or a former ID. Point each one to
+  the new page.
+- Trim the root README to a short intro with links to the pages. Trim
+  it only after its layer facts are in pages. Never delete it.
+- Check the status line of each plan against the code. Set the status
+  that the code shows.
+- Remove tracker tags from the headings, such as a ticket number.
 - Do not add a comment that names the source. The manifest and the
   commits record the origin.
 

@@ -186,7 +186,7 @@ func TestAsset_Usage(t *testing.T) {
 // TestAsset_Guides pins the skill's mode guides: `lds asset guide/<mode>.md`
 // prints the embedded guide (brief, decision 6).
 func TestAsset_Guides(t *testing.T) {
-	for _, name := range []string{"guide/create.md", "guide/shape.md"} {
+	for _, name := range []string{"guide/create.md", "guide/shape.md", "guide/setup.md"} {
 		embedded, err := rootassets.FS.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
