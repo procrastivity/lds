@@ -4,11 +4,9 @@ SHELL := bash
 # release scripts all take this one name; change the default in all of them.
 DIST ?= dist
 
-# --match keeps the stamp inside the release tag namespace, the same one
-# cliff.toml selects with tag_pattern (C6.2). Without it `git describe`
-# also picks up milestone tags like `phase-1`, and a build stamps
-# `phase-1-10-gabc1234` — a version string that matches no release.
-VERSION := $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)
+# The describe pair excludes milestone and pre-release tags (C6.2).
+# Without a release tag, stamp dev rather than a bare commit hash.
+VERSION := $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude 'v*[!0-9.]*' --dirty 2>/dev/null || echo dev)
 COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 DATE    := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
