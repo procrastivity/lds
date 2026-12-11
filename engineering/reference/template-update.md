@@ -27,6 +27,12 @@ then embedded sources. It keeps the recorded variables, including title
 and date. A later config change does not switch a page's template type.
 Different placeholder names refuse, including unused recorded variables.
 
+A README index variable is the exception. The command computes it again
+from the folders. It also fills one that the entry lacks, such as
+`{{other}}` in a user README from an older template. So an update also
+refreshes a stale index, even when the template has not changed. The page
+then shows `would-update`, not `current`.
+
 Named scaffold READMEs and appendices are eligible. Raw exported assets,
 guides, unmanaged files and paths outside the project are not eligible.
 The command does not update unnamed pages, indexes or appendix parents.

@@ -38,9 +38,9 @@ var (
 // checkContent checks each scanned page's prose for unfilled template
 // markers and TODO: stubs, each main page for blocks that may belong in an
 // appendix, and each user reference page for its link into the
-// engineering reference. Code (fences, indented blocks and code spans) is
-// never examined. A .feature page gets the marker rules only, on its raw
-// lines.
+// engineering reference. A page in an other/ folder gets none of these.
+// Code (fences, indented blocks and code spans) is never examined. A
+// .feature page gets the marker rules only, on its raw lines.
 func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
 	for _, rel := range ps.scanned {
 		p, err := ps.get(rel)
@@ -49,6 +49,9 @@ func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
 		}
 		if p.parsed == nil {
 			continue // the page scan recorded the skip
+		}
+		if cfg.InOther(rel) {
+			continue // history: no layer or template rule applies
 		}
 		checkMarkers(r, rel, p.parsed)
 		if !inAppendix(rel) {

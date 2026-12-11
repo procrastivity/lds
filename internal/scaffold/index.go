@@ -16,6 +16,9 @@ import (
 // Status values of an index update (new plan, item F). IndexUpdated and
 // IndexCurrent are the manifest status values.
 const (
+	// IndexCreated is an other/ README that the verb created for its first
+	// page.
+	IndexCreated = StatusCreated
 	// IndexUpdated is a README that the update rewrote.
 	IndexUpdated = StatusUpdated
 	// IndexCurrent is a README that already held the new index.
@@ -130,6 +133,16 @@ func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 	}
 	vars[f.Var] = idx
 	names, err := templates.Placeholders(tmpl)
+	if err == nil && !slices.Contains(names, f.Var) && change == PagesRemoved {
+		// The README never had this index, so no link to a deleted page.
+		u.Status = IndexCurrent
+		return u, nil
+	}
+	if err == nil && !slices.Contains(names, f.Var) {
+		return keep(IndexKeptBaseUnknown, fmt.Sprintf(
+			"its template (%s, %s) has no {{%s}} variable, so it has no place for this index; run lds template update %s to give it one",
+			entry.Asset, shortHash(entry.Template), f.Var, r.Path))
+	}
 	if err != nil || !slices.Equal(names, slices.Sorted(maps.Keys(vars))) {
 		return keep(IndexKeptBaseUnknown, fmt.Sprintf(
 			"its manifest entry's vars and %s do not fit the placeholders of its template (%s, %s)",

@@ -40,6 +40,19 @@ They describe future work, not commands available in this version.
 6. Report all targets. If any refuses, write nothing. A successful
    dry run also writes nothing, including no new recovery directories.
 
+A README index variable is a value that lds computes from the folders.
+When the update names a README, it computes each index variable of the new
+template again, instead of using the recorded value: `{{index}}`, the
+`{{getting_started}}` to `{{explanation}}` lists, `{{layers}}` and
+`{{other}}`. It fills a variable that the recorded entry lacks, such as
+`{{other}}` in a user README from an older template. The base render still
+uses the recorded variables, so the recorded hash check stays exact. The
+other recorded variables stay, such as `{{engineering}}`, title and date.
+
+This recompute also refreshes a stale index when the template has not
+changed. The base render has the recorded text, and the proposed render has
+the current index, so the page shows `would-update`, not `current`.
+
 Template selection does not consult the layer's current config choice.
 The existing strict renderer refuses both missing and unused variables.
 It does not take new values from the clock or environment.

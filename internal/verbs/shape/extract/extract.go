@@ -45,6 +45,13 @@ number of levels, so that the shallowest heading is H2. A heading in a
 code block does not move. The line count of the page is the sum of the
 range lines, the blank lines between ranges, and 2 for a title.
 
+One change besides the title: an entry that moves one whole source file,
+with no title, into an other/ folder gets its relative links rewritten.
+Each relative link, image link and link definition keeps its target, as
+read from the new folder. A URL, an absolute path, a pure #anchor link
+and any link in code stay. A #fragment and a ?query stay. The line count
+does not change.
+
 lds shape extract creates each page that does not exist, in the order of
 the entries. A page that holds what lds shape extract would write is
 current, and it stays as it is. The pages get no entry in
@@ -52,8 +59,10 @@ current, and it stays as it is. The pages get no entry in
 
 Then lds shape extract adds the new pages to the README index of their
 folder, as lds new does: only when the README still matches its manifest
-entry. A README that it cannot update stays as it is, with a warning on
-stderr; the run still exits 0. A folder with no README index, such as an
+entry. A page in an other/ folder goes into the index of that folder,
+with its path below it. The first page creates that README, and the
+track README links the folder. A README that it cannot update stays as
+it is, with a warning on stderr; the run still exits 0. A folder with no README index, such as an
 appendices folder, gets no index update. Then it writes
 .lds/manifest.yaml once, with the new entries of the READMEs.
 
@@ -62,12 +71,13 @@ file. Review the pages and commit them. Then reshape the pages in a
 separate commit, so the extract commit holds only copied lines.
 
 The run prints one line for each entry: "created <page> (<n> lines)" or
-"current <page>". Then it prints "updated <readme>" for each README index
-that it updated. When it created no page, it prints "` + AlreadyCurrent + `".
+"current <page>". Then it prints "created <readme>" or "updated <readme>"
+for each README index that it created or updated. When it created no
+page, it prints "` + AlreadyCurrent + `".
 
 With --json, stdout is one JSON value. It holds the root, the targets
 (id, to, state: created or current, sha256, lines), the READMEs (path,
-status: updated, current, kept-modified, kept-unmanaged,
+status: created, updated, current, kept-modified, kept-unmanaged,
 kept-base-unknown, missing or none, a warning, and the pages), and the
 status of .lds/manifest.yaml (updated or unchanged). With a finding,
 stdout is the JSON value of lds shape validate.`
@@ -131,7 +141,8 @@ func writeReport(w io.Writer, report *validate.Report, asJSON bool) error {
 }
 
 // WriteText writes one "created <to> (<n> lines)" or "current <to>" line
-// for each target, then one "updated <readme>" or "current <readme>" line
+// for each target, then one "created <readme>", "updated <readme>" or
+// "current <readme>" line
 // for each README index. It writes AlreadyCurrent when the run created
 // no page.
 func WriteText(w io.Writer, res *Result) error {
@@ -155,7 +166,7 @@ func WriteText(w io.Writer, res *Result) error {
 		}
 	}
 	for _, r := range res.Readmes {
-		if r.Status != ReadmeUpdated && r.Status != ReadmeCurrent {
+		if r.Status != ReadmeCreated && r.Status != ReadmeUpdated && r.Status != ReadmeCurrent {
 			continue
 		}
 		if _, err := fmt.Fprintf(w, "%s %s\n", r.Status, r.Path); err != nil {

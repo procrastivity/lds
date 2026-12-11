@@ -105,6 +105,31 @@ func (c *Config) LayerDir(l Layer) string {
 	return path.Join(c.Tracks.Engineering, l.Name)
 }
 
+// OtherName is the folder name of the fallback folder in each track
+// (ADR-0007): <track root>/other.
+const OtherName = "other"
+
+// OtherDirs returns the fallback folders of the tracks: the engineering
+// one, then the user one when the config has a user track.
+func (c *Config) OtherDirs() []string {
+	dirs := []string{path.Join(c.Tracks.Engineering, OtherName)}
+	if c.Tracks.User != "" {
+		dirs = append(dirs, path.Join(c.Tracks.User, OtherName))
+	}
+	return dirs
+}
+
+// InOther reports whether rel is below a fallback folder. Such a page is
+// history, not a layer page, so no layer or template rule applies to it.
+func (c *Config) InOther(rel string) bool {
+	for _, d := range c.OtherDirs() {
+		if strings.HasPrefix(rel, d+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // LoadConfig reads and validates root's .lds/config.yaml. Every failure is
 // a CodeConfigInvalid refusal that names the file and the reason.
 func LoadConfig(root string) (*Config, error) {

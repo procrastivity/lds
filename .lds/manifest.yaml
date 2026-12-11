@@ -3,7 +3,7 @@ files:
   - path: docs/README.md
     asset: templates/readme-user.md
     source: embedded
-    template: sha256:616a10c402aae45fe35ecb3b9b6e3dcd7be3f61838cc8000a736523969ec4e12
+    template: sha256:e6fbe7cd109fe4d11d6dda8c31532798da834732cb9a02e5258d80e6ec9aa225
     vars:
       engineering: ../engineering/
       explanation: No pages yet.
@@ -11,6 +11,7 @@ files:
         - [All pages](getting-started/)
         - [Set up a new project](getting-started/set-up-a-new-project.md)
       guides: No pages yet.
+      other: ""
       reference: No pages yet.
     rendered: sha256:22356043f7721f8f5a9cd7439be4997895d317fb3fda9358556420e5ae9777ab
   - path: docs/explanation/README.md

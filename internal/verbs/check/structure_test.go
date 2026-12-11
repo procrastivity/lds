@@ -189,3 +189,120 @@ func TestStructure_Symlinks(t *testing.T) {
 		t.Fatalf("skips = %+v, want scan.symlink for engineering/elsewhere", r.Skipped)
 	}
 }
+
+// TestStructure_OtherFolders checks that both other/ folders are known
+// folders, and that no layer or template rule applies to a page in them
+// (ADR-0007).
+func TestStructure_OtherFolders(t *testing.T) {
+	page := "# Handoff\n\n{{unfilled}}\n\n<!-- lds: guidance -->\n\nTODO: fill in.\n\n[gone](missing.md)\n"
+	r := runFixture(t, "clean", func(root string) {
+		for rel, data := range map[string]string{
+			"engineering/other/release/HANDOFF.md": page,
+			"docs/other/handoffs/2026-11.md":       page,
+			"docs/README.md":                       "# Docs\n",
+			"docs/other/README.md":                 "# Other\n\n[gone](missing.md)\n",
+		} {
+			full := filepath.Join(root, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	for _, f := range r.Findings {
+		if f.Code == codeLayoutUnknownFolder || strings.HasPrefix(f.Code, "content.") || strings.HasPrefix(f.Code, "size.") {
+			t.Fatalf("other/ page got a layer or template finding: %+v", f)
+		}
+	}
+	// A broken link in a moved page is advisory. In the index that lds
+	// writes, it is an error.
+	want := map[string]Severity{
+		"engineering/other/release/HANDOFF.md": Advisory,
+		"docs/other/handoffs/2026-11.md":       Advisory,
+		"docs/other/README.md":                 Error,
+	}
+	for _, f := range r.Findings {
+		if f.Code == codeLinkBroken {
+			if want[f.Path] != f.Severity {
+				t.Errorf("%s: link.broken is %s, want %s", f.Path, f.Severity, want[f.Path])
+			}
+			delete(want, f.Path)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("no link.broken finding for %v", want)
+	}
+}
+
+// TestStructure_UserUnsorted checks the advisory finding for Markdown in
+// the user track outside the type folders and other/. It names lds survey.
+func TestStructure_UserUnsorted(t *testing.T) {
+	r := runFixture(t, "clean", func(root string) {
+		for rel, data := range map[string]string{
+			"docs/README.md":              "# Docs\n",
+			"docs/handoffs/2026-11.md":    "# Handoff\n",
+			"docs/handoffs/deep/x.md":     "# X\n",
+			"docs/images/logo.png":        "x",
+			"docs/guides/README.md":       "# Guides\n",
+			"docs/other/old/README.md":    "# Old\n",
+			"docs/.hidden/secret.md":      "# Hidden\n",
+			"docs/getting-started/a/b.md": "# B\n",
+		} {
+			full := filepath.Join(root, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	var got []Finding
+	for _, f := range r.Findings {
+		if f.Code == codeLayoutUserUnsorted {
+			got = append(got, f)
+		}
+	}
+	if len(got) != 1 || got[0].Path != "docs/handoffs" || got[0].Severity != Advisory ||
+		!strings.Contains(got[0].Message, "2 Markdown file(s)") || !strings.Contains(got[0].Message, "lds survey") {
+		t.Fatalf("findings = %+v, want one advisory for docs/handoffs that names lds survey", got)
+	}
+}
+
+// TestStructure_UserRootFile checks that a Markdown file directly in the
+// user track root gets one finding: index.page-unlinked when the README
+// does not link it, layout.user-unsorted when it does.
+func TestStructure_UserRootFile(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		r := runFixture(t, "clean", func(root string) {
+			readme := "# Docs\n"
+			if linked {
+				readme += "\n[Install](install.md)\n"
+			}
+			for rel, data := range map[string]string{"docs/README.md": readme, "docs/install.md": "# Install\n"} {
+				full := filepath.Join(root, filepath.FromSlash(rel))
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+		var codes []string
+		for _, f := range r.Findings {
+			if f.Path == "docs/install.md" {
+				codes = append(codes, f.Code)
+			}
+		}
+		want := codeIndexPageUnlinked
+		if linked {
+			want = codeLayoutUserUnsorted
+		}
+		if len(codes) != 1 || codes[0] != want {
+			t.Fatalf("linked=%v: findings %v, want only %s", linked, codes, want)
+		}
+	}
+}

@@ -26,6 +26,7 @@ func TestReadmes_Names(t *testing.T) {
 		"templates/readme-implementation.md",
 		"templates/readme-user.md",
 		"templates/readme-user-type.md",
+		"templates/readme-other.md",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("Readmes() = %v, want %v", got, want)
@@ -33,7 +34,7 @@ func TestReadmes_Names(t *testing.T) {
 	if _, ok := LayerReadme("features"); ok {
 		t.Fatal("LayerReadme accepts an unknown layer")
 	}
-	if got := UserReadme().Vars; !slices.Equal(got, []string{"engineering", "explanation", "getting_started", "guides", "reference"}) {
+	if got := UserReadme().Vars; !slices.Equal(got, []string{"engineering", "explanation", "getting_started", "guides", "other", "reference"}) {
 		t.Fatalf("UserReadme().Vars = %v", got)
 	}
 }
@@ -86,11 +87,28 @@ func TestReadmes_Templates(t *testing.T) {
 					}
 					continue
 				}
+				if v == VarOther {
+					if !bytes.Contains(data, []byte(").{{"+v+"}}\n")) {
+						t.Fatalf("{{%s}} is not at the end of a line of prose", v)
+					}
+					continue
+				}
 				if !bytes.Contains(data, []byte("\n\n{{"+v+"}}\n")) {
 					t.Fatalf("{{%s}} is not on a line of its own after a blank line", v)
 				}
 			}
 		})
+	}
+}
+
+func TestOtherSentence(t *testing.T) {
+	if got := OtherSentence(false); got != "" {
+		t.Fatalf("no pages: %q, want empty", got)
+	}
+	got := OtherSentence(true)
+	want := " Files that fit no user type are in the [other files](other/). They are history, not documentation."
+	if got != want {
+		t.Fatalf("sentence = %q, want %q", got, want)
 	}
 }
 

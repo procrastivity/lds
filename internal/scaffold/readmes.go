@@ -21,13 +21,32 @@ type Folder struct {
 	Var string
 	// Exts lists the file extensions of the pages that the index lists.
 	Exts []string
+	// Tree makes the index cover the pages in the subfolders of Dir too.
+	// Each entry's file is its path below Dir. The other/ folders use it,
+	// because a moved file keeps its path.
+	Tree bool
+	// Section, when set, replaces the index with a value that it builds
+	// from whether the folder has pages.
+	Section func(pages bool) string
+}
+
+// Holds reports whether a page in the folder dir belongs to f.
+func (f Folder) Holds(dir string) bool {
+	return dir == f.Dir || (f.Tree && strings.HasPrefix(dir, f.Dir+"/"))
 }
 
 // Index builds the folder's index value from the pages in it.
 func (f Folder) Index(root *safefs.Root) (string, error) {
-	entries, err := Pages(root, f.Dir, f.Prefix, f.Exts)
+	pages := Pages
+	if f.Tree {
+		pages = PagesTree
+	}
+	entries, err := pages(root, f.Dir, f.Prefix, f.Exts)
 	if err != nil {
 		return "", err
+	}
+	if f.Section != nil {
+		return f.Section(len(entries) > 0), nil
 	}
 	if f.Prefix != "" && len(entries) > 0 {
 		entries = append(entries, templates.Entry{File: f.Prefix + "/", Title: "All pages"})
@@ -42,17 +61,30 @@ func (f Folder) Index(root *safefs.Root) (string, error) {
 // and new rebuilds one index variable with Folders.
 func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 	eng := cfg.Tracks.Engineering
+	// The layers list also links the other/ folder when it has pages, so
+	// an engineering README from an older template links it too.
+	engOther := otherFolder(eng, templates.VarLayers, func(pages bool) string {
+		return layerList(cfg, pages)
+	})
 	out := []Readme{{
 		Path:     path.Join(eng, ReadmeName),
 		Template: templates.EngineeringReadme(),
+		Folders:  []Folder{engOther},
 		Values: func() (map[string]string, error) {
 			behaviors, _ := cfg.Layer("behaviors")
+			layers, err := engOther.Index(root)
+			if err != nil {
+				return nil, err
+			}
 			return map[string]string{
-				templates.VarLayers:         LayerList(cfg),
+				templates.VarLayers:         layers,
 				templates.VarAuthorityOrder: templates.AuthorityOrder(!behaviors.Skip),
 			}, nil
 		},
 	}}
+	if r, ok := otherReadme(root, engOther); ok {
+		out = append(out, r)
+	}
 	for _, l := range cfg.Layers {
 		if l.Skip {
 			continue
@@ -86,6 +118,11 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 				}),
 			})
 		}
+		userOther := otherFolder(user, templates.VarOther, templates.OtherSentence)
+		folders = append(folders, userOther)
+		if r, ok := otherReadme(root, userOther); ok {
+			out = append(out, r)
+		}
 		out = append(out, Readme{
 			Path:     path.Join(user, ReadmeName),
 			Template: templates.UserReadme(),
@@ -97,6 +134,42 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 	}
 	slices.SortFunc(out, func(a, b Readme) int { return strings.Compare(a.Path, b.Path) })
 	return out
+}
+
+// otherFolder is the other/ folder of the track root, as the track
+// README's folder: its variable holds a value that section builds from
+// whether the folder has pages.
+func otherFolder(trackRoot, variable string, section func(pages bool) string) Folder {
+	return Folder{
+		Dir: path.Join(trackRoot, project.OtherName), Prefix: project.OtherName, Var: variable,
+		Exts: []string{".md"}, Tree: true, Section: section,
+	}
+}
+
+// otherReadme is the README of the other/ folder that track names. It
+// exists when the folder has pages, or when its README is there already,
+// so an index that lost its last page renders the empty index. ok is
+// false for a folder with no pages and no README. A verb that adds the
+// first page creates the README (Optional).
+func otherReadme(root *safefs.Root, track Folder) (Readme, bool) {
+	entries, err := PagesTree(root, track.Dir, "", track.Exts)
+	if err != nil {
+		return Readme{}, false
+	}
+	readme := path.Join(track.Dir, ReadmeName)
+	if len(entries) == 0 {
+		if info, err := root.Stat(readme); err != nil || !info.Mode().IsRegular() {
+			return Readme{}, false
+		}
+	}
+	folders := []Folder{{Dir: track.Dir, Var: templates.VarIndex, Exts: track.Exts, Tree: true}}
+	return Readme{
+		Path:     readme,
+		Template: templates.OtherReadme(),
+		Folders:  folders,
+		Values:   indexValues(root, folders, nil),
+		Optional: true,
+	}, true
 }
 
 // indexValues returns a Readme's Values: the index of each folder, and
@@ -129,4 +202,29 @@ func IndexOf(readmes []Readme, dir string) (r Readme, f Folder, ok bool) {
 		}
 	}
 	return Readme{}, Folder{}, false
+}
+
+// IndexVars returns the values that lds computes for the README rel from
+// the pages in its folders, for each of the names: the README index
+// variables. A name that is not an index variable of rel is left out, and
+// so is a README that lds does not manage. lds template update uses this
+// to fill an index variable that the recorded entry does not have.
+func IndexVars(root *safefs.Root, cfg *project.Config, rel string, names []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, r := range Readmes(root, cfg) {
+		if r.Path != rel {
+			continue
+		}
+		for _, f := range r.Folders {
+			if !slices.Contains(names, f.Var) {
+				continue
+			}
+			idx, err := f.Index(root)
+			if err != nil {
+				return nil, err
+			}
+			out[f.Var] = idx
+		}
+	}
+	return out, nil
 }

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -36,10 +37,21 @@ const (
 
 var lineFragment = regexp.MustCompile(`^L[0-9]+(?:-L[0-9]+)?$`)
 
+// linkSeverity is the severity of a link finding in the page rel. A page
+// below an other/ folder is history that moved as it was, so its links
+// are advisory. The README index of an other/ folder is made by lds, so
+// its links stay errors.
+func linkSeverity(cfg *project.Config, rel string) Severity {
+	if cfg.InOther(rel) && !slices.Contains(cfg.OtherDirs(), path.Dir(rel)) {
+		return Advisory
+	}
+	return Error
+}
+
 // checkLinks checks every link in the scanned pages: the target must exist
 // below the project root, and a fragment on a Markdown target must name one
 // of its heading anchors.
-func checkLinks(r *Report, ps *pageSet) error {
+func checkLinks(r *Report, ps *pageSet, cfg *project.Config) error {
 	for _, rel := range ps.scanned {
 		p, err := ps.get(rel)
 		if err != nil {
@@ -53,7 +65,7 @@ func checkLinks(r *Report, ps *pageSet) error {
 			r.Skip(Skipped{Path: rel, Line: s.Line, Code: s.Code, Reason: s.Reason})
 		}
 		for _, l := range links {
-			if err := checkLink(r, ps, rel, l); err != nil {
+			if err := checkLink(r, ps, rel, l, linkSeverity(cfg, rel)); err != nil {
 				return err
 			}
 		}
@@ -61,12 +73,12 @@ func checkLinks(r *Report, ps *pageSet) error {
 	return nil
 }
 
-func checkLink(r *Report, ps *pageSet, source string, l markdown.Link) error {
+func checkLink(r *Report, ps *pageSet, source string, l markdown.Link, severity Severity) error {
 	skip := func(code, reason string) {
 		r.Skip(Skipped{Path: source, Line: l.Line, Code: code, Reason: reason})
 	}
 	find := func(code, msg string) {
-		r.Add(Finding{Code: code, Severity: Error, Path: source, Line: l.Line, Message: msg})
+		r.Add(Finding{Code: code, Severity: severity, Path: source, Line: l.Line, Message: msg})
 	}
 
 	if l.Kind == markdown.Undefined {

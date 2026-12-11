@@ -560,7 +560,7 @@ func (a *analysis) targetProblem(to string) (code, why string) {
 	switch {
 	case !strings.HasSuffix(strings.ToLower(base), ".md"):
 		return CodeTargetInvalid, fmt.Sprintf("the target %s is not a .md file; name a .md page", to)
-	case strings.EqualFold(base, scaffold.ReadmeName):
+	case strings.EqualFold(base, scaffold.ReadmeName) && !a.movedReadme(to):
 		return CodeTargetInvalid, fmt.Sprintf("the target %s is a %s, which is the folder's index; name another page", to, scaffold.ReadmeName)
 	}
 	if _, isSource := a.m.Sources[to]; isSource {
@@ -572,6 +572,8 @@ func (a *analysis) targetProblem(to string) (code, why string) {
 				to, cfg.LayerDir(l), l.Name, project.ConfigFile)
 		}
 	}
+	// The other/ folder of each track is below its track root, so the
+	// target rule accepts it (ADR-0007).
 	areas := []string{cfg.Tracks.Engineering}
 	if cfg.Tracks.User != "" {
 		areas = append(areas, cfg.Tracks.User)
@@ -587,6 +589,13 @@ func (a *analysis) targetProblem(to string) (code, why string) {
 		}
 	}
 	return CodeTargetInvalid, fmt.Sprintf("the target %s is not in a track or a layer folder (%s); move it into one", to, strings.Join(areas, ", "))
+}
+
+// movedReadme reports whether the README target to is a page that moved
+// into an other/ folder with its path, such as docs/other/handoffs/README.md.
+// The README of the other/ folder itself is the index that lds writes.
+func (a *analysis) movedReadme(to string) bool {
+	return a.cfg.InOther(to) && !slices.Contains(a.cfg.OtherDirs(), path.Dir(to))
 }
 
 // inside reports whether rel is below the folder dir.
@@ -667,10 +676,11 @@ func (a *analysis) setext(e shape.Entry) (shape.Span, int, bool) {
 // states composes the page of each entry with no finding and fresh
 // sources, and compares it with the target.
 func (a *analysis) states() error {
+	healer := NewHealer(a.m, a.texts, a.cfg.InOther)
 	for i, e := range a.m.Entries {
 		t := Target{ID: e.ID, To: e.To, State: StateUnknown}
 		if !a.bad[i] && a.ready(e) {
-			data, err := Compose(e, a.texts)
+			data, err := ComposeHealed(e, a.texts, healer)
 			if err != nil {
 				return err
 			}

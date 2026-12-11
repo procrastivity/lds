@@ -37,19 +37,17 @@ Make the script use the same describe arguments and fallback as the
 Makefile. Then a pre-release tag such as `v1.2.3-rc1` cannot become the
 unstable stamp. Update `scripts/publish_unstable_test.go` to match.
 
-## The `other/` folders
+## Check the other/ index and links
 
-Build [ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md):
+`lds check` does not report an `other/` folder that has pages and no
+README. It does not report a track README that does not link a populated
+`other/` folder. Add these two checks, as advisory findings.
 
-- `lds check` accepts `engineering/other/`. Today it reports
-  `layout.unknown-folder`. It applies no layer or template rule to pages
-  in either `other/` folder.
-- A README index template for an `other/` folder. A new template needs
-  its hash in `internal/templates/history.lock`.
-- The track README links the `other/` folder when it has pages.
-- `lds init` and `lds check` warn when the user track root holds
-  Markdown outside the four type folders and `other/`, and name
-  `lds survey` as the next step.
+## Limit the other/ index
+
+An `other/` folder can hold hundreds of handoff notes, and its README
+lists each one. Shorten a long index, for example with one line for each
+subfolder. The evaluation runs show how large the folders grow.
 
 ## Shape from the survey, and former IDs
 

@@ -16,6 +16,7 @@ import (
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/shape"
+	"github.com/procrastivity/lds/internal/templates"
 	"github.com/procrastivity/lds/internal/verbs/check"
 	initverb "github.com/procrastivity/lds/internal/verbs/init"
 	newverb "github.com/procrastivity/lds/internal/verbs/new"
@@ -492,4 +493,96 @@ func manifestEntry(t *testing.T, root, rel string) (project.Entry, bool) {
 		return project.Entry{}, false
 	}
 	return m.Files[i], true
+}
+
+// TestRun_LastPageLeavesOther checks that the other/ README renders the
+// empty index when its last page leaves the folder, so it keeps no link to
+// the deleted page.
+func TestRun_LastPageLeavesOther(t *testing.T) {
+	proj := initProject(t)
+	write(t, proj.Root, "docs/other/notes/h2.md", "# H2\n\nA guide.\n")
+	if _, err := initverb.Run(proj.Root, initverb.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, proj.Root, "docs/other/README.md"); !strings.Contains(got, "(notes/h2.md)") {
+		t.Fatalf("the other/ README does not list the page:\n%s", got)
+	}
+	writeShape(t, proj, body(entry("h2", "docs/guides/h2.md", "docs/other/notes/h2.md:1-3")), "docs/other/notes/h2.md")
+	extractAll(t, proj)
+	run(t, proj)
+	if exists(t, proj.Root, "docs/other/notes/h2.md") {
+		t.Fatal("the source still exists")
+	}
+	got := read(t, proj.Root, "docs/other/README.md")
+	if strings.Contains(got, "h2.md") || !strings.Contains(got, "No pages yet.") {
+		t.Fatalf("the other/ README keeps the deleted page:\n%s", got)
+	}
+	report, err := check.Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range report.Findings {
+		if strings.HasPrefix(f.Code, "link.") {
+			t.Errorf("%s:%d: %s: %s", f.Path, f.Line, f.Code, f.Message)
+		}
+	}
+}
+
+// TestRun_PageLeavesOtherOldUserReadme checks that a user README from the
+// template with no {{other}} variable stays as it is, with no warning,
+// when a page leaves docs/other/: it never had a link to remove.
+func TestRun_PageLeavesOtherOldUserReadme(t *testing.T) {
+	proj := initProject(t)
+	write(t, proj.Root, "docs/other/notes/h.md", "# H\n\nA guide.\n")
+	if _, err := initverb.Run(proj.Root, initverb.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	const oldSHA = "616a10c402aae45fe35ecb3b9b6e3dcd7be3f61838cc8000a736523969ec4e12"
+	old, ok := templates.ByHash(oldSHA)
+	if !ok {
+		t.Fatal("the history has no old readme-user.md")
+	}
+	mpath := filepath.Join(proj.Root, filepath.FromSlash(project.ManifestFile))
+	data, err := os.ReadFile(mpath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := project.ParseManifest(mpath, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range m.Files {
+		if e.Path != "docs/README.md" {
+			continue
+		}
+		delete(e.Vars, templates.VarOther)
+		out, err := templates.Render(old, e.Vars)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, proj.Root, e.Path, string(out))
+		e.Template = project.HashPrefix + oldSHA
+		e.Rendered = project.HashPrefix + templates.Hash(out)
+		m.Merge([]project.Entry{e})
+	}
+	if data, err = m.Encode(); err != nil {
+		t.Fatal(err)
+	}
+	write(t, proj.Root, project.ManifestFile, string(data))
+
+	writeShape(t, proj, body(entry("h", "docs/guides/h.md", "docs/other/notes/h.md:1-3")), "docs/other/notes/h.md")
+	extractAll(t, proj)
+	res := run(t, proj)
+	found := false
+	for _, r := range res.Readmes {
+		if r.Path == "docs/README.md" {
+			found = true
+			if r.Warning != "" || strings.Contains(r.Status, "kept") {
+				t.Fatalf("docs/README.md: status %q, warning %q", r.Status, r.Warning)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no result for docs/README.md: %+v", res.Readmes)
+	}
 }

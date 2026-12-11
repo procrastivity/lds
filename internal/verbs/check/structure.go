@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/templates"
 )
 
@@ -20,6 +22,7 @@ import (
 const (
 	codeLayoutUnknownFolder   = "layout.unknown-folder"
 	codeLayoutSkippedLayer    = "layout.skipped-layer"
+	codeLayoutUserUnsorted    = "layout.user-unsorted"
 	codeADRBadName            = "adr.bad-name"
 	codeADRDuplicateNumber    = "adr.duplicate-number"
 	codeADRNumberGap          = "adr.number-gap"
@@ -103,6 +106,7 @@ func checkStructure(r *Report, ps *pageSet, cfg *project.Config) error {
 	steps := []func(*Report, *pageSet, *project.Config) error{
 		checkLayout,
 		checkSkippedLayers,
+		checkUserUnsorted,
 		checkADRs,
 		checkAppendices,
 		checkIndexes,
@@ -118,7 +122,8 @@ func checkStructure(r *Report, ps *pageSet, cfg *project.Config) error {
 
 // checkLayout reports each folder directly under the engineering root that
 // is not a layer folder, and each page there other than README.md. The
-// maintenance/ folder is left to checkMaintenance.
+// maintenance/ folder is left to checkMaintenance. The other/ folder is
+// the fallback folder of ADR-0007, so it is a known folder.
 func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 	eng := cfg.Tracks.Engineering
 	entries, ok, err := listDir(ps.root, eng)
@@ -132,7 +137,7 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 	for _, e := range entries {
 		rel := path.Join(eng, e.name)
 		switch {
-		case e.dir && !layerDirs[rel] && e.name != maintenanceName:
+		case e.dir && !layerDirs[rel] && e.name != maintenanceName && e.name != project.OtherName:
 			r.Add(Finding{
 				Code: codeLayoutUnknownFolder, Severity: Error, Path: rel,
 				Message: fmt.Sprintf("folder %s is not a layer folder; layers: %s", rel, strings.Join(project.LayerNames, ", ")),
@@ -145,6 +150,43 @@ func checkLayout(r *Report, ps *pageSet, cfg *project.Config) error {
 		}
 	}
 	return nil
+}
+
+// checkUserUnsorted advises when the user track root holds Markdown
+// outside its type folders and other/. The survey spec and ADR-0007 give
+// "a warning", so the finding is advisory. It names lds survey as the next
+// step. A Markdown file directly in the root that the root README does not
+// link gets index.page-unlinked instead, whose message names lds survey
+// too, so that the two findings do not give opposite advice.
+func checkUserUnsorted(r *Report, ps *pageSet, cfg *project.Config) error {
+	for _, s := range scaffold.Strays(ps.root, cfg) {
+		if s.File {
+			unlinked, err := unlinkedInRoot(ps, cfg, s.Path)
+			if err != nil {
+				return err
+			}
+			if unlinked {
+				continue // the index rule reports it, with the same advice
+			}
+		}
+		r.Add(Finding{Code: codeLayoutUserUnsorted, Severity: Advisory, Path: s.Path, Message: s.Message()})
+	}
+	return nil
+}
+
+// unlinkedInRoot reports whether index.page-unlinked fires for the page
+// rel, directly in the user track root: the root README exists, and it
+// does not link the page.
+func unlinkedInRoot(ps *pageSet, cfg *project.Config, rel string) (bool, error) {
+	readme := path.Join(cfg.Tracks.User, readmeName)
+	if !slices.Contains(ps.scanned, readme) {
+		return false, nil
+	}
+	p, err := ps.get(readme)
+	if err != nil || p.parsed == nil {
+		return false, err
+	}
+	return !linkedPaths(readme, p.parsed)[rel], nil
 }
 
 // checkSkippedLayers reports the folder of a layer that the config sets to
@@ -395,16 +437,27 @@ func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 	}
 	features := featureDir(cfg)
 	for _, dir := range folders {
-		if err := checkIndex(r, ps, dir, dir == features, children[dir]); err != nil {
+		if err := checkIndex(r, ps, cfg, dir, dir == features, children[dir]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// unlinkedMessage is the message of index.page-unlinked. A page directly
+// in the user track root can also go to a type folder or other/, so the
+// message names lds survey.
+func unlinkedMessage(cfg *project.Config, dir, readme string) string {
+	msg := fmt.Sprintf("page is not linked from %s", readme)
+	if cfg.Tracks.User != "" && dir == cfg.Tracks.User {
+		msg += "; link it, or run lds survey to choose a user type folder or other/ for it"
+	}
+	return msg
+}
+
 // checkIndex applies the index rule to dir. When features is true, the
 // .feature files in dir are pages too.
-func checkIndex(r *Report, ps *pageSet, dir string, features bool, folders []string) error {
+func checkIndex(r *Report, ps *pageSet, cfg *project.Config, dir string, features bool, folders []string) error {
 	entries, ok, err := listDir(ps.root, dir)
 	if err != nil || !ok {
 		return err
@@ -445,7 +498,7 @@ func checkIndex(r *Report, ps *pageSet, dir string, features bool, folders []str
 		if !linked[page] {
 			r.Add(Finding{
 				Code: codeIndexPageUnlinked, Severity: Error, Path: page,
-				Message: fmt.Sprintf("page is not linked from %s", readme),
+				Message: unlinkedMessage(cfg, dir, readme),
 			})
 		}
 	}
