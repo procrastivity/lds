@@ -72,6 +72,21 @@ The setup mode tells the agent to edit `disposition`, `track` and `note` in
 `lds survey set <path> <disposition>`, would check the values and keep the
 file format. Decide after the evaluation runs show whether hand edits fail.
 
+## Keep the root README at shape close
+
+The setup mode sets the root README to `stay`, and the agent writes its
+layer facts into the first pages by hand. Let `shape` on the root README
+keep the file at `lds shape close`, so that the facts can move verbatim
+and the agent trims the file instead of deleting it.
+
+## Quiet the init and check findings for decided files
+
+While `.lds/survey/manifest.yaml` exists and parses, `scaffold.Strays`
+should leave out each file whose entry has a disposition. It should count
+a folder by its undecided files only. The same item covers the
+`index.page-unlinked` errors that `lds check` reports on `shape` and
+`move-other` sources while a shape route is open.
+
 ## Evaluation runs on the test projects
 
 After the setup mode exists, run a cold agent session on a copy of each

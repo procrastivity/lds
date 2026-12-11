@@ -7,37 +7,65 @@ approves them.
 
 ## Steps
 
-1. Run `lds survey`. It lists the Markdown files, suggests a kind for
-   each, and finds the files that code or config cite. It writes only
-   `.lds/survey/manifest.yaml`. It needs a git work tree.
+When `.lds/config.yaml` exists, the project is set up. Leave out the
+init choices and step 6, and follow the next step of `lds survey`.
+
+1. Run `lds survey` from the project root. Add `--untracked` for docs
+   that git does not track yet. With no `.lds/`, the survey takes the
+   current folder as the root. It lists the Markdown files, suggests a
+   kind for each, and finds the files that code or config cite. It
+   writes only `.lds/survey/manifest.yaml`. It needs a git work tree.
 2. Read each file that waits for a disposition. Read the lines that
    cite each `cited` file. Read the README and the code layout, so that
    you know what the project is.
 3. Set a disposition for each of these files in the survey state. Edit
-   `disposition`, `track` and `note`. Do not edit the other fields.
+   only `disposition`, `track` and `note`:
+   ```yaml
+   docs/handoffs/2026-11.md:
+     kind: doc
+     disposition: move-other
+     track: engineering
+   ```
    - `shape`: the file holds facts for the layers or the user types.
-   - `move-other`: the file is useful, but it holds no lasting fact to
-     sort, such as a handoff note or a journal. Set `track` to
+     For a file that also holds lines with no lasting fact, set `shape`,
+     and give those lines one entry under `other/` in the shape
+     manifest. Do not use `move-other` for it.
+   - `move-other`: the whole file is useful, but holds no lasting fact
+     to sort, such as a handoff note or a journal. Set `track` to
      `engineering` or `user`.
-   - `stay`: the file must stay where it is, such as a runtime asset
-     that code embeds.
+   - `stay`: the file must stay where it is. Set the root README to
+     `stay`. A runtime asset that code embeds also stays. A `stay` file
+     in the user track root needs a link from the track README.
    - `ignore`: the file is not documentation.
-   One file can hold both: shape its useful sections, and move the rest.
+   When the survey marks a file `changed`, check that its disposition
+   still fits. Then remove its `changed: true` line.
 4. Send the one proposal message (see below). Stop. Do not run
    `lds init` or change a doc before the user approves.
 5. When the user changes the proposal, update the survey state, and send
    the message again. Send it only for the parts that changed.
 6. After approval, commit the survey state. Then run `lds init` with the
-   approved choices. Commit the files that it writes. It warns about each
-   Markdown file in the user root that the survey already covers. Ignore
-   those warnings.
+   approved choices, and commit the files that it writes.
+   - `lds init` writes the config once and never changes it. The
+     choices must be right.
+   - It warns about Markdown files in the user root. Ignore a warning
+     only for a file that has a disposition in the survey state. A
+     folder warning counts several files.
+   - For any other file, run `lds survey` again.
 7. Run `lds survey` again. Follow its next step. For the `shape` and
-   `move-other` files, follow `lds asset guide/shape.md`: run
-   `lds shape scan` with no path, and continue to `lds shape close`.
+   `move-other` files, follow `lds asset guide/shape.md`.
+   - Run `lds shape scan` with no path.
+   - The shape route has its own stop: the user commits the shape
+     manifest.
+   - Between `lds shape extract` and `lds shape close`, do the reshape
+     commit first, even when the survey names `lds shape close`.
+   - After close, run `lds init` again. It writes a track README that
+     close deleted.
 8. Write the first pages that no source holds. Follow
-   `lds asset guide/create.md` for each page.
+   `lds asset guide/create.md`. Write the facts of the root README that
+   belong in a layer into these pages by hand. Then trim the README.
 9. Run `lds survey` and `lds check` again. Stop when the survey says
-   "nothing to do" and `lds check` has no error.
+   "nothing to do" and `lds check` has no error. Commit
+   `.lds/survey/manifest.yaml`, because each run rewrites `head`.
 
 ## The proposal message
 
@@ -47,7 +75,7 @@ enough to approve in one reply. Group files that share a disposition.
 1. **What I found**: the file count, the kinds, and one line on what
    the project is.
 2. **Proposed dispositions**: a table with the file or group, the
-   disposition, the target (a layer, a user type or the `other/` track)
+   disposition, the target (a layer, a user type or the `other/` folder of a track)
    and a short reason. The survey lists only Markdown files, so the
    table has no other file.
 3. **lds init choices**: the engineering root, the user root, and each
