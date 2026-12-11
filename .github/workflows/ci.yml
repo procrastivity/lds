@@ -56,7 +56,7 @@ jobs:
           diagnostic-endpoint: ""
           # v21 and later install Determinate Nix by default; keep upstream Nix.
           determinate: false
-      - run: nix build
+      - run: nix develop --command nix build
 
   # Build-only, not executed — no native darwin runner; cross-compilation
   # means the linux runner is sufficient.
