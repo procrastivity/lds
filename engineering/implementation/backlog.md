@@ -28,13 +28,6 @@ Make the script use the same describe arguments and fallback as the
 Makefile. Then a pre-release tag such as `v1.2.3-rc1` cannot become the
 unstable stamp. Update `scripts/publish_unstable_test.go` to match.
 
-## Build `lds survey`
-
-Build the verb that the [survey spec](../specs/survey.md) gives: the
-kinds, the survey state in `.lds/survey/manifest.yaml`, the citation
-search, the rerun report and `--fresh`. Add `refusal.not-git` and
-`refusal.survey-invalid`. The survey writes only in `.lds/survey/`.
-
 ## The `other/` folders
 
 Build [ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md):
@@ -118,3 +111,16 @@ Decide whether an alias records the table or the repository that the ID
 comes from. One test project cites the decision IDs of another
 repository in its code comments, as provenance. Wait for the evaluation
 runs before you decide.
+
+## Decide whether: embed patterns for other languages
+
+Decide whether `lds survey` finds the embed patterns of languages other
+than Go. Today the citation search finds a plain-text path and the
+`//go:embed` patterns of Go. A runtime asset that another language loads
+by a pattern has no citation.
+
+## Keep the comments of the survey state
+
+`lds survey` rewrites `.lds/survey/manifest.yaml` with a YAML encoder.
+A comment that a person writes in the file is lost on the next run.
+Keep the comments, as `lds shape scan` does for the shape manifest.
