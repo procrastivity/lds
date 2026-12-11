@@ -40,15 +40,20 @@ An `other/` folder can hold hundreds of handoff notes, and its README
 lists each one. Shorten a long index, for example with one line for each
 subfolder. The evaluation runs show how large the folders grow.
 
-## Shape from the survey, and former IDs
+## Follow a changed track in a survey entry
 
-Two changes to the [shape route](../specs/shape-route.md):
+`lds shape scan` writes the whole-file entry of a `move-other` file once.
+The user can later change the `track` of the file in the survey state.
+Then the entry keeps its old target, and the scan does not change it. Decide
+how the scan finds such an entry, for example with the `reason` that it
+writes, and updates the target or reports the difference.
 
-- `lds shape scan` with no paths reads the survey state. It scans the
-  `shape` and `move-other` files, and writes a whole-file entry into
-  `other/` for each `move-other` file.
-- The optional `aliases` field of an entry. `lds shape extract` writes
-  `engineering/reference/former-ids.md` from it.
+## Shorten a long former-ID table
+
+The former-ID table has one row for each alias. A project with many
+aliases gets the advisory finding `size.table` from `lds check` on
+`engineering/reference/former-ids.md`. Choose a way to keep the page short,
+for example one table for each source file.
 
 ## The setup mode and the skill router
 
