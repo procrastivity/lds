@@ -23,8 +23,8 @@ const Dir = project.MarkerDir + "/shape"
 // File is the shape manifest's path below the project root.
 const File = Dir + "/manifest.yaml"
 
-// Version is the only shape manifest version this build reads and writes.
-const Version = 1
+// Version is the format for new routes. Extract upgrades version 1.
+const Version = 2
 
 // MaxSourceBytes is the largest source file that the shape verbs read:
 // 1 MiB (shape plan, item C).
@@ -47,6 +47,7 @@ var Confidences = []string{ConfidenceHigh, ConfidenceMedium, ConfidenceLow}
 // Manifest is a parsed shape manifest.
 type Manifest struct {
 	Version int
+	Route   string
 	// Sources maps each source path, relative to the project root, to its
 	// recorded hash and line count.
 	Sources  map[string]Source

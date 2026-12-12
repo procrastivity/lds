@@ -151,7 +151,8 @@ func TestParse_Invalid(t *testing.T) {
 		{"duplicate top key", "version: 1\nversion: 1\nsources: {}\n", "2: duplicate key version"},
 		{"missing version", "sources: {}\n", "1: missing key version"},
 		{"missing sources", "version: 1\n", "1: missing key sources"},
-		{"version 2", "version: 2\nsources: {}\n", "1: version 2 is not supported"},
+		{"version 2 without route", "version: 2\nsources: {}\n", "1: version 2 requires a route"},
+		{"unknown version", "version: 3\nsources: {}\n", "1: version 3 is not supported"},
 		{"version a string", "version: \"1\"\nsources: {}\n", "1: version must be a whole number"},
 
 		// Sources.

@@ -91,22 +91,26 @@ refuse the changed pages. It prints "kept <page> (changed)" for each such
 page, and a warning on stderr: check that each one holds the text of its
 source before lds shape close.
 
-lds shape extract never changes the shape manifest and never deletes a
-file. Review the pages and commit them. Then reshape the pages in a
-separate commit, so the extract commit holds only copied lines.
+lds shape extract records each new page and each exact match in
+.lds/shape/extracted.yaml. It upgrades a version 1 shape manifest to
+version 2 before recording the first baseline. Commit both files with
+the pages. Then reshape the pages in a separate commit. A changed page
+that extract kept gets no new baseline.
 
 The run prints one line for each entry: "created <page> (<n> lines)" or
 "current <page>". With aliases, it prints "created <page> (<n> rows)" or
 "updated <page> (<n> rows)" for the former-ID page. Then it prints
 "created <readme>" or "updated <readme>" for each README index that it
-created or updated. When it wrote no page, it prints "` + AlreadyCurrent + `".
+created or updated. When only the evidence changed, it reports the file.
+When it wrote nothing, it prints "` + AlreadyCurrent + `".
 
 With --json, stdout is one JSON value. It holds the root, the targets
 (id, to, state: created, current or changed, sha256, lines; for a changed
 page, the sha256 and lines are those of the file), the READMEs (path,
 status: created, updated, current, kept-modified, kept-unmanaged,
 kept-base-unknown, missing or none, a warning, and the pages), and the
-status of .lds/manifest.yaml (updated or unchanged). With aliases, it also
+status of .lds/manifest.yaml (updated or unchanged). evidenceUpdated
+reports a write to .lds/shape/extracted.yaml. With aliases, it also
 holds formerIds (path, state: created, updated or current, rows). With a
 finding, stdout is the JSON value of lds shape validate.`
 }
@@ -193,6 +197,11 @@ func WriteText(w io.Writer, res *Result) error {
 			_, err = fmt.Fprintf(w, "current %s\n", t.To)
 		}
 		if err != nil {
+			return err
+		}
+	}
+	if res.EvidenceUpdated && !res.Created() {
+		if _, err := fmt.Fprintf(w, "updated %s\n", shape.EvidenceFile); err != nil {
 			return err
 		}
 	}

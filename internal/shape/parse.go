@@ -89,17 +89,22 @@ func (p parser) yamlError(err error) error {
 
 func (p parser) manifest(top *yaml.Node) (*Manifest, error) {
 	m := &Manifest{Sources: map[string]Source{}}
-	err := p.fields(top, "", []string{"version", "sources", "entries", "excluded"}, func(key string, v *yaml.Node) error {
+	err := p.fields(top, "", []string{"version", "sources", "entries", "excluded", "route"}, func(key string, v *yaml.Node) error {
 		switch key {
 		case "version":
 			n, err := p.count(v, "version")
 			if err != nil {
 				return err
 			}
-			if n != Version {
-				return p.fail(v, "version %d is not supported; this lds reads version %d", n, Version)
+			if n != 1 && n != Version {
+				return p.fail(v, "version %d is not supported; this lds reads versions 1 and %d", n, Version)
 			}
 			m.Version = n
+		case "route":
+			if v.Kind != yaml.ScalarNode || !sha256Text.MatchString(v.Value) {
+				return p.fail(v, "route must be 64 lowercase hex digits")
+			}
+			m.Route = v.Value
 		case "sources":
 			return p.sources(v, m.Sources)
 		case "entries":
@@ -125,6 +130,9 @@ func (p parser) manifest(top *yaml.Node) (*Manifest, error) {
 	}, "version", "sources")
 	if err != nil {
 		return nil, err
+	}
+	if (m.Version == Version) != (m.Route != "") {
+		return nil, p.fail(top, "version 2 requires a route and version 1 forbids it")
 	}
 	return m, nil
 }

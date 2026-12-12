@@ -42,9 +42,14 @@ refuses (refusal.shape-open) and deletes nothing when:
     validate first. A source that changed after lds shape scan is a
     finding (shape.source-stale): its changes are in no page, and a
     deleted source would lose them;
-  - a page is pending: run lds shape extract first.
-A page that is extracted or changed is correct: the reshape commit
-changes the pages.
+  - a page is pending: run lds shape extract first
+  - a page differs from the composed bytes and has no matching baseline
+    in .lds/shape/extracted.yaml
+  - the former-ID page is missing, foreign or out of date.
+An exact match needs no record. Before reshaping, run lds shape extract
+and commit its evidence with the pages. For an unverified change, save
+the edits, move the page aside, extract again and review the edits
+before you reapply them.
 
 Then lds shape close:
   1. deletes each source file. It keeps the folders, also an empty one;
@@ -54,7 +59,8 @@ Then lds shape close:
      shape extract does. A README that it cannot update stays as it is,
      with a warning on stderr;
   4. writes .lds/manifest.yaml once, when it changed;
-  5. deletes ` + shape.File + `, and removes ` + shape.Dir + `/ when
+  5. deletes the extraction evidence and ` + shape.File + `,
+     and removes ` + shape.Dir + `/ when
      it is then empty. When the folder holds other files, it stays, with
      a warning.
 When a step fails, the error names the files that it deleted.

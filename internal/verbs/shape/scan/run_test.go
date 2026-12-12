@@ -447,8 +447,9 @@ func TestRun_NoManifestNoPaths(t *testing.T) {
 	if res.Manifest != ManifestCreated || len(res.Sources) != 0 {
 		t.Fatalf("result = %+v", res)
 	}
-	if got := string(readManifest(t, proj)); got != "version: 1\nsources: {}\nentries: []\nexcluded: []\n" {
-		t.Fatalf("manifest = %q", got)
+	m, err := shape.Parse(shape.File, readManifest(t, proj))
+	if err != nil || m.Version != 2 || m.Route == "" || len(m.Sources)+len(m.Entries)+len(m.Excluded) != 0 {
+		t.Fatalf("manifest = %+v, %v", m, err)
 	}
 }
 

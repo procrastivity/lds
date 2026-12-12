@@ -63,7 +63,8 @@ step. The first of these that applies:
     shape manifest, or a move-other file has no entry yet
   - the next shape verb, when the shape manifest exists: lds shape scan
     for a source that changed, lds shape validate for a finding or a
-    missing source, lds shape extract for a page not written or a
+    missing source, recovery instructions for a changed page without
+    a baseline, lds shape extract for a page not written or a
     former-ID page that is out of date, else lds shape close
   - run lds check, when it has error findings
   - nothing to do

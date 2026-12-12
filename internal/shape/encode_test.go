@@ -12,17 +12,17 @@ func TestWithSources_New(t *testing.T) {
 		sources map[string]Source
 		want    string
 	}{
-		{"no sources", nil, "version: 1\nsources: {}\nentries: []\nexcluded: []\n"},
+		{"no sources", nil, "version: 2\nsources: {}\nroute: \"ID\"\nentries: []\nexcluded: []\n"},
 		{
 			"sorted by path",
 			map[string]Source{
 				"z.md":   {SHA256: hexA, Lines: 3},
 				"a/b.md": {SHA256: hexB, Lines: 0},
 			},
-			"version: 1\nsources:\n" +
+			"version: 2\nsources:\n" +
 				"  a/b.md: {sha256: \"" + hexB + "\", lines: 0}\n" +
 				"  z.md: {sha256: \"" + hexA + "\", lines: 3}\n" +
-				"entries: []\nexcluded: []\n",
+				"route: \"ID\"\nentries: []\nexcluded: []\n",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -30,7 +30,11 @@ func TestWithSources_New(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(got) != tt.want {
+			m, err := Parse(File, got)
+			if err != nil || m.Route == "" {
+				t.Fatalf("new route: %v, %s", err, got)
+			}
+			if strings.Replace(string(got), m.Route, "ID", 1) != tt.want {
 				t.Fatalf("WithSources =\n%s\nwant\n%s", got, tt.want)
 			}
 		})

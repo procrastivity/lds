@@ -65,7 +65,7 @@ byte. The message names the file and the reason. A refusal writes
 nothing: lds shape scan reads every source before it writes.
 
 When the manifest does not exist, lds shape scan creates it, with
-version, sources, and empty entries and excluded lists. Otherwise it
+version 2, a route ID, sources, and empty entries and excluded lists. Otherwise it
 changes only the sources. The entries, the exclusions and their comments
 stay, but the YAML layout can change. When no source changed, it does
 not write the manifest.

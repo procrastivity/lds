@@ -4,8 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
@@ -90,7 +93,8 @@ type Result struct {
 	// Readmes are in the order of their first new page.
 	Readmes []Readme `json:"readmes"`
 	// Manifest is ManifestUpdated or ManifestUnchanged.
-	Manifest string `json:"manifest"`
+	Manifest        string `json:"manifest"`
+	EvidenceUpdated bool   `json:"evidenceUpdated"`
 	// FormerIDs is the former-ID page, or nil when no entry has an alias.
 	FormerIDs *FormerIDsPage `json:"formerIds,omitempty"`
 }
@@ -109,10 +113,9 @@ func (r *Result) Created() bool {
 	return slices.ContainsFunc(r.Targets, func(t Target) bool { return t.State == StateCreated })
 }
 
-// Wrote reports whether the run created a page, or wrote the former-ID
-// page.
+// Wrote reports whether the run wrote pages or evidence.
 func (r *Result) Wrote() bool {
-	return r.Created() || (r.FormerIDs != nil && r.FormerIDs.State != StateCurrent)
+	return r.EvidenceUpdated || r.Created() || (r.FormerIDs != nil && r.FormerIDs.State != StateCurrent)
 }
 
 // Run reads the shape manifest of proj, analyzes it as lds shape validate
@@ -132,10 +135,10 @@ func Run(proj *project.Project) (*validate.Report, *Result, error) {
 }
 
 // Extract writes the page of each pending target in report, an analysis
-// of proj with no finding (shape plan, item E). It refuses, before it
-// writes anything, when a target exists with other bytes. It creates each
-// pending page with the composed bytes, in manifest order, and leaves
-// each extracted page as it is. Then it rebuilds the README index of each
+// of proj with no finding (shape plan, item E). Only former-ID repairs
+// may proceed with differing targets. It creates each pending page with
+// the composed bytes, then records the created and verified baselines.
+// Then it rebuilds the README index of each
 // folder that got a page (scaffold.UpdateIndex), and writes
 // .lds/manifest.yaml once with the READMEs' new entries. The pages get no
 // manifest entry: no template renders them. A README that it cannot
@@ -182,18 +185,18 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 	if fid := report.FormerIDs; fid != nil {
 		res.FormerIDs = &FormerIDsPage{Path: fid.Path, State: fidState, Rows: fid.Rows}
 	}
-	if len(pending) == 0 && (fidState == "" || fidState == StateCurrent) {
-		for _, t := range report.Targets {
-			res.Targets = append(res.Targets, target(t, StateCurrent))
+	w := &scaffold.Writer{Root: root, Verb: verb}
+	pages := len(pending) > 0 || fidState == StateCreated || fidState == StateUpdated
+	if pages {
+		w.Manifest, w.ManifestPresent, err = scaffold.LoadManifest(root, verb)
+		if err != nil {
+			return nil, err
 		}
-		return res, nil
 	}
-
-	manifest, present, err := scaffold.LoadManifest(root, verb)
+	evidence, err := planEvidence(root, report)
 	if err != nil {
 		return nil, err
 	}
-	w := &scaffold.Writer{Root: root, Verb: verb, Manifest: manifest, ManifestPresent: present}
 	for _, t := range report.Targets {
 		if t.State == validate.StateChanged {
 			kept, err := keptTarget(root, t)
@@ -216,6 +219,17 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 			return nil, w.Fail(err)
 		}
 		res.Targets = append(res.Targets, target(t, StateCreated))
+	}
+	// Publish only after every planned creation succeeded. An interrupted
+	// run can verify the exact pages on the next run.
+	if evidence != nil {
+		if err := root.ReplaceAtomic(shape.EvidenceFile, evidence); err != nil {
+			return nil, w.Fail(scaffold.WriteError(verb, shape.EvidenceFile, err))
+		}
+		res.EvidenceUpdated = true
+	}
+	if !pages {
+		return res, nil
 	}
 
 	// The former-ID page is a plain page: it is created once and written
@@ -251,7 +265,41 @@ func Extract(proj *project.Project, report *validate.Report) (*Result, error) {
 	return res, nil
 }
 
-// target is the Result's Target for t, in state.
+// planEvidence upgrades legacy state and prepares the records to publish
+// after creation. Kept pages can only retain an existing matching baseline.
+func planEvidence(root *safefs.Root, report *validate.Report) ([]byte, error) {
+	ev := report.Evidence
+	ev.Targets = make(map[string]shape.Baseline)
+	for _, t := range report.Targets {
+		switch {
+		case t.State == validate.StatePending:
+			ev.Targets[t.To] = shape.Baseline{Mapping: t.Mapping, SHA256: shape.Hash(t.Data), Origin: "created"}
+		case t.Baseline != "":
+			ev.Targets[t.To] = report.Evidence.Targets[t.To]
+		case t.State == validate.StateExtracted:
+			ev.Targets[t.To] = shape.Baseline{Mapping: t.Mapping, SHA256: shape.Hash(t.Data), Origin: "verified"}
+		}
+	}
+	if maps.Equal(ev.Targets, report.Evidence.Targets) {
+		return nil, nil
+	}
+	if ev.Route == "" {
+		route, err := shape.Upgrade(root, verb)
+		if err != nil {
+			return nil, err
+		}
+		ev.Route = route
+	}
+	data, err := yaml.Marshal(ev)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > scaffold.MaxStateBytes {
+		return nil, fmt.Errorf("%s: %s exceeds the state size limit", verb, shape.EvidenceFile)
+	}
+	return data, nil
+}
+
 func target(t validate.Target, state string) Target {
 	return Target{ID: t.ID, To: t.To, State: state, SHA256: templates.Hash(t.Data), Lines: t.Lines}
 }

@@ -104,6 +104,9 @@ func TestShapeNext(t *testing.T) {
 			writeAt(t, p.Root, map[string]string{shape.File: "version: 1\nsources: {}\nentries: []\nexcluded: []\n"})
 		}, StepShapeNext, "lds shape validate"},
 		{"a page not written", oneEntry, nil, StepShapeNext, "lds shape extract"},
+		{"unverified change", oneEntry, func(t *testing.T, p *project.Project) {
+			writeAt(t, p.Root, map[string]string{"engineering/specs/one.md": "Unrelated\n"})
+		}, StepShapeNext, "no matching extraction baseline for engineering/specs/one.md"},
 		{"each page written", oneEntry, extractFirst, StepShapeNext, "lds shape close"},
 		{"pages reshaped", oneEntry, func(t *testing.T, p *project.Project) {
 			extractFirst(t, p)
