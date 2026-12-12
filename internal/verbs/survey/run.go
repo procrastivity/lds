@@ -235,11 +235,12 @@ func Run(opts Options) (*Result, error) {
 			delete(bases, p)
 		}
 	}
-	// A folder that holds a tracked file that is not Markdown, at any depth,
-	// is not a docs folder: no folder mention cites the files below it.
+	// A folder that holds a listed file that is not Markdown, at any depth,
+	// is not a docs folder: no folder mention cites the files below it. An
+	// image or a placeholder does not count.
 	mixed := map[string]bool{}
-	for _, p := range tracked {
-		if !isMarkdown(p) {
+	for _, p := range listed {
+		if !isMarkdown(p) && !neutralFile(p) {
 			for d := path.Dir(p); d != "."; d = path.Dir(d) {
 				mixed[d] = true
 			}
@@ -311,11 +312,7 @@ func Run(opts Options) (*Result, error) {
 			res.Kinds[it.Kind]++
 			continue
 		}
-		it.CitedBy = citedBy(cites[p])
-		if len(it.CitedBy) > MaxCitedBy {
-			it.CitedMore = len(it.CitedBy) - MaxCitedBy
-			it.CitedBy = it.CitedBy[:MaxCitedBy]
-		}
+		it.CitedBy, it.CitedMore = citedBy(cites[p], MaxCitedBy)
 		it.Kind = survey.Classify(p, survey.Facts{
 			Cited:         len(it.CitedBy) > 0 || it.CitedMore > 0,
 			LDSPage:       hasConfig && isLDSPage(cfg, p),
@@ -621,6 +618,17 @@ func inDotFolder(p string) bool {
 		}
 	}
 	return false
+}
+
+// neutralFile reports whether p is an image or a placeholder. Such a file
+// does not stop a folder from being a docs folder.
+func neutralFile(p string) bool {
+	switch strings.ToLower(path.Ext(p)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp":
+		return true
+	}
+	base := path.Base(p)
+	return base == ".gitkeep" || base == ".keep"
 }
 
 // isTestFile reports whether p is a test file or a fixture, by its name

@@ -100,8 +100,8 @@ A base name counts only when it is distinctive:
   `license`, `notes`, `todo`, `history`, `authors` or `security`.
 
 A test file cites neither by base name nor by folder. A folder counts only
-when it is a docs folder, with no tracked file that is not Markdown below
-it. A folder with one segment counts only with the `/` after it. The
+when it is a docs folder, with no listed file that is not Markdown below
+it. An image and a `.gitkeep` or `.keep` placeholder do not count. A folder with one segment counts only with the `/` after it. The
 [survey spec](../specs/survey.md#citations) gives the rules.
 
 #### The survey state

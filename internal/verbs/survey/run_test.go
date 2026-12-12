@@ -511,3 +511,27 @@ func TestRun_LargeTreeKeepsTheStateSmall(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRun_ImagesAndPlaceholdersDoNotMakeAFolderMixed(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"docs/guides/a.md":         "a\n",
+		"docs/guides/img/shot.PNG": "x\n",
+		"keep/b.md":                "b\n",
+		"keep/.gitkeep":            "",
+		"untr/c.md":                "c\n",
+		"src/app.go":               "// docs/guides/ and keep/ and untr/\n",
+	})
+	put(t, dir, nil)
+	if err := os.WriteFile(filepath.Join(dir, "untr", "code.go"), []byte("package x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(Options{Cwd: dir, Untracked: true}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	for p, want := range map[string]bool{"docs/guides/a.md": true, "keep/b.md": true, "untr/c.md": false} {
+		if got := len(st.Files[p].CitedBy) > 0; got != want {
+			t.Errorf("%s: cited_by %v, want cited %v", p, st.Files[p].CitedBy, want)
+		}
+	}
+}

@@ -2,9 +2,9 @@ package surveyverb
 
 import (
 	"bytes"
-	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/procrastivity/lds/internal/pathtext"
@@ -337,28 +337,25 @@ func embeds(pattern, rel string) bool {
 	return false
 }
 
-// citedBy formats the citations of one file as sorted "path:line" text.
-func citedBy(by map[string][]int) []string {
-	var out []string
+// citedBy formats the citations of one file as "path:line" text, sorted
+// by path and then by line number. It returns the first limit entries and
+// the number of the others.
+func citedBy(by map[string][]int, limit int) (out []string, more int) {
+	files := make([]string, 0, len(by))
+	total := 0
 	for file, lines := range by {
+		files = append(files, file)
+		total += len(lines)
+	}
+	slices.Sort(files)
+	for _, file := range files {
+		lines := slices.Clone(by[file])
+		slices.Sort(lines)
 		for _, l := range lines {
-			out = append(out, fmt.Sprintf("%s:%d", file, l))
+			if len(out) < limit {
+				out = append(out, file+":"+strconv.Itoa(l))
+			}
 		}
 	}
-	slices.SortFunc(out, func(a, b string) int {
-		fa, la := splitCite(a)
-		fb, lb := splitCite(b)
-		if c := strings.Compare(fa, fb); c != 0 {
-			return c
-		}
-		return la - lb
-	})
-	return out
-}
-
-func splitCite(s string) (string, int) {
-	i := strings.LastIndexByte(s, ':')
-	n := 0
-	fmt.Sscanf(s[i+1:], "%d", &n) //nolint:errcheck // the text is ours
-	return s[:i], n
+	return out, total - len(out)
 }

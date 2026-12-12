@@ -100,9 +100,12 @@ A file cites a Markdown file in one of three ways:
   name as a doc. A test file still cites a full path.
 - It names a folder path, such as `docs/guides/` or `docs/guides/**`.
   The folder cites each Markdown file below it. These rules apply:
-  - Only a docs folder counts: no tracked file that is not Markdown is
-    in it, at any depth. A folder with code in it is never cited as a
-    whole.
+  - Only a docs folder counts: no listed file that is not Markdown is
+    in it, at any depth. The listed files are the ones that the run
+    surveys, so `--untracked` adds the untracked files. An image (`png`,
+    `jpg`, `jpeg`, `gif`, `svg`, `webp`, in any case) and a placeholder
+    (`.gitkeep`, `.keep`) do not count. A folder with code in it gets no
+    folder citation as a whole.
   - A folder with one segment counts only with the `/` after it, as in
     `docs/`.
   - A `/` that a name follows is a file path. A `/` that a single `*`
