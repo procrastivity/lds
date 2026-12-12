@@ -21,18 +21,6 @@ accepts the page-write boundary extension for saved-state restore.
 Recovery formats and scope coordination need review before destructive
 cleanup. No automatic deletion is authorized.
 
-## Unstable version stamp
-
-`contrib/publish-unstable` computes its stamp with
-`git describe --tags --match 'v[0-9]*' --always`. Its comment says that
-this stamp uses the same tag namespace as the Makefile's `VERSION`. The
-Makefile now uses the strict match and the `--exclude` pair, and it falls
-back to `dev` when no release tag exists.
-
-Make the script use the same describe arguments and fallback as the
-Makefile. Then a pre-release tag such as `v1.2.3-rc1` cannot become the
-unstable stamp. Update `scripts/publish_unstable_test.go` to match.
-
 ## Check the other/ index and links
 
 `lds check` does not report an `other/` folder that has pages and no
