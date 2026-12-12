@@ -37,6 +37,8 @@ const (
 	// sentence that starts with a space, so the template puts the variable
 	// at the end of a line of prose, after a period.
 	VarOther = "other"
+	// VarStay lists survey stay files directly in the user track root.
+	VarStay = "stay"
 )
 
 // UserFolders maps each user-track folder to its index variable in the
@@ -90,13 +92,13 @@ func OtherSentence(pages bool) string {
 
 // UserReadme returns the README template of the user track root. It takes
 // one index variable for each user-track folder (UserFolders),
-// VarEngineering and VarOther.
+// VarEngineering, VarOther and VarStay.
 func UserReadme() Readme {
 	vars := make([]string, 0, len(UserFolders)+1)
 	for _, f := range UserFolders {
 		vars = append(vars, f.Var)
 	}
-	vars = append(vars, VarEngineering, VarOther)
+	vars = append(vars, VarEngineering, VarOther, VarStay)
 	slices.Sort(vars)
 	return Readme{Asset: "templates/readme-user.md", Vars: vars}
 }

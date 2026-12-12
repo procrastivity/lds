@@ -117,7 +117,7 @@ func TestPages_Exts(t *testing.T) {
 		{[]string{".md"}, "- [A](p/a.md)"},
 		{[]string{".feature", ".md"}, "- [A](p/a.md)\n- [B](p/b.feature)"},
 	} {
-		entries, err := Pages(r, "", "p", tt.exts)
+		entries, err := Pages(r, "", "p", tt.exts, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

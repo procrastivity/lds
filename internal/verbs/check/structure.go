@@ -15,6 +15,7 @@ import (
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/scaffold"
+	"github.com/procrastivity/lds/internal/survey"
 	"github.com/procrastivity/lds/internal/templates"
 )
 
@@ -522,7 +523,12 @@ func checkIndex(r *Report, ps *pageSet, cfg *project.Config, dir string, feature
 		return nil
 	}
 	linked := linkedPaths(readme, p.parsed)
+	decisions := survey.Decisions(ps.root, cfg.Tracks.User != "")
 	for _, page := range pages {
+		switch decisions[page].Disposition {
+		case survey.DispShape, survey.DispMoveOther:
+			continue // a source awaiting shaping is not a finished page
+		}
 		if !linked[page] {
 			r.Add(Finding{
 				Code: codeIndexPageUnlinked, Severity: Error, Path: page,

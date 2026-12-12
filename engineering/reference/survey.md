@@ -36,6 +36,17 @@ Survey the Markdown files of a project. The first run writes
 state, keeps each disposition, and prints the next step. The survey
 writes only in `.lds/survey/`.
 
+`init` and `check` do not repeat the user-unsorted warning for files with
+dispositions in valid survey state. Folder counts include undecided files
+only. `check` also omits unlinked-page findings for `shape` and `move-other`
+sources. Invalid state leaves the ordinary findings in effect.
+
+New user track READMEs link `stay` files directly in that track root.
+Existing READMEs keep their templates and hand edits. Use
+`lds template update <user root>/README.md` to add or refresh generated
+links. A template override needs the `stay` variable. The update refuses
+hand edits without `--force`.
+
 The root must be in a git work tree. The survey lists the files with
 `git ls-files`. It skips a symbolic link and writes a warning.
 

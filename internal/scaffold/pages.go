@@ -28,8 +28,9 @@ const ReadmeName = "README.md"
 // README to link. The extension match ignores case. Each File is prefix
 // joined with the file name. A folder that does not exist, or that is a
 // symlink, has no pages; symlinks in the folder are not listed. A .feature
-// file is titled by FeatureTitle, any other page by PageTitle.
-func Pages(root *safefs.Root, dir, prefix string, exts []string) ([]templates.Entry, error) {
+// file is titled by FeatureTitle, any other page by PageTitle. When
+// include is set, it selects paths from the README before titles are read.
+func Pages(root *safefs.Root, dir, prefix string, exts []string, include func(string) bool) ([]templates.Entry, error) {
 	des, err := root.ReadDir(dir)
 	switch {
 	case IsNotExist(err), errors.Is(err, safefs.ErrSymlink):
@@ -44,6 +45,10 @@ func Pages(root *safefs.Root, dir, prefix string, exts []string) ([]templates.En
 		if strings.HasPrefix(name, ".") || name == ReadmeName || !de.Type().IsRegular() || !slices.Contains(exts, ext) {
 			continue
 		}
+		file := path.Join(prefix, name)
+		if include != nil && !include(file) {
+			continue
+		}
 		title := PageTitle
 		if ext == featureExt {
 			title = FeatureTitle
@@ -52,7 +57,7 @@ func Pages(root *safefs.Root, dir, prefix string, exts []string) ([]templates.En
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, templates.Entry{File: path.Join(prefix, name), Title: t})
+		out = append(out, templates.Entry{File: file, Title: t})
 	}
 	return out, nil
 }

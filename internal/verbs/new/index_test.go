@@ -237,6 +237,7 @@ func TestRun_IndexRetiredTemplate(t *testing.T) {
 	e := entry(t, loadManifest(t, proj.Root), "docs/README.md")
 	delete(e.Vars, templates.VarEngineering)
 	delete(e.Vars, templates.VarOther)
+	delete(e.Vars, templates.VarStay)
 	out, err := templates.Render(old, e.Vars)
 	if err != nil {
 		t.Fatal(err)

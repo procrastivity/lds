@@ -7,6 +7,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/survey"
 	"github.com/procrastivity/lds/internal/templates"
 )
 
@@ -25,9 +26,11 @@ type Folder struct {
 	// Each entry's file is its path below Dir. The other/ folders use it,
 	// because a moved file keeps its path.
 	Tree bool
+	// Include selects direct pages before reading their titles.
+	Include func(file string) bool
 	// Section, when set, replaces the index with a value that it builds
-	// from whether the folder has pages.
-	Section func(pages bool) string
+	// from the selected entries.
+	Section func(entries []templates.Entry) string
 }
 
 // Holds reports whether a page in the folder dir belongs to f.
@@ -37,16 +40,18 @@ func (f Folder) Holds(dir string) bool {
 
 // Index builds the folder's index value from the pages in it.
 func (f Folder) Index(root *safefs.Root) (string, error) {
-	pages := Pages
+	var entries []templates.Entry
+	var err error
 	if f.Tree {
-		pages = PagesTree
+		entries, err = PagesTree(root, f.Dir, f.Prefix, f.Exts)
+	} else {
+		entries, err = Pages(root, f.Dir, f.Prefix, f.Exts, f.Include)
 	}
-	entries, err := pages(root, f.Dir, f.Prefix, f.Exts)
 	if err != nil {
 		return "", err
 	}
 	if f.Section != nil {
-		return f.Section(len(entries) > 0), nil
+		return f.Section(entries), nil
 	}
 	if f.Prefix != "" && len(entries) > 0 {
 		entries = append(entries, templates.Entry{File: f.Prefix + "/", Title: "All pages"})
@@ -120,6 +125,19 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 		}
 		userOther := otherFolder(user, templates.VarOther, templates.OtherSentence)
 		folders = append(folders, userOther)
+		decisions := survey.Decisions(root, true)
+		folders = append(folders, Folder{
+			Dir: user, Var: templates.VarStay, Exts: []string{".md"},
+			Include: func(file string) bool {
+				return decisions[path.Join(user, file)].Disposition == survey.DispStay
+			},
+			Section: func(entries []templates.Entry) string {
+				if len(entries) == 0 {
+					return ""
+				}
+				return "## Files kept in place\n\n" + templates.Index(entries)
+			},
+		})
 		if r, ok := otherReadme(root, userOther); ok {
 			out = append(out, r)
 		}
@@ -142,7 +160,8 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 func otherFolder(trackRoot, variable string, section func(pages bool) string) Folder {
 	return Folder{
 		Dir: path.Join(trackRoot, project.OtherName), Prefix: project.OtherName, Var: variable,
-		Exts: []string{".md"}, Tree: true, Section: section,
+		Exts: []string{".md"}, Tree: true,
+		Section: func(entries []templates.Entry) string { return section(len(entries) > 0) },
 	}
 }
 

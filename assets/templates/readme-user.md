@@ -34,5 +34,7 @@ the design.
 
 {{explanation}}
 
+{{stay}}
+
 To contribute to this project, read the
 [engineering documentation]({{engineering}}).{{other}}
