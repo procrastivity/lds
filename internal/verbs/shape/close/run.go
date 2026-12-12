@@ -83,12 +83,12 @@ func Run(proj *project.Project) (*validate.Report, *Result, error) {
 
 // Close deletes the sources of the shape manifest and the shape workspace
 // (shape plan, item F). report is the analysis of proj. Close refuses,
-// before it deletes anything, when report has an error finding or a
-// pending target. Then it deletes each source, and removes the source's
+// before it deletes anything, on findings, missing pages, unverified
+// changes or stale former IDs. Then it deletes each source and its
 // .lds/manifest.yaml entry when it has one. It rebuilds the README index
 // of each folder that lost a page (scaffold.UpdateIndexes), and writes
-// .lds/manifest.yaml once when it changed. Then it deletes the shape
-// manifest, and removes .lds/shape/ when it is empty. Last, it lists the
+// .lds/manifest.yaml once when it changed. Then it deletes the evidence
+// and shape manifest and removes .lds/shape/ when empty. Last, it lists the
 // links of the tracks' pages to a deleted source. When a step fails, the
 // error names the files that Close deleted.
 func Close(proj *project.Project, report *validate.Report) (*Result, error) {
@@ -141,6 +141,11 @@ func Close(proj *project.Project, report *validate.Report) (*Result, error) {
 		return nil, w.Fail(err)
 	}
 
+	if report.Evidence.Targets != nil {
+		if err := w.Remove(shape.EvidenceFile); err != nil {
+			return nil, w.Fail(err)
+		}
+	}
 	if err := w.Remove(shape.File); err != nil {
 		return nil, w.Fail(err)
 	}
@@ -165,8 +170,7 @@ func Close(proj *project.Project, report *validate.Report) (*Result, error) {
 	return res, nil
 }
 
-// refusal is the CodeShapeOpen refusal when report has an error finding
-// or a pending target, else nil.
+// refusal checks all sources, targets and former IDs before any deletion.
 func refusal(report *validate.Report) error {
 	if n := report.Errors(); n > 0 {
 		msg := fmt.Sprintf("%d error finding(s) reported; see above; lds shape close deletes nothing while the shape manifest has a finding", n)
@@ -177,10 +181,13 @@ func refusal(report *validate.Report) error {
 			}
 		}
 		if len(stale) > 0 {
-			msg += fmt.Sprintf("; %s changed after lds shape scan, and deleting it would lose its changes: move the changes into the pages, then run lds shape scan and lds shape validate",
+			msg += fmt.Sprintf("; %s changed after lds shape scan, and deleting it would lose its changes: save any page edits, then run lds shape scan and lds shape validate. Verify the new extraction before reshaping",
 				strings.Join(stale, ", "))
 		}
 		return ldserr.New(CodeShapeOpen, msg)
+	}
+	if problem := report.BaselineProblem(); problem != "" {
+		return ldserr.New(CodeShapeOpen, problem)
 	}
 	var pending []string
 	for _, t := range report.Targets {

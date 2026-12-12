@@ -451,12 +451,15 @@ func TestRun_NoIndex(t *testing.T) {
 	}
 }
 
-func TestRun_ShapeManifestKept(t *testing.T) {
+func TestRun_UpgradeKeepsReviewedMapping(t *testing.T) {
 	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
-	before := read(t, proj.Root, shape.File)
+	before := "# reviewed\n" + read(t, proj.Root, shape.File)
+	write(t, proj.Root, shape.File, before)
 	run(t, proj)
-	if read(t, proj.Root, shape.File) != before || read(t, proj.Root, "notes.md") != twoSource {
-		t.Fatal("extract changed the shape manifest or a source")
+	after := read(t, proj.Root, shape.File)
+	m, err := shape.Parse(shape.File, []byte(after))
+	if err != nil || m.Version != 2 || m.Route == "" || !strings.HasPrefix(after, strings.Replace(before, "version: 1", "version: 2", 1)) || read(t, proj.Root, "notes.md") != twoSource {
+		t.Fatalf("upgrade: %v\n%s", err, after)
 	}
 }
 

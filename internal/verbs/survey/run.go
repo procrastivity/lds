@@ -449,8 +449,7 @@ func (r *Result) nextStep(root string, sroot *safefs.Root, cfg *project.Config, 
 //     is a finding), or has no entry
 //   - lds shape extract, when a page is not written yet, or the
 //     former-ID page differs from the aliases
-//   - lds shape close, when each page exists. A page that a person
-//     reshaped counts as written.
+//   - lds shape close, when each page matches or has a recorded baseline.
 func (r *Result) shapeNext(root string, sroot *safefs.Root, cfg *project.Config, sm *shape.Manifest) error {
 	rep, err := validate.Analyze(&project.Project{Root: root, Config: cfg}, sroot, sm)
 	if err != nil {
@@ -468,13 +467,15 @@ func (r *Result) shapeNext(root string, sroot *safefs.Root, cfg *project.Config,
 			return nil
 		}
 	}
-	switch {
+	switch problem := rep.BaselineProblem(); {
 	case rep.FormerIDs != nil && rep.FormerIDs.State == validate.FormerIDsForeign && rep.Errors() == 0:
 		r.Next = Next{StepShapeNext, fmt.Sprintf("%s is not the page that lds shape extract writes: move it, or remove the aliases from the shape manifest", rep.FormerIDs.Path)}
 	case rep.Errors() > 0:
 		r.Next = Next{StepShapeNext, fmt.Sprintf("run lds shape validate, and fix the findings (%d)", rep.Errors())}
 	case len(rep.Targets) == 0:
 		r.Next = Next{StepShapeNext, "run lds shape validate"}
+	case problem != "":
+		r.Next = Next{StepShapeNext, problem}
 	case pending > 0 || (rep.FormerIDs != nil && rep.FormerIDs.State != validate.FormerIDsCurrent):
 		r.Next = Next{StepShapeNext, "run lds shape extract"}
 	default:

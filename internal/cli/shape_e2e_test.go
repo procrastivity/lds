@@ -548,8 +548,19 @@ func TestShapeClose_JSON(t *testing.T) {
     to: engineering/specs/use-go.md
     confidence: high
     reason: a test`, "excluded: []")
+	const page = "engineering/specs/use-go.md"
+	initWrite(t, root, page, "# Notes\nUse No.\n")
+	blocked := runFrom(t, root, env, "shape", "close", "--json")
+	if blocked.exitCode != 3 || blocked.stdout != "" || parseErrorEnvelope(t, blocked.stderr).Error.Code != "refusal.shape-open" || !strings.Contains(blocked.stderr, page) {
+		t.Fatalf("collision: %+v", blocked)
+	}
+	initWrite(t, root, page, "# Notes\nUse Go.\n")
 	if r := runFrom(t, root, env, "shape", "extract"); r.exitCode != 0 {
 		t.Fatalf("extract: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	initWrite(t, root, page, "# Notes\n\nUse Go.\n")
+	if r := runFrom(t, root, env, "shape", "validate", "--json"); r.exitCode != 0 || !strings.Contains(r.stdout, `"baseline":"verified"`) {
+		t.Fatalf("verify: %+v", r)
 	}
 
 	// A source edited after scan: the validate output, exit 3.

@@ -30,6 +30,17 @@ func TestRun_WriteFails(t *testing.T) {
 	if read(t, proj.Root, "engineering/specs/spec.md") != "# Spec\nText.\n" {
 		t.Fatal("the first page is not as composed")
 	}
+	if _, err := os.Stat(filepath.Join(proj.Root, ".lds/shape/extracted.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("partial run published evidence: %v", err)
+	}
+	if err := os.Chmod(dec, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, proj)
+	report, _, err := Run(proj)
+	if err != nil || report.Targets[0].Baseline != "verified" || report.Targets[1].Baseline != "created" {
+		t.Fatalf("recovery: %+v, %v", report, err)
+	}
 }
 
 // TestRun_ManifestWriteFails checks a manifest write that fails after the

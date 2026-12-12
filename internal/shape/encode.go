@@ -2,6 +2,8 @@ package shape
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -10,6 +12,16 @@ import (
 
 	"gopkg.in/yaml.v3"
 )
+
+func addRoute(top *yaml.Node) (string, error) {
+	var id [32]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return "", fmt.Errorf("generating the shape route: %w", err)
+	}
+	route := hex.EncodeToString(id[:])
+	pair(top, "route", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.DoubleQuotedStyle, Value: route})
+	return route, nil
+}
 
 // WithSources returns the manifest data with its sources replaced by
 // sources. data is the manifest's current bytes, or nil when there is no
@@ -29,6 +41,9 @@ func WithSources(data []byte, sources map[string]Source) ([]byte, error) {
 		top := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 		pair(top, "version", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(Version)})
 		pair(top, "sources", node)
+		if _, err := addRoute(top); err != nil {
+			return nil, err
+		}
 		pair(top, "entries", &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle})
 		pair(top, "excluded", &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle})
 		doc = &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{top}}
@@ -45,16 +60,10 @@ func WithSources(data []byte, sources map[string]Source) ([]byte, error) {
 		setSources(top, node)
 	}
 
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(doc); err != nil {
-		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
+	out, err := encodeManifest(doc)
+	if err != nil {
+		return nil, err
 	}
-	if err := enc.Close(); err != nil {
-		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
-	}
-	out := buf.Bytes()
 
 	back, err := Parse(File, out)
 	if err != nil {
@@ -66,6 +75,19 @@ func WithSources(data []byte, sources map[string]Source) ([]byte, error) {
 		return nil, errors.New("the encoded shape manifest does not read back with its sources")
 	}
 	return out, nil
+}
+
+func encodeManifest(doc *yaml.Node) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(doc); err != nil {
+		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
+	}
+	if err := enc.Close(); err != nil {
+		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
+	}
+	return buf.Bytes(), nil
 }
 
 // sourcesNode builds the sources mapping, sorted by path.
@@ -146,16 +168,10 @@ func WithEntries(data []byte, entries []Entry) ([]byte, error) {
 		list.Content = append(list.Content, entryNode(e))
 	}
 
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(doc); err != nil {
-		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
+	out, err := encodeManifest(doc)
+	if err != nil {
+		return nil, err
 	}
-	if err := enc.Close(); err != nil {
-		return nil, fmt.Errorf("encoding the shape manifest: %w", err)
-	}
-	out := buf.Bytes()
 	back, err := Parse(File, out)
 	if err != nil {
 		return nil, fmt.Errorf("the encoded shape manifest does not parse: %w", err)

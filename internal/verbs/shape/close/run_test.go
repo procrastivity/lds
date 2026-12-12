@@ -21,6 +21,7 @@ import (
 	initverb "github.com/procrastivity/lds/internal/verbs/init"
 	newverb "github.com/procrastivity/lds/internal/verbs/new"
 	"github.com/procrastivity/lds/internal/verbs/shape/extract"
+	"github.com/procrastivity/lds/internal/verbs/shape/scan"
 	"github.com/procrastivity/lds/internal/verbs/shape/validate"
 )
 
@@ -301,6 +302,118 @@ func TestRun_Closes(t *testing.T) {
 	}
 }
 
+func TestRun_UnverifiedTarget(t *testing.T) {
+	const page = "engineering/specs/spec.md"
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	write(t, proj.Root, page, "# Unrelated page\nKeep me.\n")
+	write(t, proj.Root, "engineering/decisions/0001-use-go.md", "# Decision\nUse Go.\n")
+	refused(t, proj, page)
+	if _, _, err := extract.Run(proj); codeOf(err) != extract.CodeTargetExists {
+		t.Fatalf("extract = %v", err)
+	}
+	refused(t, proj, page)
+
+	write(t, proj.Root, page, "# Spec\nText.\n")
+	_, result, err := extract.Run(proj)
+	if err != nil || result.Created() || !result.EvidenceUpdated {
+		t.Fatalf("verification = %+v, %v", result, err)
+	}
+	before := tree(t, proj.Root)
+	extractAll(t, proj)
+	if !maps.Equal(before, tree(t, proj.Root)) {
+		t.Fatal("repeat verification changed files")
+	}
+	write(t, proj.Root, page, "# Spec\n\nText.\n")
+	report, err := validate.Run(proj)
+	if err != nil || report.Targets[0].Baseline != "verified" {
+		t.Fatalf("verified baseline = %+v, %v", report, err)
+	}
+	run(t, proj)
+}
+
+func TestRun_LegacyExactNeedsNoEvidence(t *testing.T) {
+	const page = "engineering/specs/spec.md"
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, body(entry("spec", page, "notes.md:1-5")))
+	write(t, proj.Root, page, twoSource)
+	run(t, proj)
+	if exists(t, proj.Root, "notes.md") || exists(t, proj.Root, shape.Dir) {
+		t.Fatal("exact legacy route did not close")
+	}
+}
+
+func TestRun_EqualTextDifferentMapping(t *testing.T) {
+	const page = "engineering/specs/spec.md"
+	proj := newProject(t, map[string]string{"a.md": "Same\n", "b.md": "Same\n"}, body(
+		entry("spec", page, "a.md:1", "b.md:1")))
+	extractAll(t, proj)
+	write(t, proj.Root, page, "# Reshape\nSame\n\nSame\n")
+	m := read(t, proj.Root, shape.File)
+	write(t, proj.Root, shape.File, strings.NewReplacer("file: a.md", "file: b.md", "file: b.md", "file: a.md").Replace(m))
+	refused(t, proj, page)
+	write(t, proj.Root, shape.File, strings.Replace(m, "reason: a test", "reason: reviewed", 1))
+	run(t, proj)
+}
+
+func TestRun_RescanInvalidatesReshape(t *testing.T) {
+	const page = "engineering/specs/spec.md"
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	extractAll(t, proj)
+	write(t, proj.Root, page, "# Spec\n\nText.\n")
+	// Only the other page's range changed. The composed spec is identical,
+	// but the source snapshot that its reshape used is no longer current.
+	write(t, proj.Root, "notes.md", strings.Replace(twoSource, "Go", "Rust", 1))
+	write(t, proj.Root, "engineering/decisions/0001-use-go.md", "# Decision\nUse Rust.\n")
+	if _, err := scan.Run(proj, scan.Options{Cwd: proj.Root}); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, proj, page)
+}
+
+func TestRun_EvidenceMustMatch(t *testing.T) {
+	const page = "engineering/specs/spec.md"
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
+	extractAll(t, proj)
+	write(t, proj.Root, page, "# Reshape\n")
+	ev := read(t, proj.Root, shape.EvidenceFile)
+	for _, bad := range []string{
+		strings.Replace(ev, "version: 1", "version: 2", 1),
+		strings.Replace(ev, "origin: created", "origin: kept", 1),
+		ev + "version: 1\n", ev + "---\n{}\n", "not evidence",
+	} {
+		write(t, proj.Root, shape.EvidenceFile, bad)
+		before := tree(t, proj.Root)
+		if _, _, err := Run(proj); codeOf(err) != shape.CodeManifestInvalid || !maps.Equal(before, tree(t, proj.Root)) {
+			t.Fatalf("invalid evidence: %v\n%s", err, bad)
+		}
+	}
+	write(t, proj.Root, shape.EvidenceFile, strings.Replace(ev, shape.Hash([]byte("# Spec\nText.\n")), strings.Repeat("0", 64), 1))
+	refused(t, proj, page)
+	if err := os.Remove(filepath.Join(proj.Root, shape.EvidenceFile)); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, proj, page)
+	write(t, proj.Root, page, "# Spec\nText.\n")
+	writeShape(t, proj, twoPages(), "notes.md")
+	extractAll(t, proj)
+	write(t, proj.Root, shape.EvidenceFile, ev)
+	before := tree(t, proj.Root)
+	if _, _, err := Run(proj); codeOf(err) != shape.CodeManifestInvalid || !maps.Equal(before, tree(t, proj.Root)) {
+		t.Fatalf("foreign route: %v", err)
+	}
+}
+
+func TestRun_FormerIDsCannotVerifyCollision(t *testing.T) {
+	const page = "engineering/specs/spec.md"
+	aliased := entry("spec", page, "notes.md:1-5") + "    aliases: [D1]\n"
+	proj := newProject(t, map[string]string{"notes.md": twoSource}, body(aliased))
+	write(t, proj.Root, page, "# Unrelated\n")
+	extractAll(t, proj)
+	if !exists(t, proj.Root, "engineering/reference/former-ids.md") {
+		t.Fatal("expected a former-ID repair")
+	}
+	refused(t, proj, page)
+}
+
 func TestRun_ChangedTarget(t *testing.T) {
 	proj := newProject(t, map[string]string{"notes.md": twoSource}, twoPages())
 	extractAll(t, proj)
@@ -499,7 +612,7 @@ func TestRun_WorkspaceKept(t *testing.T) {
 	write(t, proj.Root, shape.Dir+"/notes.txt", "mine\n")
 
 	res := run(t, proj)
-	if res.Workspace != WorkspaceKept || exists(t, proj.Root, shape.File) || !exists(t, proj.Root, shape.Dir+"/notes.txt") {
+	if res.Workspace != WorkspaceKept || exists(t, proj.Root, shape.File) || exists(t, proj.Root, shape.EvidenceFile) || !exists(t, proj.Root, shape.Dir+"/notes.txt") {
 		t.Fatalf("result = %+v", res)
 	}
 	var out, errOut bytes.Buffer

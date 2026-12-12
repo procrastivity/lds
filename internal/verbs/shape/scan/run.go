@@ -164,6 +164,9 @@ func Run(proj *project.Project, opts Options) (*Result, error) {
 		}
 		recorded = m.Sources
 	}
+	if _, err := shape.LoadEvidence(root, verb, m.Route); err != nil {
+		return nil, err
+	}
 
 	removed := map[string]bool{}
 	for _, p := range opts.Remove {

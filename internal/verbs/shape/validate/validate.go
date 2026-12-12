@@ -64,12 +64,15 @@ gap. Then one line for each source gives its placed, excluded and free
 blank lines, and one line for each entry gives the state of its target:
 pending (it does not exist), extracted (it holds what lds shape extract
 writes), changed (it holds other bytes) or unknown (the entry has a
-finding, or a source is not current).
+finding, or a source is not current). For a changed page, the baseline
+shows whether extract created or verified the original page. Without a
+matching baseline, lds shape close refuses to delete any source.
 
 A finding makes the run exit 1 with shape.findings-present. With --json,
 stdout is one JSON value: the root, the manifest, the findings, the
 sources (path, lines, placed, excluded, blank, status: fresh, stale or
-missing) and the targets (id, to, state, lines).`
+missing) and the targets (id, to, state, lines, baseline: created,
+verified or an empty string when no record matches).`
 }
 
 // Command constructs the `lds shape validate` verb.
@@ -144,7 +147,13 @@ func WriteText(w io.Writer, r *Report) error {
 		}
 	}
 	for _, t := range r.Targets {
-		if _, err := fmt.Fprintf(w, "%s %s\n", t.State, t.To); err != nil {
+		detail := ""
+		if t.Baseline != "" {
+			detail = " (baseline: " + t.Baseline + ")"
+		} else if t.State == StateChanged {
+			detail = " (no matching baseline)"
+		}
+		if _, err := fmt.Fprintf(w, "%s %s%s\n", t.State, t.To, detail); err != nil {
 			return err
 		}
 	}

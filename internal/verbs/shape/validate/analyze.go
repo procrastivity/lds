@@ -136,7 +136,10 @@ type Target struct {
 	Lines int `json:"lines"`
 	// Data is the composed page, what lds shape extract writes. It is nil
 	// when State is StateUnknown.
-	Data []byte `json:"-"`
+	Data    []byte `json:"-"`
+	Mapping string `json:"-"`
+	// Baseline names the matching record's origin, or is empty without one.
+	Baseline string `json:"baseline"`
 }
 
 // Report is the result of one analysis, and the --json payload.
@@ -156,7 +159,23 @@ type Report struct {
 	// with the page on disk. It is nil when there is nothing to write: no
 	// entry has an alias and the page has no row of these sources, or the
 	// project skips the reference layer.
-	FormerIDs *FormerIDs `json:"-"`
+	FormerIDs *FormerIDs     `json:"-"`
+	Evidence  shape.Evidence `json:"-"`
+}
+
+// BaselineProblem explains how to recover differing pages without evidence.
+func (r *Report) BaselineProblem() string {
+	var paths []string
+	for _, t := range r.Targets {
+		if t.State == StateChanged && t.Baseline == "" {
+			paths = append(paths, t.To)
+		}
+	}
+	if len(paths) == 0 {
+		return ""
+	}
+	return "no matching extraction baseline for " + strings.Join(paths, ", ") +
+		". Save your edits, restore the original pages or move them aside, then run lds shape extract before reapplying edits"
 }
 
 // Errors is the number of error findings.
@@ -684,6 +703,11 @@ func (a *analysis) setext(e shape.Entry) (shape.Span, int, bool) {
 // states composes the page of each entry with no finding and fresh
 // sources, and compares it with the target.
 func (a *analysis) states() error {
+	ev, err := shape.LoadEvidence(a.root, verb, a.m.Route)
+	if err != nil {
+		return err
+	}
+	a.report.Evidence = ev
 	healer := NewHealer(a.m, a.texts, a.cfg.InOther)
 	for i, e := range a.m.Entries {
 		t := Target{ID: e.ID, To: e.To, State: StateUnknown}
@@ -693,6 +717,10 @@ func (a *analysis) states() error {
 				return err
 			}
 			t.Data, t.Lines = data, shape.CountLines(data)
+			t.Mapping = a.m.MappingHash(e)
+			if b := ev.Targets[e.To]; b.Mapping == t.Mapping && b.SHA256 == shape.Hash(data) {
+				t.Baseline = b.Origin
+			}
 			if t.State, err = a.state(e.To, a.exists[i], data); err != nil {
 				return err
 			}

@@ -133,14 +133,48 @@ deleted its `.migration/` folder after the work. One adoption's guide still
 describes both folders. A test project has its own `migration/` folder (a
 port record), and that name clashes with the old workspace name.
 
+### Extraction evidence
+
+`lds shape scan` gives each new route a random ID of 64 lowercase hex
+digits. A rescan keeps it. `lds shape extract` upgrades a version 1
+manifest before it records the first baseline. It keeps the reviewed
+entries and exclusions. Older versions of lds reject version 2.
+
+Commit `.lds/shape/extracted.yaml` with the extracted pages and any
+manifest upgrade. This version 1 evidence file holds the route ID and a
+`targets` mapping by project-relative path. Each record holds:
+
+- `origin`: `created` for a new page or `verified` for an existing exact match
+- `sha256`: the hash of the composed bytes, including any link or heading changes
+- `mapping`: a SHA-256 hash of the destination, title and ordered source
+  ranges, including each source path and its scanned hash
+
+`extract` writes the evidence atomically after it creates the pages and
+before it updates the former IDs or indexes. If creation stops partway,
+rerun `extract` before editing. It verifies exact matches without rewriting
+them. A former-ID repair cannot establish a baseline for a changed page.
+
 ### Close-out
+
+Before deleting anything, `lds shape close` checks every page. An exact
+match needs no record, even on a version 1 route. A changed page needs
+a record for this route with matching output and mapping hashes.
+`lds shape validate` shows the matching origin separately from the page
+state. The record shows that the original text reached the page. Review
+the reshape diff in Git to check that the edits preserved it.
+
+A missing page or an unverified change stops the whole close with
+`refusal.shape-open`. Save edits, move conflicting pages aside and run
+`lds shape extract`. Commit the baseline before reapplying edits.
+Malformed evidence or evidence from another route stops the operation.
+Restore the matching state or move the invalid file aside before recovery.
 
 `lds shape close` deletes the fully covered sources and `.lds/shape/`. Git
 keeps the history. ADR numbers are chosen in the manifest's `to` paths, so
 the close-out does not renumber.
 
 `lds shape close` removes `.lds/shape/` only when the folder is empty
-after it deletes the manifest. When the folder holds other files, the
+after it deletes the evidence and manifest. When the folder holds other files, the
 folder stays, and the command writes a warning.
 
 ### Mentions of a closed source
@@ -226,7 +260,8 @@ the former IDs of its page in `aliases`.
 The shape manifest is at `.lds/shape/manifest.yaml`.
 
 ```yaml
-version: 1
+version: 2
+route: "…"                     # written by scan
 sources:                        # written by `lds shape scan`, never by the model
   notes/decisions.md: {sha256: "…", lines: 812}
 entries:

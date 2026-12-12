@@ -197,10 +197,11 @@ summary of the others:
 6. The next shape verb, when the shape manifest exists:
    - `lds shape scan` for a source that changed
    - `lds shape validate` for a finding, and for a missing source
+   - recovery instructions for a changed page without a matching baseline
    - `lds shape extract` for a page not written yet, and for a
      former-ID page that differs from the aliases
-   - `lds shape close` when each page exists. A page that the reshape
-     changed counts as written.
+   - `lds shape close` when each page matches or has a matching
+     [extraction record](shape-route.md#extraction-evidence).
 7. The number of error findings from `lds check`.
 8. "nothing to do".
 

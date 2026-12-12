@@ -14,7 +14,7 @@ Then add pages with `lds asset guide/create.md` instead.
 
 1. Record the sources with `lds shape scan <path>...`. A path is a file
    or a folder. lds writes `.lds/shape/manifest.yaml`. Never edit its
-   `sources` by hand. When `lds survey` ran and gave dispositions, run
+   `route` or `sources` by hand. When `lds survey` ran and gave dispositions, run
    `lds shape scan` with no path. It scans each `shape` and `move-other`
    file, and writes a whole-file entry into `other/` for each
    `move-other` file. To drop a source, set its survey disposition to
@@ -43,13 +43,14 @@ Then add pages with `lds asset guide/create.md` instead.
 4. Stop. The user reviews the manifest in the git diff and commits it.
    The commit is the approval. Do not extract before the user commits
    the manifest.
-5. Run `lds shape extract`. It copies the ranges into the pages. Commit
-   the pages and the README updates.
+5. Run `lds shape extract`. It copies the ranges and verifies exact matches.
+   Commit `.lds/shape/extracted.yaml` and any shape manifest upgrade with
+   the pages and the README updates. Never edit the evidence by hand.
 6. Run `lds check`. Its findings are the work list for the reshape pass.
 7. Reshape the pages, and commit them in a separate commit (see
    "Reshape" below).
 8. Before close, search for what the close breaks (see "Before close").
-9. Run `lds shape close`. It deletes the sources and the shape manifest.
+9. Run `lds shape close`. It deletes the sources, evidence and shape manifest.
    It warns about each link to a deleted source, and about each line that
    names one in text or in a code span. Fix each warning.
 10. Run `lds check`. Fix each `link.broken` finding. Commit the
@@ -58,7 +59,8 @@ Then add pages with `lds asset guide/create.md` instead.
 ## The manifest
 
 ```yaml
-version: 1
+version: 2
+route: "…"          # keep the ID that scan wrote
 sources:            # lds shape scan writes this node
   notes/decisions.md: {sha256: "…", lines: 120}
 entries:
@@ -136,9 +138,14 @@ Follow these rules:
 
 ## Reshape
 
-The extract commit holds only copied lines. The reshape commit shows
+The extract commit keeps the copied lines intact. The reshape commit shows
 each change that you make to them. Preserve the content, and do not
 summarize it.
+
+If `lds shape validate` reports a changed page without a matching baseline,
+save the edits and move the page aside. Run `lds shape extract` again.
+Commit the baseline before you reapply the edits. Keep unrelated pages
+separate. Never replace the extracted page with an unrelated file.
 
 - Move each page toward its layer's template. Read the template with
   `lds asset templates/<name>.md`. The config gives the name for each
