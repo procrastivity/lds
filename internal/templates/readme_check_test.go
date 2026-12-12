@@ -103,7 +103,7 @@ func TestReadmes_PassCheck(t *testing.T) {
 					templates.VarAuthorityOrder: templates.AuthorityOrder(true),
 				}))
 
-			vars := map[string]string{templates.VarEngineering: "../engineering/", templates.VarOther: ""}
+			vars := map[string]string{templates.VarEngineering: "../engineering/", templates.VarOther: "", templates.VarStay: ""}
 			for _, f := range templates.UserFolders {
 				var index []templates.Entry
 				var typeIndex []templates.Entry

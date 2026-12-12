@@ -29,8 +29,9 @@ exists, an advisory finding says that a shape route is open.
 
 When the user track root holds Markdown outside its four type folders
 and other/, an advisory finding for each such file or folder names
-lds survey as the next step. A page in an other/ folder gets no layer or
-template rule.
+lds survey as the next step. Files with dispositions in valid survey
+state do not count. Shape and move-other sources get no unlinked-page
+finding. A page in an other/ folder gets no layer or template rule.
 
 Track indexes must link used layer folders and populated user type
 folders. Each type folder's README must link its pages. Missing indexes

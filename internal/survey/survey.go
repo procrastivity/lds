@@ -18,6 +18,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
+	"github.com/procrastivity/lds/internal/safefs"
 )
 
 // Dir is the survey workspace below the project root.
@@ -192,6 +193,22 @@ func (s *State) Encode() ([]byte, error) {
 
 // Paths returns the file paths, sorted.
 func (s *State) Paths() []string { return sortedPaths(s.Files) }
+
+// Decisions returns the entries of a valid survey state for optional
+// consumers such as init and check. Missing, unreadable or invalid state
+// gives no decisions, so it cannot hide findings or generate stay links.
+// The survey verb itself reports state errors.
+func Decisions(root *safefs.Root, userTrackOK bool) map[string]Item {
+	data, err := root.ReadFile(File, 4<<20)
+	if err != nil {
+		return nil
+	}
+	st, err := Parse(File, data)
+	if err != nil || st.Validate(File, userTrackOK) != nil {
+		return nil
+	}
+	return st.Files
+}
 
 func sortedPaths(m map[string]Item) []string {
 	out := make([]string, 0, len(m))

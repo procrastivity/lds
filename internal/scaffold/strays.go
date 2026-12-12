@@ -10,6 +10,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/survey"
 	"github.com/procrastivity/lds/internal/templates"
 )
 
@@ -40,7 +41,8 @@ func (s Stray) Message() string {
 // files that it does not ignore, as lds survey does. Elsewhere it walks
 // the folder, and leaves out hidden entries, symlinks and folders that it
 // cannot read. A project with no user track has none. A failure to list
-// is not an error: no listing means no warning.
+// is not an error: no listing means no warning. A valid survey state
+// excludes files with dispositions, so a folder counts undecided files only.
 func Strays(root *safefs.Root, cfg *project.Config) []Stray {
 	user := cfg.Tracks.User
 	if user == "" {
@@ -56,7 +58,11 @@ func Strays(root *safefs.Root, cfg *project.Config) []Stray {
 	}
 	byTop := map[string]*Stray{}
 	var out []*Stray
+	decisions := survey.Decisions(root, true)
 	for _, f := range files {
+		if decisions[f].Disposition != "" {
+			continue
+		}
 		rel := strings.TrimPrefix(f, user+"/")
 		top, _, nested := strings.Cut(rel, "/")
 		if known[top] || strings.HasPrefix(top, ".") {

@@ -182,7 +182,7 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 			templates.VarAuthorityOrder: templates.AuthorityOrder(true),
 		}))
 
-	userVars := map[string]string{templates.VarEngineering: "../engineering/", templates.VarOther: ""}
+	userVars := map[string]string{templates.VarEngineering: "../engineering/", templates.VarOther: "", templates.VarStay: ""}
 	for _, f := range templates.UserFolders {
 		var index []templates.Entry
 		var typeIndex []templates.Entry

@@ -51,7 +51,8 @@ lds init does these steps:
   2. It writes a README.md in the engineering track root, in each layer
      folder that the config uses, in the user track root, and in its four
      type folders. Each README lists the pages in its folder. The user
-     root also links populated type folders. A template in
+     root also links populated type folders and survey stay files in
+     that root. A template in
      .lds/assets/templates/ replaces the shipped template.
   3. It records each README that it writes in .lds/manifest.yaml, with
      the template and the values that rebuild the file.
@@ -73,8 +74,8 @@ status (created, updated or current), and the warnings.
 
 When the user track holds Markdown outside its four type folders and
 other/, init writes one warning on stderr for each such file or folder.
-The warning names lds survey as the next step. It never changes the exit
-code.`
+Files with dispositions in valid survey state do not count. The warning
+names lds survey as the next step. It never changes the exit code.`
 }
 
 // Command constructs the `lds init` verb.

@@ -34,7 +34,7 @@ func TestReadmes_Names(t *testing.T) {
 	if _, ok := LayerReadme("features"); ok {
 		t.Fatal("LayerReadme accepts an unknown layer")
 	}
-	if got := UserReadme().Vars; !slices.Equal(got, []string{"engineering", "explanation", "getting_started", "guides", "other", "reference"}) {
+	if got := UserReadme().Vars; !slices.Equal(got, []string{"engineering", "explanation", "getting_started", "guides", "other", "reference", "stay"}) {
 		t.Fatalf("UserReadme().Vars = %v", got)
 	}
 }

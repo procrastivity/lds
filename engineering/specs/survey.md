@@ -402,13 +402,32 @@ lds survey ──▶ .lds/survey/manifest.yaml ──▶ lds shape scan ──�
 
 `lds init` and `lds check` write a warning when the user track root holds
 Markdown outside its four type folders and `other/`. The warning names
-`lds survey` as the next step.
+`lds survey` as the next step. A valid survey state suppresses this warning
+for each file with a disposition. A folder count includes only its
+undecided files. Missing, unreadable or invalid state suppresses nothing.
 
 In `lds check` the warning is an advisory finding
 (`layout.user-unsorted`). It covers each folder in the track root, and
 each Markdown file there that the root README links. A file that the
 README does not link gets `index.page-unlinked` only, and that message
-names `lds survey` too.
+names `lds survey` too. Files with `shape` or `move-other` dispositions
+are sources awaiting shaping, so they get no `index.page-unlinked` finding.
+Other index and layout rules stay in effect.
+
+When `lds init` creates the user track README, its `stay` template variable
+links each existing `stay` Markdown file directly in that track root.
+It uses the page title and a safe relative link. It lists no nested,
+hidden, missing or symbolic-link file, and it omits the README itself.
+An empty list gives no section. The generated links are recorded in the
+template manifest, so they cause no `index.readme-drift` finding.
+
+Existing READMEs keep their recorded templates and hand edits. `init`
+does not change them. `new` keeps updating the index variable of its
+page's folder with the recorded template. To add or refresh generated
+`stay` links in an existing README, use `lds template update <user root>/README.md`.
+The shipped user README template has the `stay` variable. An override
+needs that variable too. The update refuses hand edits without `--force`,
+as the [template-update rules](template-update.md) require.
 
 In `lds init` the warning is a line on stderr and an entry in the
 `warnings` list of the `--json` output. Neither changes the exit code.

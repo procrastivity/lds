@@ -569,6 +569,7 @@ func TestRun_OtherFolderOldUserReadme(t *testing.T) {
 			continue
 		}
 		delete(e.Vars, templates.VarOther)
+		delete(e.Vars, templates.VarStay)
 		out, err := templates.Render(old, e.Vars)
 		if err != nil {
 			t.Fatal(err)

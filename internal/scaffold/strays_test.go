@@ -10,6 +10,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/survey"
 )
 
 func strayFixture(t *testing.T, files ...string) (*safefs.Root, *project.Config) {
@@ -75,6 +76,33 @@ func TestStrays_UnreadableFolder(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
 	if got := strayPaths(Strays(root, cfg)); !slices.Equal(got, []string{"docs/open"}) {
 		t.Fatalf("strays = %v, want only docs/open", got)
+	}
+}
+
+func TestStrays_InvalidSurveyDoesNotHideFiles(t *testing.T) {
+	root, cfg := strayFixture(t, "docs/notes.md")
+	st := &survey.State{Version: 1, Files: map[string]survey.Item{
+		"docs/notes.md": {SHA256: strings.Repeat("0", 64), Kind: survey.KindDoc, Disposition: survey.DispStay},
+	}}
+	data, err := st.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.MkdirAll(survey.Dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{
+		"files: [", // malformed YAML
+		strings.Replace(string(data), "stay", "unknown", 1),
+		strings.Replace(string(data), "disposition: stay", "disposition: move-other", 1), // missing track
+		strings.Replace(string(data), "docs/notes.md", "../docs/notes.md", 1),
+	} {
+		if err := os.WriteFile(filepath.Join(root.Path(), survey.File), []byte(invalid), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := strayPaths(Strays(root, cfg)); !slices.Equal(got, []string{"docs/notes.md"}) {
+			t.Fatalf("invalid survey hid files: %v\n%s", got, invalid)
+		}
 	}
 }
 

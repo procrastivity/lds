@@ -41,8 +41,10 @@ When the survey says nothing to do, write the requested pages with
    - `stay`: the file must stay where it is. This holds for the root
      README, a runtime asset that code embeds, and a file that is
      already in a layer or type folder. A `stay` file in the user track
-     root needs a hand link from the track README. The link makes
-     `lds check` report `index.readme-drift`, so tell the user.
+     root gets a generated link when `init` creates the track README.
+     For an existing README, use `lds template update <user root>/README.md`
+     to add or refresh those links. An override needs `{{stay}}`.
+     The update refuses hand edits without `--force`.
    - `ignore`: the file is not documentation.
    When the survey marks a file `changed`, or says that its kind changed
    to `lds-page`, check its disposition. Then remove `changed: true`.
