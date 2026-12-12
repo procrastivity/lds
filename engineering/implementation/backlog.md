@@ -218,6 +218,14 @@ The survey counts only a base name with its extension, such as
 whether an upper-case stem of six letters or more counts, and how to keep
 the false positives low.
 
+## Make the survey folder match faster
+
+The folder citations make `lds survey` slower on a large tree. A tree
+with 6000 code files and 1000 docs takes about 1.7 s, and the old survey
+took 0.2 s. The time goes to the folder match on each line that holds a
+`/`. Make the seen-maps in `candidates` only on the first match. Test the
+first segment of each folder before the full search.
+
 ## Decide whether: a normalize verb for former IDs
 
 Decide whether, and in which release, a verb rewrites the citations of
