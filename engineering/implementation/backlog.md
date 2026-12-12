@@ -204,27 +204,6 @@ After the dispositions, `lds survey` prints "next: run lds init". That
 comes before the user approves the proposal. Print "send the proposal",
 and then "after approval, run lds init".
 
-## Count the stem of a base name in the survey
-
-The survey counts only a base name with its extension, such as
-`DECISIONS.md`. Code often says "DECISIONS D12" or "DECISIONS §5.3" with
-no extension. The user decided that a stem counts when all of these are
-true:
-
-- The stem is in upper case and has six letters or more. It matches the
-  stem of exactly one Markdown file, with the same case.
-- A hint is next to the stem on the same line, before it or after it:
-  - a section mark and a number, such as `§5.3`, `§ 5` or `¶4`
-  - an ID, such as `D12` or `ADR-3`
-  - a section word and a number, such as "section 4", "entry 7" or
-    "step 3"
-  - a lead word just before the stem: "see", "per", "from", "under" or
-    "according to"
-
-"in" is not a lead word, because "in UPDATE mode" would match. A stem with
-no hint, such as "(DECISIONS)", does not count. A test file does not cite
-by stem.
-
 ## Make the survey folder match faster
 
 The folder citations make `lds survey` slower on a large tree. A tree

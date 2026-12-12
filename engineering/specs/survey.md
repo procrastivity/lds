@@ -87,7 +87,7 @@ its normal kind.
 
 ### Citations
 
-A file cites a Markdown file in one of three ways:
+A file cites a Markdown file in one of four ways:
 
 - It names the path of the file, from the root or from its own folder.
 - It names the base name of the file, such as `DECISIONS.md`, with a
@@ -98,6 +98,8 @@ A file cites a Markdown file in one of three ways:
   `todo`, `history`, `authors`, `security`). A test file does not cite a
   file by base name, because a test often writes a file with the same
   name as a doc. A test file still cites a full path.
+- It names the stem of the file in upper case, such as `DECISIONS`, with
+  a hint next to it. See the stem rule below.
 - It names a folder path, such as `docs/guides/` or `docs/guides/**`.
   The folder cites each Markdown file below it. These rules apply:
   - Only a docs folder counts: no listed file that is not Markdown is
@@ -114,18 +116,55 @@ A file cites a Markdown file in one of three ways:
   - A path from the root does not name a folder when the citing file has
     a folder of the same text below its own folder.
 
+The stem rule covers code that says "DECISIONS D12" or "DECISIONS §5.3"
+with no extension. A stem counts when all of these are true:
+
+- The stem is upper case: letters, digits, `_` and `-`, with a letter
+  first. It has six letters or more, as in `DECISIONS` or
+  `RELEASE_NOTES`. Exactly one Markdown file has this stem in any case.
+  The stem is not a generic one (the list above).
+- The stem starts and ends a token, as a base name does. A stem with a
+  `.` and a letter after it, as in `DECISIONS.md`, is a file name and the
+  base-name rule handles it. So one file gives one entry only.
+- A hint is next to the stem on the same line, before it or after it.
+  Next to means that only gap characters sit between the two: a space, a
+  tab, a quote (`"` or `'`), a backtick, a bracket (open or close), `*`,
+  `,`, `:` and `;`. So "see: ARCHITECTURE" and "[D12] DECISIONS" count.
+  A hint is one of these:
+  - a section mark and a number, such as `§5.3`, `§ 5` or `¶¶ 2-3`
+  - an ID: one to six capital letters, an optional `-`, and digits, such
+    as `D12`, `ADR-3` or `R-7`. An encoding or a hash name, such as
+    `UTF8`, `BASE64` or `SHA256`, is not an ID.
+  - a section word and a number: "section", "subsection", "entry",
+    "step", "item" or "rule", as in "entry 7"
+  - a lead word just before the stem: "see", "per", "from", "under" or
+    "according to". "in" is not a lead word.
+- `-` is a token character, so "DECISIONS-§5" does not count.
+- A word hint is in lower case or has a capital first letter: "see" and
+  "See", not "SEE". So the SQL text `SELECT * FROM MIGRATIONS` does not
+  count.
+- A hint before the stem may have one "of" between it and the stem, as
+  in `§5.3 of DECISIONS` or "step 3 of RUNBOOK". One "in" may sit there
+  only after a section mark or an ID, as in `§5 in DECISIONS` or
+  `D12 in DECISIONS`. After a section word, "in" does not count: "step 3
+  in UPDATE mode" is not a citation. A lead word needs no such word.
+- A test file does not cite by stem.
+
+A stem with no hint, as in `(DECISIONS)` or `const MIGRATIONS = 4`, does
+not count. A lower-case stem does not count.
+
 The files that cite are the tracked files that are not Markdown, and the
 Markdown files that stay: a file with the disposition `stay`, or a file
 that a tracked file that is not Markdown cites and that has no
 disposition yet. A Markdown file in a folder that starts with `.`, in
 `vendor/` or `node_modules/`, or that is a page lds manages, never cites.
-A page that lds manages is never a base-name or folder target. A file
-does not cite itself. A test file cites neither by base name nor by
-folder. It still cites a full path.
+A page that lds manages is never a base-name, stem or folder target. A file
+does not cite itself. A test file cites neither by base name, by stem
+nor by folder. It still cites a full path.
 
 The state stays small:
 
-- A base-name or folder citation records one `cited_by` entry for each
+- A base-name, stem or folder citation records one `cited_by` entry for each
   citing file: the first line. A full path records each line.
 - A file records at most 20 `cited_by` entries, the first 20 in path
   order. The field `cited_more` holds the count of the others. The kind
@@ -397,6 +436,8 @@ for the user before it runs `lds init`.
   token: the character before it is not a letter, a digit, `_`, `-`, `.`
   or `/`. A path that starts with `./` still counts. The same rule
   applies after the path.
+- The survey builds the map of stems once. It looks up each token of six
+  letters or more, and tests the hint only for a stem that names a file.
 - A file also names a Markdown file by its path from the folder of the
   citing file, when the Markdown file is below that folder.
 - A Go file also cites each Markdown file that one of its `//go:embed`

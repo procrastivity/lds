@@ -235,6 +235,7 @@ func Run(opts Options) (*Result, error) {
 			delete(bases, p)
 		}
 	}
+	stems := stemTargets(md, cite)
 	// A folder that holds a listed file that is not Markdown, at any depth,
 	// is not a docs folder: no folder mention cites the files below it. An
 	// image or a placeholder does not count.
@@ -252,6 +253,7 @@ func Run(opts Options) (*Result, error) {
 		dir := path.Dir(c)
 		if sets[dir] == nil {
 			sets[dir] = needlesFor(dir, md, cite, bases, mixed)
+			sets[dir].stems = stems
 		}
 		found := citations(data, sets[dir], isTestFile(c))
 		delete(found, c)
