@@ -21,12 +21,14 @@ func TestPublishUnstableGate(t *testing.T) {
 	tests := []struct {
 		name     string
 		unstable string // "", "same", "moved", "bad-source", "no-source"
+		baseTag  string
 		force    bool
 		wantExit int
 		want     []string
 		notWant  []string
 	}{
-		{name: "no branch builds", unstable: "", wantExit: 3, want: []string{"No unstable branch yet", gatePassed}},
+		{name: "no branch builds", unstable: "", wantExit: 3, want: []string{"No unstable branch yet", "Version stamp: dev\n", gatePassed}},
+		{name: "prerelease after release", baseTag: "v1.2.3", wantExit: 3, want: []string{gatePassed}},
 		{name: "unchanged stops", unstable: "same", wantExit: 0, want: []string{"Unchanged since unstable-202601010000-abcdef0"}, notWant: []string{gatePassed}},
 		{name: "unchanged with force builds", unstable: "same", force: true, wantExit: 3, want: []string{"building anyway", gatePassed}},
 		{name: "head moved builds", unstable: "moved", wantExit: 3, want: []string{"Changed since", gatePassed}},
@@ -54,6 +56,12 @@ func TestPublishUnstableGate(t *testing.T) {
 			git(t, env, work, "commit", "-q", "-m", "two")
 			rev := git(t, env, work, "rev-parse", "HEAD")
 			git(t, env, work, "push", "-q", "origin", "HEAD:refs/heads/main")
+			if tt.baseTag != "" {
+				git(t, env, work, "tag", tt.baseTag, oldRev)
+				git(t, env, work, "tag", "v1.2.4-rc1")
+				short := git(t, env, work, "rev-parse", "--short", "HEAD")
+				tt.want = append(tt.want, "Version stamp: "+tt.baseTag+"-1-g"+short+"\n")
+			}
 
 			const release = "unstable-202601010000-abcdef0"
 			switch tt.unstable {

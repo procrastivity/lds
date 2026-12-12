@@ -43,7 +43,7 @@ TAG_PREFIX=unstable-
 DIST=${DIST:-dist}
 KEEP=${LDS_UNSTABLE_KEEP:-10}
 # Same release-tag namespace as the Makefile's VERSION (see its comment).
-DESCRIBE_ARGS=(--tags --match 'v[0-9]*' --always)
+DESCRIBE_ARGS=(--tags --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude 'v*[!0-9.]*' --dirty)
 
 usage() {
 	cat <<'EOF'
