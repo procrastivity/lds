@@ -27,11 +27,8 @@
           pname = "lds";
           inherit version;
           src = ./.;
-          # Dependencies are vendored (vendor/ is committed), so there is
-          # no fixed-output fetch and no hash to re-pin when go.mod
-          # changes — run `go mod vendor` after a dependency change and
-          # commit the result instead.
-          vendorHash = null;
+          # Run `make deps` after a dependency change to refresh this hash.
+          vendorHash = "sha256-6grEPsQ2r2tCfNH868883iwFhRIDMOktOKmwb1n6e9A=";
 
           env.CGO_ENABLED = 0;
 
