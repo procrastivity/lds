@@ -15,9 +15,9 @@ LDFLAGS := -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DA
 # files a commit touches; this list is what `make lint`, and so CI's lint
 # job, checks in full. -x follows the `source` in contrib/promote-stable and
 # contrib/publish-unstable.
-SHELLCHECK_FILES := .envrc contrib/check-commit-msg contrib/check-gofumpt contrib/lib/binary-flake.sh contrib/promote-stable contrib/publish-unstable contrib/release scripts/install.sh
+SHELLCHECK_FILES := .envrc contrib/check-commit-msg contrib/check-gofumpt contrib/lib/binary-flake.sh contrib/promote-stable contrib/publish-unstable contrib/release contrib/update-vendor-hash scripts/install.sh
 
-.PHONY: fmt lint test race check docs-check hooks build cross-compile changelog release-notes
+.PHONY: fmt lint test race check docs-check hooks deps build cross-compile changelog release-notes
 
 fmt:
 	gofumpt -w .
@@ -52,6 +52,11 @@ docs-check:
 # with the default stage.
 hooks:
 	pre-commit install --hook-type pre-commit --hook-type commit-msg
+
+# Exit 1 means the helper refreshed flake.nix. Other failures stop the target.
+deps:
+	go mod tidy
+	contrib/update-vendor-hash || [ $$? -eq 1 ]
 
 # CGO_ENABLED=0 everywhere in this file (and in CI, and in the Nix package)
 # is load-bearing, not a default we happened to keep (C1.1): it's what

@@ -37,7 +37,11 @@ When your harness has no wip skill, run `wip install <harness>`. When
   find their tools.
 - Commit messages are Conventional Commits, such as
   `feat(shape): …` or `docs: …`. A hook refuses other messages.
-- When a dependency changes, run `go mod vendor` and commit `vendor/`.
+- When a dependency changes, run `nix develop --command make deps`.
+  Commit `go.mod`, `go.sum` and the refreshed `vendorHash` in `flake.nix`.
+  Do not commit `vendor/`. The `vendor-hash` hook refreshes the hash when
+  a commit changes `go.mod` or `go.sum`. If it changes `flake.nix`, stage
+  that file and commit again. CI's `nix build` checks the pinned hash.
 
 ## Code layout
 
