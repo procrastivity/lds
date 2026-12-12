@@ -14,6 +14,8 @@ func TestStemCitations(t *testing.T) {
 		"ADR-INDEX":     "docs/ADR-INDEX.md",
 		"UPDATES":       "docs/UPDATES.md",
 		"MIGRATIONS":    "docs/MIGRATIONS.md",
+		"ENCODING":      "docs/ENCODING.md",
+		"CONFIG_FILE":   "docs/CONFIG_FILE.md",
 	}
 	cases := []struct {
 		line string
@@ -32,6 +34,19 @@ func TestStemCitations(t *testing.T) {
 		{"// DECISIONS, section 4", []string{"docs/DECISIONS.md"}},
 		{"// DECISIONS Entry 7", []string{"docs/DECISIONS.md"}},
 		{"// step 3 of RUNBOOK", []string{"ops/RUNBOOK.md"}},
+		{"// subsection 4 of DECISIONS", []string{"docs/DECISIONS.md"}},
+		{"// §5 in DECISIONS", []string{"docs/DECISIONS.md"}},
+		{"// §5 of DECISIONS", []string{"docs/DECISIONS.md"}},
+		{"// D12 of DECISIONS", []string{"docs/DECISIONS.md"}},
+		{"// ADR-3 in DECISIONS", []string{"docs/DECISIONS.md"}},
+		// Closing marks and brackets after the stem, and gaps before it.
+		{"// `DECISIONS` §5.3", []string{"docs/DECISIONS.md"}},
+		{`// "DECISIONS" D12`, []string{"docs/DECISIONS.md"}},
+		{"// (DECISIONS) §2", []string{"docs/DECISIONS.md"}},
+		{"// [DECISIONS] §2", []string{"docs/DECISIONS.md"}},
+		{"// see: ARCHITECTURE", []string{"docs/ARCHITECTURE.md"}},
+		{"// [D12] DECISIONS", []string{"docs/DECISIONS.md"}},
+		{"// see **ARCHITECTURE**", []string{"docs/ARCHITECTURE.md"}},
 		{"// DECISIONS item 2", []string{"docs/DECISIONS.md"}},
 		{"// DECISIONS rule 5", []string{"docs/DECISIONS.md"}},
 		{"// see ARCHITECTURE", []string{"docs/ARCHITECTURE.md"}},
@@ -52,6 +67,23 @@ func TestStemCitations(t *testing.T) {
 		{"// in UPDATES mode", nil},
 		{"// in DECISIONS", nil},
 		{"// the DECISIONS", nil},
+		// An "in" after a section word does not count, and "of" does.
+		{"// step 3 in UPDATES mode", nil},
+		{"// rule 5 in CONFIG_FILE", nil},
+		{"// step 3 in RUNBOOK", nil},
+		{"// rule 5 of CONFIG_FILE", []string{"docs/CONFIG_FILE.md"}},
+		// SQL and all-capital words are not hints.
+		{"SELECT * FROM MIGRATIONS", nil},
+		{"DELETE FROM MIGRATIONS WHERE id = 1", nil},
+		{"// STEP 3 DECISIONS", nil},
+		{"// DECISIONS STEP 3", nil},
+		{"// DECISIONS OF", nil},
+		// A token that looks like an ID but is an encoding or a hash.
+		{"// SHA256 in ENCODING", nil},
+		{"// ENCODING UTF8", nil},
+		{"// ENCODING BASE64", nil},
+		// "-" is a token character.
+		{"// DECISIONS-§5", nil},
 		// Lower case, or mixed case.
 		{"// decisions §5", nil},
 		{"// Decisions §5", nil},

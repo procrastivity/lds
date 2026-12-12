@@ -2,7 +2,6 @@ package surveyverb
 
 import (
 	"path"
-	"regexp"
 	"strings"
 
 	"github.com/procrastivity/lds/internal/pathtext"
@@ -58,34 +57,236 @@ func upperStem(s string) bool {
 	return letters >= minStemLetters
 }
 
-const (
-	// sectionWord is a section word with a number.
-	sectionWord = `(?i:\b(?:sections?|entry|step|item|rule)\s+\d[\d.]*)`
-	// idHint is an ID: capital letters, an optional "-", and digits.
-	idHint = `\b[A-Z]{1,6}-?\d+`
-	// markHint is a section mark or a paragraph mark with a number.
-	markHint = `[§¶]+\s*\d[\d.\-–]*`
-	// gap is what may sit between a hint before and the stem: a quote, a
-	// bracket or a space.
-	gap = "[\\s\"'`(\\[*_]*"
-	// connector is the "of" or "in" that may follow a number hint, as in
-	// "§5.3 of DECISIONS".
-	connector = `[\s,;:)]*(?i:(?:of|in)\s+)?`
+// Hints are tested by hand, not by a regular expression: the test runs
+// for each stem that names a file, and most such stems have no hint.
+
+// isGap reports whether c may sit between a hint and the stem, on either
+// side: a space, a quote, a backtick, a bracket (open or close), "*" for
+// Markdown emphasis, or one of ",", ":" and ";".
+func isGap(c byte) bool {
+	switch c {
+	case ' ', '\t', ',', ':', ';', '"', '\'', '`', '(', ')', '[', ']', '*':
+		return true
+	}
+	return false
+}
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+func isUpper(c byte) bool { return c >= 'A' && c <= 'Z' }
+
+func isLetter(c byte) bool { return isUpper(c) || c >= 'a' && c <= 'z' }
+
+func isBlank(c byte) bool { return c == ' ' || c == '\t' }
+
+// wordBefore returns the run of letters that ends at b's end, and the
+// index where it starts. The run is empty when a digit, "_" or a letter
+// run that starts the text does not end the word: a letter or digit
+// before it makes it part of a longer token.
+func wordBefore(b []byte) (string, int) {
+	k := len(b)
+	for k > 0 && isLetter(b[k-1]) {
+		k--
+	}
+	if k > 0 && (isDigit(b[k-1]) || b[k-1] == '_') {
+		return "", len(b)
+	}
+	return string(b[k:]), k
+}
+
+// plainCase reports whether w is in lower case, or has a capital first
+// letter and lower case after it. An all-capital word is not a hint: it
+// is SQL, as in "SELECT * FROM MIGRATIONS".
+func plainCase(w string) bool {
+	if w == "" {
+		return false
+	}
+	return w[1:] == strings.ToLower(w[1:]) && (w[0] == strings.ToLower(w[:1])[0] || isUpper(w[0]))
+}
+
+var (
+	leadWords    = map[string]bool{"see": true, "per": true, "from": true, "under": true}
+	sectionWords = map[string]bool{
+		"section": true, "sections": true, "subsection": true, "subsections": true,
+		"entry": true, "step": true, "item": true, "rule": true,
+	}
+	// notID holds the letters of a token that looks like an ID but is an
+	// encoding, a hash or a similar name: UTF8, BASE64, SHA256, MD5.
+	notID = map[string]bool{
+		"UTF": true, "BASE": true, "SHA": true, "MD": true, "CRC": true,
+		"AES": true, "RSA": true, "IPV": true,
+	}
 )
 
-// hintBefore matches, at the end of the text before a stem, a hint: a lead
-// word, or a section mark, an ID or a section word with a number. A number
-// hint may have "of" or "in" between it and the stem.
-var hintBefore = regexp.MustCompile(`(?:(?i:\b(?:see|per|from|under|according\s+to))|(?:` +
-	sectionWord + `|` + markHint + `|` + idHint + `)` + connector + `)` + gap + `$`)
+// word returns the lower-case form of w when w has a plain case.
+func word(w string) string {
+	if !plainCase(w) {
+		return ""
+	}
+	return strings.ToLower(w)
+}
 
-// hintAfter matches, at the start of the text after a stem, a hint: a
-// section mark, an ID or a section word, each with a number. Only a space
-// or one of ",:;([-" may sit between the stem and the hint.
-var hintAfter = regexp.MustCompile(`^[\s,:;(\[\-–—]*(?:[§¶]+\s*\d|[A-Z]{1,6}-?\d+\b|(?i:(?:sections?|entry|step|item|rule)\s+\d))`)
+// hintKind tells what a hint before a stem is.
+type hintKind int
 
-// hintWindow is the most bytes before a stem that the hint test reads.
-const hintWindow = 40
+const (
+	noHint   hintKind = iota
+	markHint          // a section mark or an ID, with a number
+	wordHint          // a section word, with a number
+)
+
+// hintBefore reports whether a hint is just before the stem that starts at
+// line[i]. Only gap bytes sit between them. The hint is a lead word, or a
+// number hint with an optional "of" between it and the stem. An "in" may
+// sit there only after a section mark or an ID.
+func hintBefore(line []byte, i int) bool {
+	e := i
+	for e > 0 && isGap(line[e-1]) {
+		e--
+	}
+	if e == 0 {
+		return false
+	}
+	w, start := wordBefore(line[:e])
+	switch lw := word(w); {
+	case leadWords[lw]:
+		return true
+	case lw == "to":
+		p := start
+		for p > 0 && isBlank(line[p-1]) {
+			p--
+		}
+		if p < start {
+			if a, _ := wordBefore(line[:p]); word(a) == "according" {
+				return true
+			}
+		}
+	}
+	conn := ""
+	if w == "of" || w == "in" {
+		conn = w
+		e = start
+		for e > 0 && isGap(line[e-1]) {
+			e--
+		}
+	}
+	switch numberHint(line[:e]) {
+	case markHint:
+		return true
+	case wordHint:
+		return conn != "in"
+	}
+	return false
+}
+
+// numberHint tells whether b ends with a number hint: a section mark and
+// a number, an ID, or a section word and a number.
+func numberHint(b []byte) hintKind {
+	e := len(b)
+	k := e
+	for k > 0 && (isDigit(b[k-1]) || b[k-1] == '.' || b[k-1] == '-') {
+		k--
+	}
+	for k < e && !isDigit(b[k]) {
+		k++
+	}
+	if k == e {
+		return noHint
+	}
+	p := k
+	for p > 0 && isBlank(b[p-1]) {
+		p--
+	}
+	if p >= 2 && b[p-2] == 0xC2 && (b[p-1] == 0xA7 || b[p-1] == 0xB6) {
+		return markHint
+	}
+	if p < k && sectionWords[word(firstWord(b[:p]))] {
+		return wordHint
+	}
+	q := k
+	for q < e && isDigit(b[q]) {
+		q++
+	}
+	if q == e && idBefore(b, k) {
+		return markHint
+	}
+	return noHint
+}
+
+// firstWord returns the run of letters that ends b.
+func firstWord(b []byte) string {
+	w, _ := wordBefore(b)
+	return w
+}
+
+// idBefore reports whether the digits that start at b[k] follow an ID:
+// one to six capital letters and an optional "-".
+func idBefore(b []byte, k int) bool {
+	q := k
+	if q > 0 && b[q-1] == '-' {
+		q--
+	}
+	l := q
+	for l > 0 && isUpper(b[l-1]) {
+		l--
+	}
+	if n := q - l; n < 1 || n > 6 || notID[string(b[l:q])] {
+		return false
+	}
+	return l == 0 || (!pathtext.Alnum(b[l-1]) && b[l-1] != '_')
+}
+
+// hintAfter reports whether a hint follows the stem that ends at line[j].
+// Only gap bytes sit between them. The hint is a section mark, an ID or a
+// section word, each with a number.
+func hintAfter(line []byte, j int) bool {
+	k := j
+	for k < len(line) && isGap(line[k]) {
+		k++
+	}
+	m := k
+	for m+1 < len(line) && line[m] == 0xC2 && (line[m+1] == 0xA7 || line[m+1] == 0xB6) {
+		m += 2
+	}
+	if m > k {
+		for m < len(line) && isBlank(line[m]) {
+			m++
+		}
+		return m < len(line) && isDigit(line[m])
+	}
+	l := k
+	for l < len(line) && isLetter(line[l]) {
+		l++
+	}
+	letters := string(line[k:l])
+	if sectionWords[word(letters)] {
+		n := l
+		for n < len(line) && isBlank(line[n]) {
+			n++
+		}
+		if n > l && n < len(line) && isDigit(line[n]) {
+			return true
+		}
+	}
+	// An ID: capital letters, an optional "-", digits, and the end of the
+	// token.
+	for u := k; u < l; u++ {
+		if !isUpper(line[u]) {
+			return false
+		}
+	}
+	if n := l - k; n < 1 || n > 6 || notID[letters] {
+		return false
+	}
+	if l < len(line) && line[l] == '-' {
+		l++
+	}
+	d := l
+	for d < len(line) && isDigit(line[d]) {
+		d++
+	}
+	return d > l && (d == len(line) || (!pathtext.Alnum(line[d]) && line[d] != '_'))
+}
 
 // stemCitations returns the files that line cites by a stem with a hint.
 // It reads the stem tokens of the line first, looks each up in stems, and
@@ -121,6 +322,5 @@ func tokenChar(c byte) bool {
 
 // hasHint reports whether a hint is next to the stem at line[i:j].
 func hasHint(line []byte, i, j int) bool {
-	from := max(0, i-hintWindow)
-	return hintBefore.Match(line[from:i]) || hintAfter.Match(line[j:])
+	return hintBefore(line, i) || hintAfter(line, j)
 }

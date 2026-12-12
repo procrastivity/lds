@@ -110,12 +110,14 @@ A file also cites a Markdown file by its upper-case stem, such as
 
 The stem has six letters or more, and no other Markdown file has it in
 any case. `(DECISIONS)` has no hint, so it does not count. `DECISIONS.md`
-is a base name, so it gives one entry only.
+is a base name, so it gives one entry only. A hint word is in lower case
+or has a capital first letter.
 
-A test file cites neither by base name, by stem nor by folder. A folder counts only
-when it is a docs folder, with no listed file that is not Markdown below
-it. An image and a `.gitkeep` or `.keep` placeholder do not count. A folder with one segment counts only with the `/` after it. The
-[survey spec](../specs/survey.md#citations) gives the rules.
+A test file cites neither by base name, by stem nor by folder. A folder
+counts only when it is a docs folder, with no listed file that is not
+Markdown below it. An image and a `.gitkeep` or `.keep` placeholder do
+not count. A folder with one segment counts only with the `/` after it.
+The [survey spec](../specs/survey.md#citations) gives the rules.
 
 #### The survey state
 

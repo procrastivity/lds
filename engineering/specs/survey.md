@@ -126,19 +126,28 @@ with no extension. A stem counts when all of these are true:
 - The stem starts and ends a token, as a base name does. A stem with a
   `.` and a letter after it, as in `DECISIONS.md`, is a file name and the
   base-name rule handles it. So one file gives one entry only.
-- A hint is next to the stem on the same line. Next to means that only
-  spaces, quotes, brackets, `,`, `:` or `;` sit between the two. A hint
-  is one of these:
+- A hint is next to the stem on the same line, before it or after it.
+  Next to means that only gap characters sit between the two: a space, a
+  tab, a quote (`"` or `'`), a backtick, a bracket (open or close), `*`,
+  `,`, `:` and `;`. So "see: ARCHITECTURE" and "[D12] DECISIONS" count.
+  A hint is one of these:
   - a section mark and a number, such as `§5.3`, `§ 5` or `¶¶ 2-3`
   - an ID: one to six capital letters, an optional `-`, and digits, such
-    as `D12`, `ADR-3` or `R-7`
-  - a section word and a number: "section", "entry", "step", "item" or
-    "rule", in any case, as in "entry 7"
-  - a lead word just before the stem, in any case: "see", "per", "from",
-    "under" or "according to". "in" is not a lead word.
-- A hint before the stem may have one "of" or "in" between it and the
-  stem, as in `§5.3 of DECISIONS` or "step 3 in RUNBOOK". A lead word
-  needs no such word.
+    as `D12`, `ADR-3` or `R-7`. An encoding or a hash name, such as
+    `UTF8`, `BASE64` or `SHA256`, is not an ID.
+  - a section word and a number: "section", "subsection", "entry",
+    "step", "item" or "rule", as in "entry 7"
+  - a lead word just before the stem: "see", "per", "from", "under" or
+    "according to". "in" is not a lead word.
+- `-` is a token character, so "DECISIONS-§5" does not count.
+- A word hint is in lower case or has a capital first letter: "see" and
+  "See", not "SEE". So the SQL text `SELECT * FROM MIGRATIONS` does not
+  count.
+- A hint before the stem may have one "of" between it and the stem, as
+  in `§5.3 of DECISIONS` or "step 3 of RUNBOOK". One "in" may sit there
+  only after a section mark or an ID, as in `§5 in DECISIONS` or
+  `D12 in DECISIONS`. After a section word, "in" does not count: "step 3
+  in UPDATE mode" is not a citation. A lead word needs no such word.
 - A test file does not cite by stem.
 
 A stem with no hint, as in `(DECISIONS)` or `const MIGRATIONS = 4`, does
