@@ -48,7 +48,7 @@ what the page says.
 | `product` | The goals, the users, the concepts and the scope |
 | `architecture` | The parts of the system and how they connect |
 | `specs` | How a feature works: states, flows, schemas, edge cases |
-| `reference` | Lookup material: commands, options, config keys, error codes |
+| `reference` | Current lookup material: commands, options, config keys, error codes |
 | `behaviors` | Scenarios that a test tool can run, as `.feature` files |
 | `implementation` | Build setup, the tech stack, plans and work notes |
 
@@ -56,6 +56,10 @@ The user track is for the readers of the product. Its folders are
 `getting-started` (tutorials), `guides` (how-to), `reference` and
 `explanation`. A user page shows engineering facts in a form for
 readers. It never holds the only copy of a fact.
+
+A table of plans, such as the planned commands of an intake sheet, is not
+current lookup material. It goes to `product` or `implementation`, or to
+`other/` when it is history.
 
 Put each user page in one of the four type folders. A page directly in
 the user track root gets no index line, so `lds check` reports
@@ -80,7 +84,18 @@ an implementation page. Give the reason in one line, such as "We use X,
 not Y, because …". Such a choice can change without a new ADR.
 
 A heading such as "Decisions" or "Decided", or the words "we decided",
-does not make an ADR. Apply the test to each choice.
+does not make an ADR. Apply the test to each choice. Read the whole
+item, not its heading. These signals show that a choice passes:
+
+- A later entry amends or extends it.
+- A test, or many code comments, enforce it.
+
+A row of a decision table gets the same test. A row that fails goes to
+the page of its subject.
+
+A long ADR that holds field tables, flows or option lists is a spec in
+disguise. Keep the choice and its reasons in the ADR. Move the tables and
+flows to a spec, and link it.
 
 ## Authority order
 
@@ -120,6 +135,10 @@ of these three actions:
 - **Extend** when the decision applies to a new area and stays valid.
   Make a new ADR that says `Extends [ADR-NNNN](…)`. The old ADR stays
   `accepted`.
+
+When you write an ADR for a past choice, take its date from the entry
+text, or from `git log -S '<text>'`. Write `TODO:` only when both give
+none.
 
 ADR numbers are permanent. `lds new decision` gives the next number
 after the highest one. Never use a number again, and never renumber an

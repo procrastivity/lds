@@ -2,6 +2,7 @@ package surveyverb
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/survey"
 )
 
@@ -270,7 +272,7 @@ func TestRun_EmbedAndRelativeCitations(t *testing.T) {
 		"assets/docs/d.md":      true,
 		"assets/docs/deep/e.md": false,
 		"assets/quoted/q.md":    true,
-		"assets/other.md":       false, // "../assets/other.md" does not start a path
+		"assets/other.md":       true,  // the base name "other.md", with and without a folder
 		"scripts/a.md":          false, // "a.mdx" is another name
 		"docs/free.md":          false, // only vendored code names it
 	}
@@ -355,5 +357,181 @@ func TestRun_ProjectRootErrorNamesFlag(t *testing.T) {
 	_, err := Run(Options{Cwd: t.TempDir(), ProjectRoot: "/nonexistent/x"})
 	if err == nil || !strings.HasPrefix(err.Error(), "--project-root /nonexistent/x") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRun_HeadAloneDoesNotRewriteState(t *testing.T) {
+	dir := repo(t, map[string]string{"a.md": "a\n"})
+	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "one")
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, filepath.FromSlash(survey.File))
+	before, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A new commit moves HEAD, and no Markdown file changes.
+	put(t, dir, map[string]string{"code.go": "package x\n"})
+	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "two")
+	res, err := Run(Options{Cwd: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.State != StateUnchanged || string(before) != string(after) {
+		t.Fatalf("state = %s; the file changed:\n%s\n%s", res.State, before, after)
+	}
+	// A real change still rewrites the file, with the new head.
+	put(t, dir, map[string]string{"a.md": "changed\n"})
+	if res, err = Run(Options{Cwd: dir}); err != nil || res.State != StateUpdated {
+		t.Fatalf("after a change: %v %+v", err, res)
+	}
+	if load(t, dir).Head != res.Head {
+		t.Error("the head was not updated with the files")
+	}
+}
+
+func TestRun_BaseNameFolderAndMarkdownCitations(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"docs/log/DECISIONS.md":   "d\n",
+		"docs/log/README.md":      "r\n",
+		"docs/guides/README.md":   "r2\n",
+		"docs/guides/start.md":    "s\n",
+		"docs/guides/deep/one.md": "o\n",
+		"docs/rules.md":           "x\n",
+		"notes/PLAN.md":           "p\n",
+		"src/app.go":              "// see DECISIONS.md D12, and the README.md\n// docs/log/ has the rest\n",
+		"src/app_test.go":         "// writes PLAN.md\n",
+		"ci/job.yml":              "paths: docs/guides/**\nfile: docs/rules.md.bak\n",
+		"scripts/x.sh":            "cat docs/rules.md\n",
+		"RULES.md":                "Keep notes/ in sync; see src/ and docs/guides/start.md\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	// The first run has no dispositions: RULES.md is cited by nothing, so
+	// it does not cite yet. Mark it stay, and run again.
+	st := load(t, dir)
+	it := st.Files["RULES.md"]
+	it.Disposition = survey.DispStay
+	st.Files["RULES.md"] = it
+	data, err := st.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(survey.File)), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st = load(t, dir)
+	has := func(p, cite string) bool {
+		for _, c := range st.Files[p].CitedBy {
+			if c == cite {
+				return true
+			}
+		}
+		return false
+	}
+	cases := []struct {
+		file, cite string
+		want       bool
+	}{
+		{"docs/log/DECISIONS.md", "src/app.go:1", true},   // base name
+		{"docs/log/README.md", "src/app.go:1", false},     // a generic base name
+		{"docs/log/README.md", "src/app.go:2", true},      // a folder path
+		{"docs/log/DECISIONS.md", "src/app.go:2", false},  // a weak citation records the first line only
+		{"notes/PLAN.md", "src/app_test.go:1", false},     // a base name in a test file
+		{"docs/guides/start.md", "ci/job.yml:1", true},    // docs/guides/**
+		{"docs/guides/deep/one.md", "ci/job.yml:1", true}, // below the folder
+		{"docs/guides/README.md", "ci/job.yml:1", true},   // a README below the folder
+		{"docs/rules.md", "ci/job.yml:2", false},          // "rules.md.bak" is another name
+		{"docs/rules.md", "scripts/x.sh:1", true},         // a full path
+		{"notes/PLAN.md", "RULES.md:1", true},             // a stay Markdown file cites a folder
+		{"docs/guides/start.md", "RULES.md:1", true},      // and a path
+		{"RULES.md", "RULES.md:1", false},                 // never itself
+		{"docs/log/DECISIONS.md", "ci/job.yml:1", false},  // another folder
+	}
+	for _, c := range cases {
+		if got := has(c.file, c.cite); got != c.want {
+			t.Errorf("%s cited by %s = %v, want %v (cited_by %v)", c.file, c.cite, got, c.want, st.Files[c.file].CitedBy)
+		}
+	}
+}
+
+func TestRun_FolderMentionNeedsADocsFolder(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"docs/a.md":     "a\n",
+		"mixed/b.md":    "b\n",
+		"mixed/code.go": "package x\n",
+		"src/app.go":    "// docs/ and mixed/ and docs/*.md\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	if len(st.Files["docs/a.md"].CitedBy) != 1 {
+		t.Errorf("docs/a.md cited_by = %v", st.Files["docs/a.md"].CitedBy)
+	}
+	if got := st.Files["mixed/b.md"].CitedBy; len(got) != 0 {
+		t.Errorf("a folder with code cites nothing: %v", got)
+	}
+}
+
+func TestRun_LargeTreeKeepsTheStateSmall(t *testing.T) {
+	files := map[string]string{}
+	for i := 0; i < 400; i++ {
+		files[fmt.Sprintf("docs/guides/g%03d.md", i)] = "g\n"
+	}
+	for i := 0; i < 600; i++ {
+		files[fmt.Sprintf("src/f%03d.go", i)] = "// See docs/guides/ for the design, and docs/guides/ again.\n"
+	}
+	dir := repo(t, files)
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(survey.File)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() >= scaffold.MaxStateBytes {
+		t.Fatalf("state is %d bytes", info.Size())
+	}
+	it := load(t, dir).Files["docs/guides/g000.md"]
+	if len(it.CitedBy) != MaxCitedBy || it.CitedMore != 600-MaxCitedBy {
+		t.Errorf("cited_by %d, cited_more %d", len(it.CitedBy), it.CitedMore)
+	}
+	// The run reads the capped state again.
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRun_ImagesAndPlaceholdersDoNotMakeAFolderMixed(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"docs/guides/a.md":         "a\n",
+		"docs/guides/img/shot.PNG": "x\n",
+		"keep/b.md":                "b\n",
+		"keep/.gitkeep":            "",
+		"untr/c.md":                "c\n",
+		"src/app.go":               "// docs/guides/ and keep/ and untr/\n",
+	})
+	put(t, dir, nil)
+	if err := os.WriteFile(filepath.Join(dir, "untr", "code.go"), []byte("package x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(Options{Cwd: dir, Untracked: true}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	for p, want := range map[string]bool{"docs/guides/a.md": true, "keep/b.md": true, "untr/c.md": false} {
+		if got := len(st.Files[p].CitedBy) > 0; got != want {
+			t.Errorf("%s: cited_by %v, want cited %v", p, st.Files[p].CitedBy, want)
+		}
 	}
 }

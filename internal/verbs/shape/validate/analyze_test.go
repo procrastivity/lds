@@ -175,7 +175,7 @@ func TestAnalyze_Clean(t *testing.T) {
 	if len(r.Sources) != 1 || r.Sources[0] != want {
 		t.Fatalf("sources = %+v, want %+v", r.Sources, want)
 	}
-	if len(r.Targets) != 2 || r.Targets[0].State != StatePending || r.Targets[0].Lines != 2 || string(r.Targets[0].Data) != "## Decision\nUse Go.\n" ||
+	if len(r.Targets) != 2 || r.Targets[0].State != StatePending || r.Targets[0].Lines != 2 || string(r.Targets[0].Data) != "# Decision\nUse Go.\n" ||
 		r.Targets[1].ID != "intro" || r.Targets[1].State != StatePending {
 		t.Fatalf("targets = %+v", r.Targets)
 	}
@@ -436,7 +436,7 @@ func TestAnalyze_Targets(t *testing.T) {
 func TestAnalyze_ADRAfterExtract(t *testing.T) {
 	// The target exists with the entry's number: it does not clash with
 	// itself.
-	data := "## Decision\nUse Go.\n"
+	data := "# Decision\nUse Go.\n"
 	f := fixture{
 		recorded: map[string]string{"notes.md": notes},
 		disk:     map[string]string{adr1: data},

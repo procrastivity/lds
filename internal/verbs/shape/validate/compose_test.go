@@ -25,6 +25,24 @@ func TestCompose(t *testing.T) {
 		want  string
 	}{
 		{
+			name:  "a first heading alone at the shallowest level becomes H1",
+			files: map[string]string{"a.md": "\n## A\ntext\n### B\n#### C\n"},
+			from:  []shape.Span{span("a.md", "1-5")},
+			want:  "\n# A\ntext\n## B\n### C\n",
+		},
+		{
+			name:  "no promotion when a sibling heading is as shallow",
+			files: map[string]string{"a.md": "## A\ntext\n## B\n"},
+			from:  []shape.Span{span("a.md", "1-3")},
+			want:  "## A\ntext\n## B\n",
+		},
+		{
+			name:  "no promotion when the range starts with text",
+			files: map[string]string{"a.md": "text\n## A\n"},
+			from:  []shape.Span{span("a.md", "1-2")},
+			want:  "text\n## A\n",
+		},
+		{
 			name:  "one range",
 			files: map[string]string{"a.md": "one\ntwo\nthree\n"},
 			from:  []shape.Span{span("a.md", "2-3")},
@@ -157,5 +175,26 @@ func TestCheckParity(t *testing.T) {
 	var lerr *ldserr.Error
 	if !errors.As(err, &lerr) || lerr.Code != CodeParity {
 		t.Fatalf("checkParity = %v, want %s", err, CodeParity)
+	}
+}
+
+func TestCompose_NoPromotionWithSetext(t *testing.T) {
+	data := "## Setext sib\n\ntext one\n\nOther title\n===========\n\nmore\n"
+	texts := map[string]*Text{"a.md": NewText([]byte(data))}
+	e := shape.Entry{ID: "x", To: "docs/x.md", From: []shape.Span{span("a.md", "1-8")}}
+	got, err := Compose(e, texts)
+	if err != nil || string(got) != data {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestComposeHealed_WholeFileIntoOtherIsNotPromoted(t *testing.T) {
+	data := "## Name\ntext\n### Sub\n"
+	texts := map[string]*Text{"a.md": NewText([]byte(data))}
+	e := shape.Entry{ID: "x", To: "docs/other/a.md", From: []shape.Span{span("a.md", "1-3")}}
+	h := &Healer{InOther: func(string) bool { return true }, Moved: map[string]string{}}
+	got, err := ComposeHealed(e, texts, h)
+	if err != nil || string(got) != data {
+		t.Fatalf("got %q, %v", got, err)
 	}
 }

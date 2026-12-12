@@ -91,3 +91,18 @@ func TestParseAndValidateRefuse(t *testing.T) {
 		}
 	}
 }
+
+func TestParseErrorDoesNotOfferFresh(t *testing.T) {
+	data := "version: 1\nhead: x\ndirty: false\nfiles:\n  a.md:\n    note: a: b\n"
+	_, err := Parse("m.yaml", []byte(data))
+	if err == nil {
+		t.Fatal("no error")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "Quote a note") {
+		t.Errorf("no quoting hint: %q", msg)
+	}
+	if strings.Contains(msg, "or run lds survey --fresh") {
+		t.Errorf("offers --fresh: %q", msg)
+	}
+}

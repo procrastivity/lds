@@ -24,10 +24,15 @@ named for readers: `getting-started/` (Diátaxis tutorials), `guides/`
 (how-to), `reference/` and `explanation/`. The track README gives the
 Diátaxis term once. Everywhere else, LDS uses the folder name.
 
-Each track can also have an `other/` folder, for files that fit no layer
-and no user type, such as old handoff notes
+Each track can also have an `other/` folder. It is for files that fit no
+layer and no user type and hold no lasting fact, such as a verification record
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
+It is a last choice. A file that code cites by name, by a rule number or by
+an ID goes into the layers, and so does a file with a decision table. Only
+its session-only lines go to `other/`.
+
 An `other/` folder is not a layer, and it is not in the authority order.
+No `other/` page is a live entry point for agents.
 `lds check` applies no layer rule and no template rule to its pages. The
 folder has a plain README index, and the README of the track links the
 folder when it has pages.

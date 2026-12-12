@@ -52,8 +52,9 @@ The first run of `lds survey` in a project with no survey state:
    list the untracked files that git does not ignore.
 3. For each file, record its sha256 and its line count.
 4. Suggest a kind for each file (see [Kinds](#kinds)).
-5. For each file, list each tracked file that is not Markdown and that
-   names the path of the file, as `path:line`.
+5. For each file, list each file that cites it, as `path:line`. A
+   tracked file that is not Markdown can cite it, and so can a Markdown
+   file that stays (see [Citations](#citations)).
 6. Write `.lds/survey/manifest.yaml`.
 7. Print a summary, and the next step.
 
@@ -72,7 +73,7 @@ the first kind in this table wins.
 | `tool-state` | A folder in the path starts with `.`, for example `.wip/` or `.github/`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
-| `cited` | A tracked file that is not Markdown names the path. | none |
+| `cited` | A citing file names the file (see [Citations](#citations)). | none |
 | `root-readme` | The file is `README.md` in the project root. | none |
 | `local-readme` | The file is a `README.md` in a folder that also holds tracked files that are not Markdown. | `stay` |
 | `doc` | Any other Markdown file. | none |
@@ -83,6 +84,57 @@ of another kind counts as decided.
 
 Other Markdown in a track, such as `docs/notes.md` after `lds init`, gets
 its normal kind.
+
+### Citations
+
+A file cites a Markdown file in one of three ways:
+
+- It names the path of the file, from the root or from its own folder.
+- It names the base name of the file, such as `DECISIONS.md`, with a
+  folder in front of it or none. This counts only when the base name is
+  distinctive: no other Markdown file has the same name, the stem has
+  at least five characters, and the stem is not a common one
+  (`readme`, `index`, `changelog`, `contributing`, `license`, `notes`,
+  `todo`, `history`, `authors`, `security`). A test file does not cite a
+  file by base name, because a test often writes a file with the same
+  name as a doc. A test file still cites a full path.
+- It names a folder path, such as `docs/guides/` or `docs/guides/**`.
+  The folder cites each Markdown file below it. These rules apply:
+  - Only a docs folder counts: no listed file that is not Markdown is
+    in it, at any depth. The listed files are the ones that the run
+    surveys, so `--untracked` adds the untracked files. An image (`png`,
+    `jpg`, `jpeg`, `gif`, `svg`, `webp`, in any case) and a placeholder
+    (`.gitkeep`, `.keep`) do not count. A folder with code in it gets no
+    folder citation as a whole.
+  - A folder with one segment counts only with the `/` after it, as in
+    `docs/`.
+  - A `/` that a name follows is a file path. A `/` that a single `*`
+    follows is a pattern, so `docs/*.md` in a CI file cites nothing by
+    folder. This gap is known.
+  - A path from the root does not name a folder when the citing file has
+    a folder of the same text below its own folder.
+
+The files that cite are the tracked files that are not Markdown, and the
+Markdown files that stay: a file with the disposition `stay`, or a file
+that a tracked file that is not Markdown cites and that has no
+disposition yet. A Markdown file in a folder that starts with `.`, in
+`vendor/` or `node_modules/`, or that is a page lds manages, never cites.
+A page that lds manages is never a base-name or folder target. A file
+does not cite itself. A test file cites neither by base name nor by
+folder. It still cites a full path.
+
+The state stays small:
+
+- A base-name or folder citation records one `cited_by` entry for each
+  citing file: the first line. A full path records each line.
+- A file records at most 20 `cited_by` entries, the first 20 in path
+  order. The field `cited_more` holds the count of the others. The kind
+  still counts them.
+
+The survey needs the base name, because code often says "see
+DECISIONS.md D12" with no path. It needs the folder, because a CI file or
+a rule file often names a docs folder. It needs the Markdown citers, because
+a rule file that a tool reads can name a doc that a move would break.
 
 A `cited` file can be a runtime asset, such as a file that a `//go:embed`
 line loads. It can also be a doc that a CI file or a code comment points
@@ -97,9 +149,16 @@ to. The skill reads the citations to tell the two cases apart.
 | `stay` | The file stays in place. lds does not change it. |
 | `ignore` | The file is not documentation. lds does not change it. |
 
-The skill shapes the useful ranges of a file before it moves the rest
-to `other/`. In a shape manifest, one file can have some ranges in the
-layers and its other lines in one whole-file entry under `other/`.
+`move-other` follows the last-choice rule of ADR-0007. The skill reads the
+file first. It shapes the useful ranges before it moves the rest to
+`other/`. In a shape manifest, one file can have some ranges in the layers
+and its other lines in one entry under `other/`.
+
+Only a file with no lasting fact moves whole. A file never moves whole when
+code cites it by name, by a rule number or by an ID. A file with a decision
+table never moves whole either. The survey cannot tell these cases, so the skill
+checks the citations and reads the file. The `track` field is only for
+`move-other`.
 
 ### State Machine
 
@@ -158,7 +217,7 @@ field except `disposition`, `track` and `note`.
 
 ```yaml
 version: 1
-head: 3f2a9c1              # the commit at the last run
+head: 3f2a9c1              # the commit at the last run that changed the files
 dirty: false               # the work tree had changes at the last run
 files:
   docs/tooling.md:
@@ -186,13 +245,14 @@ files:
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `version` | integer | yes | 1 | The schema version. |
-| `head` | string | yes | none | The commit at the last run. |
-| `dirty` | boolean | yes | none | The work tree had changes at the last run. |
+| `head` | string | yes | none | The commit at the last run that changed `files`. |
+| `dirty` | boolean | yes | none | The work tree had changes at that run. |
 | `files` | map | yes | none | One entry for each Markdown file, by its path from the root. |
 | `sha256` | string | yes | none | The hash of the file at the last run. |
 | `lines` | integer | yes | none | The line count of the file. |
 | `kind` | string | yes | none | The suggested kind (see [Kinds](#kinds)). |
-| `cited_by` | list | no | empty | Each `path:line` that names this file. |
+| `cited_by` | list | no | empty | The first 20 `path:line` entries that cite this file. |
+| `cited_more` | integer | no | 0 | The number of citations beyond those 20. |
 | `changed` | boolean | no | false | The file changed since the run that set its disposition. |
 | `disposition` | string | no | none | `shape`, `move-other`, `stay` or `ignore`. |
 | `track` | string | no | none | `engineering` or `user`. Only with `move-other`. |
@@ -270,7 +330,7 @@ files:
 | Error Condition | Error Code/Type | Message | Recovery |
 | --- | --- | --- | --- |
 | The root is not in a git work tree | `refusal.not-git` | the survey needs a git work tree | Run `git init`, or run lds in the repository. |
-| The state file does not parse, or breaks a validation rule | `refusal.survey-invalid` | the path, the line and the rule | Fix the file, or run `lds survey --fresh`. |
+| The state file does not parse, or breaks a validation rule | `refusal.survey-invalid` | the path, the line and the rule | Fix that line. For a YAML error, quote a value that holds a colon followed by a space, or a `#`. Do not run `lds survey --fresh`: it drops every disposition. |
 | A path that lds writes is a symbolic link | `refusal.unsafe-path` | the path | Remove the link. |
 | `git` fails | `internal.git` | the git error | Fix the git repository. |
 
@@ -323,10 +383,16 @@ for the user before it runs `lds init`.
 
 ## Implementation Notes
 
-- The citation search reads each tracked file that is not Markdown. It
-  skips a file that holds a NUL byte, a file over 2 MiB, each file
-  under `.lds/`, and each file under `vendor/` or `node_modules/`.
-- The search looks for the path as plain text. The path must start a
+- The citation search reads each tracked file that is not Markdown, and
+  each Markdown file that stays. It skips a file that holds a NUL byte,
+  a file over 2 MiB, each file under `.lds/`, and each file under
+  `vendor/` or `node_modules/`.
+- A run that changes no file entry leaves the state file as it is, even
+  when `HEAD` moved. So a committed state stays clean after a read-only
+  run. `head` and `dirty` change only with the files.
+- The search looks for the path as plain text. A base name and a folder
+  follow the same token rule, except that a base name may follow a `/`
+  (see [Citations](#citations)). The path must start a
   token: the character before it is not a letter, a digit, `_`, `-`, `.`
   or `/`. A path that starts with `./` still counts. The same rule
   applies after the path.
@@ -337,8 +403,9 @@ for the user before it runs `lds init`.
   A folder pattern takes the files below it. Names that start with `.`
   or `_` need the `all:` prefix. Embed patterns of other languages stay
   an open question.
-- The search does not find a citation by name, for example "the
-  conventions doc". The skill reads the text for those.
+- The search does not find a citation by a name with no extension, for
+  example "the conventions doc" or "DECISIONS D12". The skill reads the
+  text for those.
 - The survey writes only in `.lds/survey/`.
 
 ---
@@ -358,3 +425,4 @@ for the user before it runs `lds init`.
 | Version | Date | Changes |
 | --- | --- | --- |
 | 0.1 | 2026-12-11 | The initial draft, from a survey of six test projects. |
+| 0.2 | 2026-12-11 | After the evaluation runs: base-name, folder and Markdown citations; `head` changes only with the files; the YAML error gives no `--fresh` hint. |

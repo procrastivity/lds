@@ -72,3 +72,20 @@ The change touches only the link target. It keeps any `#fragment` and
 `?query`. Parity still counts lines, and the count does not change.
 Every other byte stays verbatim. The
 [shape route](../specs/shape-route.md#links-stay-verbatim) gives the rule.
+
+2026-12-11: A second exception to the verbatim copy. An entry with no
+`title` can start with a heading of its own. That means the first
+non-blank line of its first range is an ATX heading deeper than H1. No other
+heading in the ranges is as shallow, and no range holds a Setext heading. In that case `extract` makes the
+heading the H1 of the page, and it moves the deeper headings by the same
+number of levels.
+
+The evaluation runs showed the alternative. With no title, the page had
+no H1. With a title, the H1 repeated the heading.
+
+This change adds and removes no line, so the parity count does not change.
+`lds shape validate` composes the page the same way, so it allows exactly
+this change. An entry that moves one whole source file into an `other/`
+folder does not get it, because that move stays verbatim apart from its
+links. The [shape route](../specs/shape-route.md#a-first-heading-becomes-the-h1)
+gives the rule.

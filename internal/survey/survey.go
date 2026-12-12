@@ -86,6 +86,7 @@ type Item struct {
 	Lines       int      `yaml:"lines"`
 	Kind        string   `yaml:"kind"`
 	CitedBy     []string `yaml:"cited_by,omitempty,flow"`
+	CitedMore   int      `yaml:"cited_more,omitempty"`
 	Changed     bool     `yaml:"changed,omitempty"`
 	Disposition string   `yaml:"disposition,omitempty"`
 	Track       string   `yaml:"track,omitempty"`
@@ -100,7 +101,7 @@ var sha256Text = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func Parse(file string, data []byte) (*State, error) {
 	var node yaml.Node
 	if err := yaml.Unmarshal(data, &node); err != nil {
-		return nil, invalid(file, 0, err.Error())
+		return nil, invalid(file, 0, err.Error()+yamlHint)
 	}
 	if node.Kind != yaml.DocumentNode || len(node.Content) != 1 || node.Content[0].Kind != yaml.MappingNode {
 		return nil, invalid(file, 1, "the state must be a mapping with version, head, dirty and files")
@@ -206,10 +207,18 @@ func validPath(p string) bool {
 		p != ".." && !strings.HasPrefix(p, "../") && !strings.Contains(p, "\\")
 }
 
+// yamlHint tells how to repair a state that does not parse as YAML. It
+// does not offer --fresh, because that drops every disposition.
+const yamlHint = ". Quote a note that holds a colon followed by a space, or a #, with double quotes. Do not run lds survey --fresh: it drops every disposition"
+
 func invalid(file string, line int, rule string) error {
 	where := file
 	if line > 0 {
 		where = fmt.Sprintf("%s:%d", file, line)
 	}
-	return ldserr.New(CodeInvalid, fmt.Sprintf("%s: %s; fix the file, or run lds survey --fresh", where, rule))
+	fix := "fix the file"
+	if line > 0 {
+		fix = "fix that line of the file"
+	}
+	return ldserr.New(CodeInvalid, fmt.Sprintf("%s: %s; %s", where, rule, fix))
 }

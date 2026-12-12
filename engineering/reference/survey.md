@@ -70,7 +70,7 @@ A file gets one kind. When more than one kind applies, the first row wins.
 | `tool-state` | A folder in the path starts with `.`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
-| `cited` | A tracked file that is not Markdown names the path. | none |
+| `cited` | A citing file names the file (see Citations). | none |
 | `root-readme` | The file is `README.md` in the project root. | none |
 | `local-readme` | The file is a `README.md` in a folder that also holds tracked files that are not Markdown. | `stay` |
 | `doc` | Any other Markdown file. | none |
@@ -84,15 +84,25 @@ other kinds do not wait.
 A tracked file that is not Markdown cites a Markdown file when it names
 the path of the file as plain text. It can write the path from the root,
 or from its own folder. A Go file also cites each file that a
-`//go:embed` pattern takes.
+`//go:embed` pattern takes. A Markdown file that stays cites in the same
+way. A file that stays has the disposition `stay`. A file that code cites
+and that has no disposition yet counts too.
 
-The character before and the character after the path must not be a
-letter, a digit, `_`, `-`, `.` or `/`. A dot that ends a sentence is
-fine. A path that starts with `./` still counts.
+A file also cites a Markdown file when it names the base name of the
+file, such as `DECISIONS.md`. It also cites each file below a folder
+that it names, such as `docs/guides/` or `docs/guides/**`.
 
-The search skips files under `.lds/`, `vendor/` and `node_modules/`. It
-also skips files with a NUL byte and files over 2 MiB. The state records
-each citation as `path:line`.
+A base name counts only when it is distinctive:
+
+- No other Markdown file has it.
+- Its stem has five characters or more.
+- The stem is not `readme`, `index`, `changelog`, `contributing`,
+  `license`, `notes`, `todo`, `history`, `authors` or `security`.
+
+A test file cites neither by base name nor by folder. A folder counts only
+when it is a docs folder, with no listed file that is not Markdown below
+it. An image and a `.gitkeep` or `.keep` placeholder do not count. A folder with one segment counts only with the `/` after it. The
+[survey spec](../specs/survey.md#citations) gives the rules.
 
 #### The survey state
 
@@ -102,12 +112,13 @@ except `disposition`, `track` and `note`.
 | Field | Meaning |
 |-------|---------|
 | `version` | The schema version, `1`. |
-| `head` | The commit at the last run. It is empty when the repository has no commit. |
-| `dirty` | The work tree had changes at the last run. |
+| `head` | The commit at the last run that changed `files`. A run that changes nothing else leaves it as it is. It is empty when the repository has no commit. |
+| `dirty` | The work tree had changes at that run. |
 | `files` | One entry for each Markdown file, by its path from the root. |
 | `sha256`, `lines` | The hash and the line count of the file at the last run. |
 | `kind` | The suggested kind. |
-| `cited_by` | Each `path:line` that names the file. |
+| `cited_by` | The first 20 `path:line` entries that cite the file. A base-name or folder citation gives one entry for each citing file. |
+| `cited_more` | The number of citations beyond the first 20. |
 | `changed` | The file changed since the run that set its disposition. The skill removes it after it checks the disposition. |
 | `disposition` | `shape`, `move-other`, `stay` or `ignore`. |
 | `track` | `engineering` or `user`. It is required with `move-other`, and it is not allowed with another disposition. `user` needs a user track in the config, when the config exists. |
@@ -115,7 +126,9 @@ except `disposition`, `track` and `note`.
 
 A state that does not parse, or that breaks a rule, is
 `refusal.survey-invalid`. The message names the file, the line and the
-rule.
+rule. For a YAML error, it tells you to quote a value that holds a colon
+and a space, or a `#`. It does not suggest `--fresh`, because
+`--fresh` drops every disposition.
 
 #### Report of a later run
 
@@ -144,7 +157,7 @@ deleted, flagged and undecided file. The last line is `next:`. Warnings
 go to stderr.
 
 JSON output has `schemaVersion: 1`, `root`, `state` (`created`,
-`updated` or `unchanged`), `head`, `dirty`, `first`, `files` and
+`updated` or `unchanged`), `head`, `dirty` (the values of this run, not of the file), `first`, `files` and
 `kinds`. It has the lists `new`, `changed`, `deleted`, `kindChanged`,
 `flagged` and `undecided`. It ends with `checkErrors` (`-1` when the run did not check), `next`
 and `warnings`.

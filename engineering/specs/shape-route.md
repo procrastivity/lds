@@ -58,6 +58,9 @@ deletes that source.
 - The skill fixes the links in the reshape commit.
 - `lds shape close` warns about each page that still links to a deleted
   source.
+- `lds shape close` also warns about each line that names a deleted
+  source path in plain text or in a code span (see
+  [Mentions of a closed source](#mentions-of-a-closed-source)).
 
 This keeps the extract a pure copy with exact parity. A link to a heading
 in another source would need a map from headings to entries.
@@ -84,6 +87,31 @@ amendment of 2026-12-11):
 `lds check` reports a link finding in a page below an `other/` folder as
 advisory, because the page is history. A link finding in the `README.md`
 index of an `other/` folder, which lds writes, stays an error.
+
+### A first heading becomes the H1
+
+An entry with no `title` can start with a heading of its own. Then
+`extract` promotes that heading, so that the page has an H1 and no
+second heading with the same text.
+
+- The first non-blank line of the first range is an ATX heading deeper
+  than H1, such as `## Name`.
+- No other heading in the ranges is as shallow as that heading.
+- No range holds a Setext heading, because the promotion does not count
+  its level.
+- `extract` makes that heading H1. It moves each deeper heading by the same
+  number of levels. A heading in code does not move.
+- The change adds and removes no line, so the parity count is the sum of
+  the range lines and the separators.
+- `lds shape validate` composes the page in the same way. It allows exactly
+  this change, and no other change to a heading.
+- With a `title`, the title rule applies and the promotion does not.
+  An entry that moves one whole source file into an `other/` folder gets
+  no promotion, because that move stays verbatim apart from its links.
+
+When a range has a heading as shallow as its first heading, `extract`
+leaves all headings as they are. The skill then sets a `title`, or splits
+the entry.
 
 ### Confidence is a manifest field only
 
@@ -114,6 +142,35 @@ the close-out does not renumber.
 `lds shape close` removes `.lds/shape/` only when the folder is empty
 after it deletes the manifest. When the folder holds other files, the
 folder stays, and the command writes a warning.
+
+### Mentions of a closed source
+
+A Markdown link is not the only way to point to a source. A page, a page
+below `other/`, a code comment, a script or a config file can name the
+path of a source. It can do so in plain text or in a code span. After the close, such a
+line points to a file that does not exist, and `lds check` cannot see it.
+
+`lds shape close` reports these lines as advisory warnings. It does not
+refuse. The sources are already in the pages, and the fix is a text edit
+that the skill makes after the close.
+
+- It reads each file that git lists, tracked or untracked and not ignored.
+  Outside a git work tree it reads each file below the root, except the
+  folders that start with `.`, `vendor` and `node_modules`. It skips
+  `.lds/`, a file with a NUL byte, and a file over 2 MiB.
+- A line counts when it names the path of a deleted source as a token, with
+  the same boundary rules as the [survey](survey.md#citations): a path from
+  the root, or a path from the folder of the file. The second form can
+  start with `../`, as in `../../notes.md`.
+- A line that a link warning already reports gets no second warning.
+- Each warning has the form `<file>:<line>: names deleted <source>`. The JSON
+  output lists them as `mentions`, with `file`, `line` and `source`.
+
+`lds check` does not report them. After the close, the manifest that names
+the deleted sources is gone. So `check` cannot tell a mention of a deleted
+source from a path that was never a source. A check of code-span
+paths that do not exist is a possible later work (see the
+[backlog](../implementation/backlog.md)).
 
 ### Former IDs
 
@@ -177,7 +234,7 @@ entries:
     from:                       # ordered; one item is the normal case
       - {file: notes/decisions.md, lines: 12-48}
     to: engineering/decisions/0001-use-sqlite.md
-    title: Use SQLite for local storage   # optional
+    title: Use SQLite for local storage   # optional; with none, a first heading becomes the H1
     confidence: high            # review aid only
     reason: chooses between alternatives; expensive to reverse
     aliases: [D12]              # optional: the former IDs of this page
@@ -205,6 +262,11 @@ these things:
 
 A target can be in the `other/` folder of a track
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).
+That ADR makes `other/` a last choice. A file that code cites does not
+move whole, and neither does a file that holds a decision table.
+
+The reshape commit can fix stale paths in an `other/` page and strip its
+authority claims. It changes nothing else there.
 `lds shape validate` accepts such a target, as it accepts any path below a
 track root. It also accepts a `README.md` target below `other/`, such as
 `docs/other/handoffs/README.md`, but not the index of `other/` itself.

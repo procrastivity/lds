@@ -62,6 +62,10 @@ type Result struct {
 	Workspace string `json:"workspace"`
 	// Links are the links to a deleted source, in page and line order.
 	Links []Link `json:"links"`
+	// Mentions are the lines that name a deleted source in plain text or
+	// in a code span, in the pages, the other/ pages and the code, in
+	// file and line order.
+	Mentions []Mention `json:"mentions"`
 }
 
 // Run reads the shape manifest of proj, analyzes it as lds shape validate
@@ -107,6 +111,7 @@ func Close(proj *project.Project, report *validate.Report) (*Result, error) {
 		ManifestEntries: []string{},
 		Readmes:         []scaffold.IndexResult{},
 		Links:           []Link{},
+		Mentions:        []Mention{},
 	}
 	w := &scaffold.Writer{Root: root, Verb: verb, Manifest: manifest, ManifestPresent: manifestPresent}
 	deleted := map[string]bool{}
@@ -156,6 +161,7 @@ func Close(proj *project.Project, report *validate.Report) (*Result, error) {
 			res.Links = append(res.Links, Link{Page: l.Page, Line: l.Line, Source: l.Target})
 		}
 	}
+	res.Mentions = append(res.Mentions, mentions(root, res.Deleted, res.Links)...)
 	return res, nil
 }
 

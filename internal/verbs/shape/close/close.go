@@ -62,7 +62,17 @@ When a step fails, the error names the files that it deleted.
 Last, lds shape close finds each link to a deleted source, in the pages
 that lds check reads, and writes a warning on stderr:
 "<page>:<line>: links to deleted <source>". lds check then reports these
-links as link.broken. A warning does not change the exit code.
+links as link.broken.
+
+It also finds each line that names the path of a deleted source in plain
+text or in a code span, in any file that git lists (tracked, or untracked
+and not ignored): a page, a page below other/, a code comment, a script
+or a config file. A file names a source by its path from the root, or by
+its path from its own folder. It writes a warning for each such line:
+"<file>:<line>: names deleted <source>". lds check does not find these
+lines. Point each one to the page that now holds the fact. A line that a
+link warning already reports is not repeated. A warning does not change
+the exit code.
 
 The run prints "deleted <source>" for each source, "updated <readme>" or
 "current <readme>" for each README index, "deleted ` + shape.File + `",
@@ -71,7 +81,8 @@ and "removed ` + shape.Dir + `/".
 With --json, stdout is one JSON value. It holds the root, the deleted
 sources, the sources whose .lds/manifest.yaml entries it removed
 (manifestEntries), the READMEs (as lds shape extract gives them), the
-workspace (removed or kept), and the links (page, line, source). With a
+workspace (removed or kept), the links (page, line, source), and the
+mentions (file, line, source). With a
 finding, stdout is the JSON value of lds shape validate.`
 }
 
@@ -161,8 +172,8 @@ func WriteText(w io.Writer, res *Result) error {
 }
 
 // WriteWarnings writes each README warning, the warning for a kept
-// .lds/shape/ folder, and one warning for each link to a deleted source,
-// each as one "lds: shape close: <warning>" line.
+// .lds/shape/ folder, one warning for each link to a deleted source, and
+// one for each line that names a deleted source, each as one "lds: shape close: <warning>" line.
 func WriteWarnings(w io.Writer, res *Result) error {
 	var warnings []string
 	for _, r := range res.Readmes {
@@ -175,6 +186,9 @@ func WriteWarnings(w io.Writer, res *Result) error {
 	}
 	for _, l := range res.Links {
 		warnings = append(warnings, fmt.Sprintf("%s:%d: links to deleted %s", l.Page, l.Line, l.Source))
+	}
+	for _, m := range res.Mentions {
+		warnings = append(warnings, fmt.Sprintf("%s:%d: names deleted %s", m.File, m.Line, m.Source))
 	}
 	for _, s := range warnings {
 		if _, err := fmt.Fprintf(w, "lds: %s: %s\n", verb, s); err != nil {
