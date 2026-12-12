@@ -171,9 +171,10 @@ files:
     vars:
       index: |-
         - [Asset export](asset-export.md)
+        - [Asset update](asset-update.md)
         - [Survey](survey.md)
         - [Template update](template-update.md)
-    rendered: sha256:0a73349313adc53dccd5f2d25c7869107d50c151e2e79ad4308a06fc77aca159
+    rendered: sha256:8e8cf6d72fde1e6f71167f5f5d78f3c1a6368a1bdd3b0370e34cb70b42c9d251
   - path: engineering/reference/asset-export.md
     asset: templates/reference-cli.md
     source: embedded
@@ -182,6 +183,14 @@ files:
       date: "2026-12-11"
       title: Asset export
     rendered: sha256:a79bd50e9c5b80a6b4844b68a3805346df7299e0fb379fbaa930021390ae377f
+  - path: engineering/reference/asset-update.md
+    asset: templates/reference-cli.md
+    source: embedded
+    template: sha256:824a967065c368dff957f1418fdb3819176d1a6c03e1b23baabb38b34ec41606
+    vars:
+      date: "2026-12-12"
+      title: Asset update
+    rendered: sha256:33805e94ce1f8f00b08264adf2fbf8c2ec027b15b26a3aa637aae4bc96e145c0
   - path: engineering/reference/survey.md
     asset: templates/reference-cli.md
     source: embedded
@@ -206,6 +215,7 @@ files:
       index: |-
         - [Appendices](appendices.md)
         - [Asset export and base recovery](asset-export.md)
+        - [Asset update](asset-update.md)
         - [Base cleanup](base-cleanup.md)
         - [Recovery cleanup](recovery-cleanup.md)
         - [Recovery restore](recovery-restore.md)
@@ -213,7 +223,7 @@ files:
         - [The survey](survey.md)
         - [Template merge](template-merge.md)
         - [Template update](template-update.md)
-    rendered: sha256:7544a4358bce05fcd13da29739a8064eb2ed3cd703f35fa72c3fb07a2a9f14f2
+    rendered: sha256:5f69584dfd5daad3bb65970544d05f7b91a14c833d62df5eb103f654414c701c
   - path: engineering/specs/asset-export.md
     asset: templates/spec-feature.md
     source: embedded
@@ -222,14 +232,14 @@ files:
       date: "2026-12-11"
       title: Asset export and base recovery
     rendered: sha256:8f7883dbed48b0ff4ca9e716867060d83097a705ca700eebc8fc9dd913d0aa04
-  - path: engineering/specs/survey.md
+  - path: engineering/specs/asset-update.md
     asset: templates/spec-feature.md
     source: embedded
     template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
     vars:
-      date: "2026-12-11"
-      title: The survey
-    rendered: sha256:cc8c133ecea3b64cbaf3650fed343fd0fdeffb289dfb342d767627ef082b9fe9
+      date: "2026-12-12"
+      title: Asset update
+    rendered: sha256:b1d53adca7f69e1be6c875ad102a746e3a3add4712ee22646e30e0633aae3da8
   - path: engineering/specs/base-cleanup.md
     asset: templates/spec-feature.md
     source: embedded
@@ -254,6 +264,14 @@ files:
       date: "2026-12-11"
       title: Recovery restore
     rendered: sha256:36dcbdd85c9e482cca1287382024722b6aa4d410c6a6fd93e95f943e3b03693c
+  - path: engineering/specs/survey.md
+    asset: templates/spec-feature.md
+    source: embedded
+    template: sha256:756e29a9de1e9c26245c76a2807fa475416b6461db0476c39c627e6401f817a2
+    vars:
+      date: "2026-12-11"
+      title: The survey
+    rendered: sha256:cc8c133ecea3b64cbaf3650fed343fd0fdeffb289dfb342d767627ef082b9fe9
   - path: engineering/specs/template-merge.md
     asset: templates/spec-feature.md
     source: embedded

@@ -114,7 +114,8 @@ changed templates to existing pages.
 
 ## Open Questions
 
-None for export and base recovery. Update is a separate change.
+None for export and base recovery. The [asset update draft](asset-update.md)
+covers existing recorded exports.
 
 ## Revision History
 

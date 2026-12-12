@@ -59,8 +59,9 @@ Build a protected hash set from these sources:
 - Every present before/after entry in new operation metadata.
 - Displaced and selected entry states in restore-operation bundles.
 
-This includes references from raw exports, source/variable changes and
-merge-mode recovery. Edited file hashes and `merged.md` hashes are not
+This includes [raw export bundles](asset-update.md#raw-export-bundles),
+source or variable changes and merge-mode recovery.
+Edited file hashes and `merged.md` hashes are not
 raw-template references. Recorded entry absence contributes no hash.
 
 Read every entry even when its target page is gone. A stale manifest
