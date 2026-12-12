@@ -52,12 +52,10 @@ The names and flags are engineering proposals. Project scope uses the
 selected project's `.lds/`. User scope uses `$XDG_CONFIG_HOME/lds`, or
 `~/.config/lds`, and works outside a project.
 
-Raw asset updates have accepted recovery roots in
-[BDS-330](https://linear.app/beausimensen/issue/BDS-330): project
-`.lds/updates/<id>/` and user `<user-root>/updates/<id>/`. Placement does
-not prove format compatibility. This draft defines rendered-page restore
-and a format that can represent raw exports. Raw-export integration must
-validate its path and entry rules before claiming command support.
+The [asset update draft](asset-update.md#accepted-policy) records the
+accepted recovery roots. This draft defines rendered-page restore.
+Raw restore requires separate integration and validation of the proposed
+[export paths, entries and snapshots](asset-update.md#raw-export-bundles).
 
 ## Behavior
 
@@ -140,8 +138,8 @@ Force can preserve newer state, but cannot invent a missing source snapshot.
 
 ### New operations identify all targets before replacement
 
-The following format is a draft engineering proposal shared by these four
-specifications. It does not change existing bundles in place.
+The following format is a shared engineering proposal. It does not change
+existing bundles in place.
 
 Keep random 128-bit lowercase hexadecimal batch identifiers and numbered
 target directories. New batches have `operation.yaml` at the batch root.

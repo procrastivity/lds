@@ -43,7 +43,7 @@ latest batch, all batches, or data older than a date.
 Project recovery lives below `.lds/updates/`. User recovery lives below
 `<user-root>/updates/`, beside its manifest and bases. The user root is
 `$XDG_CONFIG_HOME/lds`, or `~/.config/lds`. This placement is accepted in
-[BDS-330](https://linear.app/beausimensen/issue/BDS-330).
+the [asset update policy](asset-update.md#accepted-policy).
 
 ## Behavior
 
@@ -62,8 +62,9 @@ report what is known and label the rest unknown.
 
 Complete legacy bundles have the five shipped files. Merge bundles add
 `merged.md` and operation metadata. Restore bundles can record independent
-file and entry absence. Raw-export identification must follow its own
-validated format. A shared parent directory does not prove compatibility.
+file and entry absence. Validate [raw export bundles](asset-update.md#raw-export-bundles)
+by their operation, scope, paths and entries. A shared parent directory
+does not prove compatibility.
 
 The following cases require force:
 

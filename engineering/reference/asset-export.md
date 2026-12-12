@@ -73,5 +73,6 @@ and retains the exact edited template as its base.
 ## See Also
 
 - [Export and base recovery specification](../specs/asset-export.md)
+- [Asset update (draft)](asset-update.md)
 - [Retained override bases](../decisions/0006-retain-override-bases.md)
 - [Template updates](template-update.md)
