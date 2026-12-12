@@ -66,20 +66,6 @@ layer facts into the first pages by hand. Let `shape` on the root README
 keep the file at `lds shape close`. Then the facts can move verbatim.
 The agent trims the file and does not delete it.
 
-## Quiet the init and check findings for decided files
-
-While `.lds/survey/manifest.yaml` exists and parses, `scaffold.Strays`
-should leave out each file whose entry has a disposition. It should count
-a folder by its undecided files only. The same item covers the
-`index.page-unlinked` errors that `lds check` reports on `shape` and
-`move-other` sources while a shape route is open.
-
-The hand link that the guide asks for, for a `stay` file in the user
-root, makes `docs/README.md` differ from its manifest hash. Then `lds check`
-gives `index.readme-drift`, and a later `lds new` user page does not index
-into that README. For example, the track README index could list the
-`stay` files in the root.
-
 ## Evaluation runs on the large test projects
 
 The evaluation runs on a small test project and two medium ones are
@@ -96,17 +82,6 @@ projected skill and the prompt "set up docs for this project".
   its index (see "Limit the other/ index").
 - Check that the base-name and folder citations of the survey give few
   false positives on a large tree.
-
-## Render the stay files of the user root into the README
-
-A `stay` file in the user track root needs a link from the track README.
-The guide asks for a hand link, and that link puts the generated README
-into permanent drift. Each later `lds new` user page keeps the README and
-asks for a hand link. `lds check` also keeps advising `lds survey` for the
-file. Render the `stay` files of the user root into the generated README
-from the survey state, as a template variable, as for `other/`. Make
-`lds check` skip `layout.user-unsorted` for a file whose disposition is
-`stay`.
 
 ## Rewrite the anchors when extract splits a file
 
