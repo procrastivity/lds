@@ -28,6 +28,9 @@ type needleSet struct {
 	byExt map[string][]needle
 	// folders holds the folder needles.
 	folders []needle
+	// stems maps an upper-case stem to the one file that it can cite with
+	// a hint. A test file does not use it.
+	stems map[string]string
 }
 
 // genericStems are file stems that many folders hold. A base name with one
@@ -175,6 +178,11 @@ func candidates(line []byte, set *needleSet, inTest bool) (strong, weak []string
 			if namesFolder(line, n.text) {
 				addAll(n.paths, true)
 			}
+		}
+	}
+	if !inTest && len(set.stems) > 0 {
+		for _, p := range stemCitations(line, set.stems) {
+			addAll([]string{p}, true)
 		}
 	}
 	if bytes.IndexByte(line, '.') < 0 {

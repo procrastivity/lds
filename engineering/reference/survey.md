@@ -99,7 +99,20 @@ A base name counts only when it is distinctive:
 - The stem is not `readme`, `index`, `changelog`, `contributing`,
   `license`, `notes`, `todo`, `history`, `authors` or `security`.
 
-A test file cites neither by base name nor by folder. A folder counts only
+A file also cites a Markdown file by its upper-case stem, such as
+`DECISIONS`, with a hint next to it on the same line:
+
+- a section mark and a number, such as `§5.3` or `¶ 4`
+- an ID, such as `D12` or `ADR-3`
+- a section word and a number, such as "entry 7" or "step 3"
+- a lead word just before the stem: "see", "per", "from", "under" or
+  "according to"
+
+The stem has six letters or more, and no other Markdown file has it in
+any case. `(DECISIONS)` has no hint, so it does not count. `DECISIONS.md`
+is a base name, so it gives one entry only.
+
+A test file cites neither by base name, by stem nor by folder. A folder counts only
 when it is a docs folder, with no listed file that is not Markdown below
 it. An image and a `.gitkeep` or `.keep` placeholder do not count. A folder with one segment counts only with the `/` after it. The
 [survey spec](../specs/survey.md#citations) gives the rules.
@@ -117,7 +130,7 @@ except `disposition`, `track` and `note`.
 | `files` | One entry for each Markdown file, by its path from the root. |
 | `sha256`, `lines` | The hash and the line count of the file at the last run. |
 | `kind` | The suggested kind. |
-| `cited_by` | The first 20 `path:line` entries that cite the file. A base-name or folder citation gives one entry for each citing file. |
+| `cited_by` | The first 20 `path:line` entries that cite the file. A base-name, stem or folder citation gives one entry for each citing file. |
 | `cited_more` | The number of citations beyond the first 20. |
 | `changed` | The file changed since the run that set its disposition. The skill removes it after it checks the disposition. |
 | `disposition` | `shape`, `move-other`, `stay` or `ignore`. |
