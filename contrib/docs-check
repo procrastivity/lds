@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# contrib/docs-check — the docs-check gate. lds documents itself with LDS,
+# so this runs lds on this repository's own docs, and fails when:
+#   1. lds check reports an error finding;
+#   2. lds init would write or record a file, so a README is missing or
+#      has no manifest entry;
+#   3. a recorded README differs from its manifest entry, is missing, or
+#      holds a stale index label. lds check reports these as advisories,
+#      so step 1 alone lets them pass.
+# Other advisory findings, such as size.list, do not fail it.
+set -euo pipefail
+
+lds() { CGO_ENABLED=0 go run ./cmd/lds "$@"; }
+
+lds check
+
+out="$(lds init)"
+if [[ "$out" != "lds init: already current" ]]; then
+	echo "$out"
+	echo "docs-check: lds init is not current" >&2
+	exit 1
+fi
+
+# lds check exits 0 here: step 1 found no error finding.
+stale="$(lds check --json | jq -r '.findings[]
+	| select(.code == "index.readme-drift" or .code == "index.readme-missing" or .code == "index.label-stale")
+	| "\(.path): \(.code): \(.message)"')"
+if [[ -n "$stale" ]]; then
+	echo "$stale"
+	echo "docs-check: the manifest does not record each README as it is" >&2
+	exit 1
+fi

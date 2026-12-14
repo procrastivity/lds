@@ -196,3 +196,24 @@ func TestByHash(t *testing.T) {
 		t.Fatal("history.File serves README.txt")
 	}
 }
+
+// TestVersions checks that Versions gives the bytes of each lock line of
+// an asset, and nothing for an asset that the lock does not list.
+func TestVersions(t *testing.T) {
+	want := map[string][]string{}
+	for _, e := range readLock(t) {
+		want[e.path] = append(want[e.path], e.sha)
+	}
+	for asset, shas := range want {
+		var got []string
+		for _, data := range Versions(asset) {
+			got = append(got, Hash(data))
+		}
+		if !slices.Equal(got, shas) {
+			t.Errorf("Versions(%s) = %q, want %q", asset, got, shas)
+		}
+	}
+	if got := Versions("templates/no-such.md"); got != nil {
+		t.Errorf("Versions of an unknown asset = %d versions", len(got))
+	}
+}

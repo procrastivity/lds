@@ -55,6 +55,8 @@ When the survey says nothing to do, write the requested pages with
 6. After approval, commit the survey state. Then run `lds init` with the
    approved choices, and commit the files that it writes.
    - `lds init` writes the config once and never changes it.
+   - It records each existing README. When it warns that a README matches
+     no render, ask the user before you run `lds template update --force`.
    - It warns about Markdown files in the user root. Ignore a warning
      only for a file that has a disposition in the survey state. For
      any other file, run `lds survey --untracked` again.

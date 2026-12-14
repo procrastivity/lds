@@ -36,6 +36,9 @@ finding. A page in an other/ folder gets no layer or template rule.
 Track indexes must link used layer folders and populated user type
 folders. Each type folder's README must link its pages. Missing indexes
 and README changes from their recorded rendered hashes are advisory.
+In a recorded README that still matches its hash, an index label that
+differs from the current title of its page is advisory too. Run
+lds template update on the README to refresh its labels.
 A populated other/ folder in either track needs a README and a link
 from the track README. Both findings are advisory. Nested Markdown
 counts as content, but the other/ README itself does not.
@@ -114,7 +117,7 @@ func Run(proj *project.Project) (*Report, error) {
 	if err := checkStructure(report, pages, proj.Config); err != nil {
 		return nil, err
 	}
-	if err := checkReadmeManifest(report, root); err != nil {
+	if err := checkReadmeManifest(report, root, proj.Config); err != nil {
 		return nil, err
 	}
 	if err := checkContent(report, pages, proj.Config); err != nil {
