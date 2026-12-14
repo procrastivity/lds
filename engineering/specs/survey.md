@@ -119,6 +119,9 @@ A file cites a Markdown file in one of four ways:
   - A path from the root does not name a folder when the citing file has
     a folder of the same text below its own folder.
 
+A file in a fixture folder does not cite another file, whatever its type.
+A test file can name a fixture, and the fixture stays a `fixture`.
+
 The stem rule covers code that says "DECISIONS D12" or "DECISIONS §5.3"
 with no extension. A stem counts when all of these are true:
 

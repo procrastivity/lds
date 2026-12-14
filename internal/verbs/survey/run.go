@@ -185,7 +185,7 @@ func Run(opts Options) (*Result, error) {
 		trackedSet[p] = true
 		if !isMarkdown(p) {
 			codeDirs[path.Dir(p)] = true
-			if !inLDS(p) && !inVendor(p) {
+			if !inLDS(p) && !inVendor(p) && !survey.InFixtureFolder(p) {
 				codePaths = append(codePaths, p)
 			}
 		}
@@ -295,7 +295,7 @@ func Run(opts Options) (*Result, error) {
 	// README that names a folder.
 	var citers []string
 	for _, p := range md {
-		if hasConfig && isLDSPage(cfg, p) || inLDS(p) || inVendor(p) || inDotFolder(p) {
+		if hasConfig && isLDSPage(cfg, p) || inLDS(p) || inVendor(p) || inDotFolder(p) || survey.InFixtureFolder(p) {
 			continue
 		}
 		prev, had := stateGet(old, p)

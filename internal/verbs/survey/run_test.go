@@ -245,6 +245,36 @@ func TestRun_LDSPageOnlyInManagedFolders(t *testing.T) {
 	}
 }
 
+func TestRun_FixtureFilesDoNotCite(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"internal/x/x_test.go":           "package x\n\nvar _ = \"internal/x/testdata/page.md\"\n",
+		"internal/x/testdata/page.md":    "# Page\n\nSee docs/guide.md\n\nAlso cmd/README.md\n",
+		"internal/x/testdata/golden.txt": "docs/other.md\n",
+		"docs/guide.md":                  "g\n",
+		"docs/other.md":                  "o\n",
+		"cmd/README.md":                  "r\n",
+		"cmd/main.go":                    "package main\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string]string{
+		"internal/x/testdata/page.md": survey.KindFixture,
+		"docs/guide.md":               survey.KindDoc,
+		"docs/other.md":               survey.KindDoc,
+		"cmd/README.md":               survey.KindLocalReadme,
+	}
+	for p, kind := range want {
+		if got := st.Files[p].Kind; got != kind {
+			t.Errorf("%s: kind %q, want %q (cited_by %v)", p, got, kind, st.Files[p].CitedBy)
+		}
+		if len(st.Files[p].CitedBy) > 0 && p != "internal/x/testdata/page.md" {
+			t.Errorf("%s: cited_by %v, want none", p, st.Files[p].CitedBy)
+		}
+	}
+}
+
 func TestRun_EmbedAndRelativeCitations(t *testing.T) {
 	dir := repo(t, map[string]string{
 		"assets/embed.go":         "package assets\n\n//go:embed prompt.md\nvar a string\n\n//go:embed all:tpl\nvar b string\n\n//go:embed docs/*.md \"quoted/q.md\"\nvar c string\n",
