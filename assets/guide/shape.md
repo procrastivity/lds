@@ -125,7 +125,7 @@ Follow these rules:
 - `other/` is a last choice (ADR-0007). Read the whole file first. When
   it holds a lasting fact, give that fact its layer, and send only the
   session-only lines to `other/`. Move a file whole only when it has no
-  lasting fact, such as a verification record. Never move whole a file
+  lasting fact, such as a handoff note. Never move whole a file
   that code cites by name, by a rule number or by an ID, or that holds a
   decision table. A journal with no lasting fact can go whole.
 - A range must not cut a table from its header. Keep one table in one
