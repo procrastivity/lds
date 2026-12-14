@@ -104,6 +104,13 @@ func TestOrphanRows(t *testing.T) {
 		{"html comment", "<!-- lds: example\n| 3 | 4 |\n| 5 | 6 |\n-->\n\n| 7 | 8 |\n", []int{6}},
 		{"one-line comment", "<!-- | 3 | 4 | -->\n", nil},
 		{"quoted", "> | 3 | 4 |\n", []int{1}},
+		{"unclosed inline comment", "text <!-- note\n\n| 3 | 4 |\n", []int{3}},
+		{"empty comment", "<!-->\n\n| 3 | 4 |\n", []int{3}},
+		{"dash empty comment", "<!--->\n\n| 3 | 4 |\n", []int{3}},
+		{"inline comment closed", "text <!-- | 3 | 4 | -->\n\n| 5 | 6 |\n", []int{3}},
+		{"indented block comment", "  <!-- note\n| 3 | 4 |\n-->\n", nil},
+		{"quoted block comment", "> <!-- note\n> | 3 | 4 |\n> -->\n", nil},
+		{"cell count mismatch", "| a | b |\n| - |\n| 1 | 2 |\n", []int{1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
