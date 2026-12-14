@@ -114,8 +114,9 @@ func (p *Page) Tables() []Table {
 // indentation and blockquote markers. A run is orphaned when no table
 // header and delimiter row come before it, as when a range cut the rows
 // from their header. A reader shows such rows as text. A run whose second
-// line is a delimiter row starts a table, so it is not reported. Code is
-// never examined.
+// line is a delimiter row is not reported, because it holds a header row
+// and a delimiter row of its own. Code and HTML comments are never
+// examined.
 func (p *Page) OrphanRows() []int {
 	inTable := make([]bool, len(p.Lines))
 	for _, t := range p.Tables() {
@@ -123,8 +124,9 @@ func (p *Page) OrphanRows() []int {
 			inTable[l-1] = true
 		}
 	}
+	comment := p.htmlComments()
 	pipeRow := func(i int) bool {
-		return !p.Code[i] && strings.HasPrefix(strings.TrimSpace(StripQuote(p.Prose[i])), "|")
+		return !p.Code[i] && !comment[i] && strings.HasPrefix(strings.TrimSpace(StripQuote(p.Prose[i])), "|")
 	}
 	var out []int
 	for i := 0; i < len(p.Lines); i++ {
@@ -132,11 +134,40 @@ func (p *Page) OrphanRows() []int {
 			continue
 		}
 		if i+1 < len(p.Lines) && !p.Code[i+1] && delimiterRow.MatchString(StripQuote(p.Prose[i+1])) {
-			continue // a table that its own cell counts broke
+			continue // a header row and a delimiter row, so not orphan rows
 		}
 		out = append(out, i+1)
 		for i+1 < len(p.Lines) && !inTable[i+1] && pipeRow(i+1) {
 			i++
+		}
+	}
+	return out
+}
+
+// htmlComments marks each line that is inside an HTML comment, including
+// the lines that open and close it. Code lines are not examined.
+func (p *Page) htmlComments() []bool {
+	out := make([]bool, len(p.Lines))
+	open := false
+	for i, line := range p.Prose {
+		if p.Code[i] {
+			continue
+		}
+		for rest := line; rest != ""; {
+			if open {
+				j := strings.Index(rest, "-->")
+				out[i] = true
+				if j < 0 {
+					break
+				}
+				open, rest = false, rest[j+3:]
+				continue
+			}
+			j := strings.Index(rest, "<!--")
+			if j < 0 {
+				break
+			}
+			open, out[i], rest = true, true, rest[j+4:]
 		}
 	}
 	return out

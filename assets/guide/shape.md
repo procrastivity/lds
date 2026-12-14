@@ -96,13 +96,10 @@ An entry has these fields:
   `title`, because the page would repeat the heading.
 - `confidence`: `high`, `medium` or `low`.
 - `reason`: why the range goes to this layer.
-- `header`: optional. One `{file, lines}` item, as in `from`. Use it
-  when the first range of the entry starts inside a table. The header
-  applies before the first range only, so that range must start with the
-  first row of the split table. The lines
-  of the header row and the separator row go before that range in the
-  page. Those lines stay in the entry that owns them, so the header is
-  no overlap.
+- `header`: optional. One `{file, lines}` item, as in `from`. The header
+  row and the separator row of a table go before the first range in the
+  page. That range must start with the first row of the split table. The
+  lines stay in the entry that owns them, so the header is no overlap.
 - `aliases`: optional. The former IDs of the page, such as `D12`, when
   the source gave its decisions or rules IDs and code or commits cite
   them. Give every entry that has a former ID its alias, whatever its

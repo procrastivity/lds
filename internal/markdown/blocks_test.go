@@ -101,6 +101,8 @@ func TestOrphanRows(t *testing.T) {
 		{"page start", "| 3 | 4 |\n| 5 | 6 |\n\ntext\n", []int{1}},
 		{"after heading", "# T\n| 3 | 4 |\n| 5 | 6 |\n", []int{2}},
 		{"after prose", "text\n\n| 3 | 4 |\n", []int{3}},
+		{"html comment", "<!-- lds: example\n| 3 | 4 |\n| 5 | 6 |\n-->\n\n| 7 | 8 |\n", []int{6}},
+		{"one-line comment", "<!-- | 3 | 4 | -->\n", nil},
 		{"quoted", "> | 3 | 4 |\n", []int{1}},
 	}
 	for _, tt := range tests {

@@ -313,7 +313,7 @@ entries:
   - id: use-sqlite
     from:                       # ordered; one item is the normal case
       - {file: notes/decisions.md, lines: 12-48}
-    header: {file: notes/decisions.md, lines: 10-11}   # optional: a table header, see "Table header"
+    header: {file: notes/decisions.md, lines: 10-11}   # optional: a table header, see "A table header repeats for a split table"
     to: engineering/decisions/0001-use-sqlite.md
     title: Use SQLite for local storage   # optional; with none, a first heading becomes the H1
     confidence: high            # review aid only
