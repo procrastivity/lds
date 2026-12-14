@@ -56,11 +56,13 @@ lds shape validate checks that:
     stay at H6 or above after the shift (shape.setext-heading,
     shape.heading-depth).
 
-It also warns, with an advisory finding, when some entries of a source
-have aliases and other entries of it have none, although their headings
-start with the same ID pattern (shape.alias-partial). The pattern is the
-first word of the heading, with each run of digits replaced by #: D12 and
-D7 both give D#. An advisory finding never fails the run.
+It also gives an advisory finding when some entries of a source have
+aliases and other entries of it have none (shape.alias-partial). It
+looks at the first non-blank line of the first range of each entry
+without an alias. When that line starts with the ID pattern of an alias in
+the source, the entry is named. The ID pattern is a leading ID such as
+D12 or ADR-0003, in lower case. Each run of digits becomes #, so D12 and
+D7 both give d#. An advisory finding never fails the run.
 
 Each finding prints as one line: path:line: severity: code: message. A
 whole-file finding omits the line number. The path is the shape
@@ -74,9 +76,9 @@ finding, or a source is not current). For a changed page, the baseline
 shows whether extract created or verified the original page. Without a
 matching baseline, lds shape close refuses to delete any source.
 
-An error finding makes the run exit 1 with shape.findings-present. With --json,
-stdout is one JSON value: the root, the manifest, the findings (severity: error or advisory), the
-sources (path, lines, placed, excluded, blank, status: fresh, stale or
+An error finding makes the run exit 1 with shape.findings-present. With
+--json, stdout is one JSON value: the root, the manifest, the findings
+(severity: error or advisory), the sources (path, lines, placed, excluded, blank, status: fresh, stale or
 missing) and the targets (id, to, state, lines, baseline: created,
 verified or an empty string when no record matches).`
 }

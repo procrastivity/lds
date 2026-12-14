@@ -257,24 +257,28 @@ func (a *analysis) aliases() error {
 	return nil
 }
 
-// idPattern returns the ID pattern of text: its first word, with the
-// markup and the punctuation around the word cut off and each run of digits
-// replaced by "#". It is "" when the word has no digit. The alias D12 and
-// the heading "## D13: Use Go" both give D#.
+// idPattern returns the ID pattern of text, or "" when it has none. It
+// trims the Markdown markup at the start, such as "#", "-", "*", ">", "|"
+// and "[". Then it takes a leading ID: optional letters and one space or
+// hyphen, a number, and more numbers after "." or "-". Each run of digits
+// becomes "#", and the result is lower case. The alias D12 and the line
+// "## D13: Use Go" both give "d#".
 func idPattern(text string) string {
-	word, _, _ := strings.Cut(strings.TrimLeft(strings.TrimSpace(text), "# \t"), " ")
-	word = strings.Trim(word, "*_`([<>:.,;)]\t\r")
-	if !strings.ContainsAny(word, "0123456789") {
+	id := idStart.FindString(strings.TrimLeft(text, "#|-*>[_`( \t"))
+	if id == "" {
 		return ""
 	}
-	return digitRun.ReplaceAllString(word, "#")
+	return strings.ToLower(digitRun.ReplaceAllString(id, "#"))
 }
 
-var digitRun = regexp.MustCompile(`[0-9]+`)
+var (
+	digitRun = regexp.MustCompile(`[0-9]+`)
+	idStart  = regexp.MustCompile(`(?i)^([a-z]+[ -]?)?[0-9]+([.-][0-9]+)*`)
+)
 
 // partialAliases warns, for each fresh source, about the entries that
 // have no alias when other entries of the source have aliases, and the
-// heading at the start of the entry's first range in the source has the ID
+// first non-blank line of the entry's first range in the source has the ID
 // pattern of one of those aliases. The finding is advisory.
 func (a *analysis) partialAliases() error {
 	for _, src := range slices.Sorted(maps.Keys(a.m.Sources)) {
@@ -300,22 +304,22 @@ func (a *analysis) partialAliases() error {
 		}
 		var missing []string
 		for _, e := range bare {
-			if p := headingPattern(e, src, text); p != "" && patterns[p] {
+			if p := firstLinePattern(e, src, text); p != "" && patterns[p] {
 				missing = append(missing, e.ID)
 			}
 		}
 		if len(missing) > 0 {
 			a.addSeverity(SeverityAdvisory, shape.File, CodeAliasPartial, a.m.Sources[src].Line,
-				"source %s: some entries have aliases, but %d entries with the same ID pattern have none: %s; give each its former ID in aliases, or leave the aliases out of all of them",
+				"source %s: %d entries have no alias, but other entries with the same ID pattern have one: %s. Give each entry its former ID in aliases.",
 				src, len(missing), strings.Join(missing, ", "))
 		}
 	}
 	return nil
 }
 
-// headingPattern returns the ID pattern of the first non-blank line in the
+// firstLinePattern returns the ID pattern of the first non-blank line in the
 // first range of e that is in src, or "".
-func headingPattern(e shape.Entry, src string, text *Text) string {
+func firstLinePattern(e shape.Entry, src string, text *Text) string {
 	for _, s := range e.From {
 		if s.File != src {
 			continue

@@ -50,9 +50,49 @@ func TestAnalyze_PartialAliases(t *testing.T) {
 				return
 			}
 			if got == nil || got.Severity != SeverityAdvisory || !strings.Contains(got.Message, "log.md") ||
-				!strings.HasSuffix(strings.SplitN(got.Message, ": ", 3)[2], strings.Join(tt.missing, ", ")+"; give each its former ID in aliases, or leave the aliases out of all of them") {
+				!strings.HasSuffix(strings.SplitN(got.Message, ": ", 3)[2], strings.Join(tt.missing, ", ")+". Give each entry its former ID in aliases.") {
 				t.Fatalf("finding = %+v", got)
 			}
 		})
+	}
+}
+
+func TestIDPattern(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"### ADR-0003: x", "adr-#"},
+		{"**D4.** x", "d#"},
+		{"## Decision 12: x", "decision #"},
+		{"## D12\u2014Use Go", "d#"},
+		{"| 1 | Done |", "#"},
+		{"- D4: x", "d#"},
+		{"[D12](#d12) Use", "d#"},
+		{"## 2024-01-05 x", "#-#-#"},
+		{"## Overview", ""},
+		{"d12", "d#"},
+		{"ADR 0003", "adr #"},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		if got := idPattern(tt.in); got != tt.want {
+			t.Errorf("idPattern(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestAnalyze_PartialAliasesBlankStartAndStale(t *testing.T) {
+	const log = "# Log\n\n## D1: One\nText.\n\n\n\n## D2: Two\nText.\n"
+	body := entries(entry("head", "engineering/specs/head.md", "", "log.md:1-2")+
+		withAlias(entry("one", "engineering/specs/one.md", "", "log.md:3-4"), "D1")+
+		entry("two", "engineering/specs/two.md", "", "log.md:5-9")) + excluded()
+	r := fixture{recorded: map[string]string{"log.md": log}, body: body}.analyze(t)
+	if len(r.Findings) != 1 || r.Findings[0].Code != CodeAliasPartial || !strings.Contains(r.Findings[0].Message, ": two.") {
+		t.Fatalf("findings = %+v", r.Findings)
+	}
+	// A stale source has no text, so the check skips it.
+	r = fixture{recorded: map[string]string{"log.md": log}, disk: map[string]string{"log.md": log + "more\n"}, body: body}.analyze(t)
+	for _, f := range r.Findings {
+		if f.Code == CodeAliasPartial {
+			t.Fatalf("finding on a stale source: %+v", f)
+		}
 	}
 }

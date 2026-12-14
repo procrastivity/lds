@@ -247,14 +247,17 @@ the former IDs of its page in `aliases`.
 - `lds shape validate` also warns when only some entries of a source
   have aliases (`shape.alias-partial`). The finding has the severity
   `advisory`, as in `lds check`. It never fails the run.
-- The ID pattern of a text is its first word, with the markup and the
-  punctuation around the word cut off. Each run of digits in the word
-  becomes `#`. The alias `D12` and the heading `## D13: Use Go` both give
-  `D#`. A word with no digit has no pattern.
-- The finding looks at each fresh source. It names each entry that has no
-  alias, when its first range in the source starts with a heading that has
-  the pattern of an alias in the same source. The finding sits at the
-  source in the manifest.
+- The ID pattern of a text starts with the trim of the Markdown markup
+  at its start: `#`, `|`, `-`, `*`, `>`, `[` and spaces. Then the
+  pattern is the match of `(?i)^([a-z]+[ -]?)?[0-9]+([.-][0-9]+)*`.
+  Each run of digits in the match becomes `#`, and the result is lower
+  case. The alias `D12` and the line `## D13: Use Go` both give `d#`.
+- `ADR-0003` gives `adr-#`, and `ADR 0003` gives `adr #`. A text with no
+  match has no pattern.
+- The finding looks at each fresh source. For each entry with no alias, it
+  reads the first non-blank line of the entry's first range in the source.
+  It names the entry when that line has the pattern of an alias in the
+  same source. The finding sits at the source in the manifest.
 - An alias is one line of text. It has no `|` and no backtick, so that it
   fits a table cell. The page writes each alias in a code span, so that
   Markdown does not read it as a link or as emphasis.
