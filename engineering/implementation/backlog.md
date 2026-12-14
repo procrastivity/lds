@@ -283,14 +283,15 @@ Keep the comments, as `lds shape scan` does for the shape manifest.
 ## Report fewer false orphan rows
 
 `content.split-table` (`OrphanRows` in `internal/markdown/blocks.go`)
-reports some rows that are not orphans. `Tables()` undercounts the GFM
-tables in these cases:
+reports some rows that are not orphans:
 
-- A pipe row after a lazy non-pipe line inside a table body.
-- A single-column table whose header has no pipe.
-- A paragraph line that starts with `|`.
+- `Tables()` undercounts a table that has a lazy non-pipe line in its
+  body. The check reports the pipe rows after that line.
+- `htmlComments` marks a whole line as comment when a comment opens and
+  closes on it. A row such as `| 2 <!-- x --> |` then splits an orphan
+  run, and the check reports the run twice.
 
-Make `OrphanRows` and `Tables()` agree with GFM in these cases.
+Make `Tables()` agree with GFM, and mask only the comment span.
 
 ## Repeat a header before a later range
 
