@@ -150,7 +150,7 @@ func incomplete(p string, err error) error {
 }
 
 func (t *Target) prepare(version string, uninstall bool) (operation, error) {
-	r, exists, invalid, err := t.readReceipt()
+	r, exists, invalid, err := t.readEvidence()
 	if err != nil {
 		return operation{}, err
 	}
