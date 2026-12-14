@@ -474,3 +474,17 @@ write `.lds/.gitignore` with the line `updates/`.
 - Say in the recovery specs that the bundles are local. A restore on a
   new clone finds no bundle, and git is the recovery there.
 - Keep `.lds/bases/` in git. ADR-0006 requires it.
+
+## Backport the release tag guards
+
+The toolsmith skeleton's `contrib/release` has two guards that this
+repository's copy does not have:
+
+- `--major`, `--minor` and `--patch` refuse when no release tag exists.
+  The first release must use the explicit form, `contrib/release v0.0.0`.
+- The bump flags refuse a latest release tag that is not `vX.Y.Z`.
+
+The toolsmith playbook `playbook/release-and-hygiene.md` lists the first
+guard in its backport audit list. Port both guards and their tests from
+the skeleton's `scripts/release_test.go`. Then change the "no tags" case
+in `scripts/release_version_test.go`, because it expects `v0.0.1`.
