@@ -21,12 +21,6 @@ accepts the page-write boundary extension for saved-state restore.
 Recovery formats and scope coordination need review before destructive
 cleanup. No automatic deletion is authorized.
 
-## Check the other/ index and links
-
-`lds check` does not report an `other/` folder that has pages and no
-README. It does not report a track README that does not link a populated
-`other/` folder. Add these two checks, as advisory findings.
-
 ## Limit the other/ index
 
 An `other/` folder can hold hundreds of handoff notes, and its README
