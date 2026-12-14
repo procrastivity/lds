@@ -89,3 +89,15 @@ this change. An entry that moves one whole source file into an `other/`
 folder does not get it, because that move stays verbatim apart from its
 links. The [shape route](../specs/shape-route.md#a-first-heading-becomes-the-h1)
 gives the rule.
+
+2026-12-14: One more exception. An entry can have a `header`. It is one
+range of lines in a source, such as the header row and the delimiter row
+of a table. Then `extract` writes those lines first in the page, after
+any title, and before the first range. The lines stay verbatim, with no
+blank line between them and the range.
+
+The lines repeat lines that another entry owns, so they are not an
+overlap and need no coverage. Parity adds the header lines to the line
+count. An entry with a header gets no H1 promotion. The
+[shape route](../specs/shape-route.md#a-table-header-repeats-for-a-split-table)
+gives the rule.
