@@ -593,3 +593,42 @@ func TestAnalyze_Aliases(t *testing.T) {
 		}
 	})
 }
+
+func TestAnalyze_Header(t *testing.T) {
+	src := map[string]string{"notes.md": notes}
+	withHeader := func(e, h string) string {
+		return strings.Replace(e, "    to:", "    header: {file: "+h+"}\n    to:", 1)
+	}
+	// The header repeats lines 3-4 of the first entry: no overlap, no gap.
+	f := fixture{recorded: src, body: entries(
+		entry("a", adr1, "", "notes.md:1-4"),
+		withHeader(entry("b", "docs/b.md", "", "notes.md:5-7"), "notes.md, lines: 3-4"),
+	)}
+	r := f.analyze(t)
+	if len(r.Findings) != 0 {
+		t.Fatalf("findings = %+v", r.Findings)
+	}
+	if got := string(r.Targets[1].Data); got != "## Decision\nUse Go.\n\n## Plan\nStep one.\n" {
+		t.Fatalf("page = %q", got)
+	}
+	if r.Sources[0].Placed != 7 {
+		t.Fatalf("placed = %d, header lines must not count", r.Sources[0].Placed)
+	}
+
+	for name, h := range map[string]string{
+		"past the end": "notes.md, lines: 6-9",
+		"unknown file": "other.md, lines: 1",
+	} {
+		f := fixture{recorded: src, body: entries(
+			entry("a", adr1, "", "notes.md:1-4"),
+			withHeader(entry("b", "docs/b.md", "", "notes.md:5-7"), h),
+		)}
+		want := CodeRangeInvalid
+		if strings.HasPrefix(h, "other") {
+			want = CodeSourceUnknown
+		}
+		if got := codes(f.analyze(t)); !slices.Equal(got, []string{want}) {
+			t.Fatalf("%s: codes = %v, want %s", name, got, want)
+		}
+	}
+}

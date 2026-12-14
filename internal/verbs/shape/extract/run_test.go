@@ -736,3 +736,21 @@ func TestRun_FormerIDsKeepsAHandWrittenTarget(t *testing.T) {
 		t.Fatalf("warnings = %q, %v", errOut.String(), err)
 	}
 }
+
+func TestRun_HeaderRepeated(t *testing.T) {
+	src := "| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |\n"
+	first := entry("first", "engineering/specs/first.md", "", "notes.md:1-3")
+	second := strings.Replace(entry("second", "engineering/specs/second.md", "", "notes.md:4-5"),
+		"    to:", "    header: {file: notes.md, lines: 1-2}\n    to:", 1)
+	proj := newProject(t, map[string]string{"notes.md": src}, body(first, second))
+	res := run(t, proj)
+	if got, want := read(t, proj.Root, "engineering/specs/second.md"), "| a | b |\n| - | - |\n| 3 | 4 |\n| 5 | 6 |\n"; got != want {
+		t.Fatalf("page = %q, want %q", got, want)
+	}
+	if res.Targets[1].Lines != 4 {
+		t.Fatalf("lines = %d, want 4", res.Targets[1].Lines)
+	}
+	if got := read(t, proj.Root, "engineering/specs/first.md"); got != "| a | b |\n| - | - |\n| 1 | 2 |\n" {
+		t.Fatalf("first page = %q", got)
+	}
+}

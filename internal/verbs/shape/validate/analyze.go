@@ -373,6 +373,23 @@ func (a *analysis) ranges() error {
 		}
 		byFile[r.file] = append(byFile[r.file], r)
 	}
+	// A header repeats lines that an entry owns, so it is no overlap and
+	// no coverage. Only its source and its bounds are checked.
+	for i, e := range a.m.Entries {
+		h := e.Header
+		if h == nil {
+			continue
+		}
+		src, known := a.m.Sources[h.File]
+		switch {
+		case !known:
+			a.bad[i] = true
+			a.add(CodeSourceUnknown, h.Line, "entry %s (header lines %s): %s is not a source in sources; fix the file path, or run lds shape scan %s", e.ID, h.Lines, h.File, h.File)
+		case h.Lines.End > src.Lines:
+			a.bad[i] = true
+			a.add(CodeRangeInvalid, h.Line, "entry %s (header lines %s): the range ends past line %d, the last line of %s; end it at line %d or before", e.ID, h.Lines, src.Lines, h.File, src.Lines)
+		}
+	}
 	for _, file := range slices.Sorted(maps.Keys(byFile)) {
 		rs := byFile[file]
 		sort.SliceStable(rs, func(i, j int) bool {
@@ -684,9 +701,15 @@ func (a *analysis) titles() error {
 	return nil
 }
 
-// ready reports whether every range of e is in a fresh source and ends
+// ready reports whether the header and every range of e is in a fresh source and ends
 // in it.
 func (a *analysis) ready(e shape.Entry) bool {
+	if h := e.Header; h != nil {
+		t := a.texts[h.File]
+		if t == nil || h.Lines.End > len(t.Lines) {
+			return false
+		}
+	}
 	for _, s := range e.From {
 		t := a.texts[s.File]
 		if t == nil || s.Lines.End > len(t.Lines) {

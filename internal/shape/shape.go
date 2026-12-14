@@ -71,6 +71,10 @@ type Entry struct {
 	ID string
 	// From lists the ranges, in the order the page joins them.
 	From []Span
+	// Header is optional. Its lines come before the first range in the
+	// page, so that a table that the ranges split keeps its header row.
+	// The lines also belong to the entry that owns them.
+	Header *Span
 	// To is the target page, relative to the project root.
 	To string
 	// Title is the page's H1 title, or "" when the entry has none.
