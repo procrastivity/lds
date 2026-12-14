@@ -35,6 +35,10 @@ func Classify(p string, f Facts) string {
 		return KindToolState
 	case anyDir(dirs, func(d string) bool { return d == "vendor" || d == "node_modules" }):
 		return KindVendored
+	case anyDir(dirs, func(d string) bool {
+		return d == "testdata" || d == "fixtures" || d == "__fixtures__"
+	}):
+		return KindFixture
 	case isLegalName(base) || anyDir(dirs, func(d string) bool { return d == "third-party" }):
 		return KindLegal
 	case f.Cited:

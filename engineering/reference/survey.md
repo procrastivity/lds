@@ -80,6 +80,7 @@ A file gets one kind. When more than one kind applies, the first row wins.
 | `lds-page` | `.lds/config.yaml` exists, and the file is in a layer folder, a user type folder or an `other/` folder, or is the `README.md` of a track root. | none: lds manages it |
 | `tool-state` | A folder in the path starts with `.`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
+| `fixture` | A folder in the path is `testdata`, `fixtures` or `__fixtures__`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
 | `cited` | A citing file names the file (see Citations). | none |
 | `root-readme` | The file is `README.md` in the project root. | none |

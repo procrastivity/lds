@@ -178,17 +178,18 @@ func TestSurvey_KindsAndRerun(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		".lds/config.yaml":      "version: 1\ntracks:\n  engineering: engineering\nlayers:\n  decisions: skip\n  product: skip\n  architecture: skip\n  specs: skip\n  reference: skip\n  behaviors: skip\n  implementation: skip\n",
-		"engineering/README.md": "# Engineering\n",
-		".github/NOTES.md":      "tool state\n",
-		"vendor/lib/README.md":  "vendored\n",
-		"LICENSE.md":            "legal\n",
-		"docs/tooling.md":       "cited\n",
-		"Makefile":              "all:\n\tcat docs/tooling.md\n",
-		"README.md":             "# Project\n",
-		"cmd/README.md":         "local\n",
-		"cmd/main.go":           "package main\n",
-		"docs/notes.md":         "doc\n",
+		".lds/config.yaml":         "version: 1\ntracks:\n  engineering: engineering\nlayers:\n  decisions: skip\n  product: skip\n  architecture: skip\n  specs: skip\n  reference: skip\n  behaviors: skip\n  implementation: skip\n",
+		"engineering/README.md":    "# Engineering\n",
+		".github/NOTES.md":         "tool state\n",
+		"vendor/lib/README.md":     "vendored\n",
+		"LICENSE.md":               "legal\n",
+		"internal/x/testdata/a.md": "fixture\n",
+		"docs/tooling.md":          "cited\n",
+		"Makefile":                 "all:\n\tcat docs/tooling.md\n",
+		"README.md":                "# Project\n",
+		"cmd/README.md":            "local\n",
+		"cmd/main.go":              "package main\n",
+		"docs/notes.md":            "doc\n",
 	}
 	for rel, data := range files {
 		p := filepath.Join(dir, filepath.FromSlash(rel))
@@ -245,14 +246,15 @@ func TestSurvey_KindsAndRerun(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"engineering/README.md": "lds-page",
-		".github/NOTES.md":      "tool-state",
-		"vendor/lib/README.md":  "vendored",
-		"LICENSE.md":            "legal",
-		"docs/tooling.md":       "cited",
-		"README.md":             "root-readme",
-		"cmd/README.md":         "local-readme",
-		"docs/notes.md":         "doc",
+		"engineering/README.md":    "lds-page",
+		".github/NOTES.md":         "tool-state",
+		"vendor/lib/README.md":     "vendored",
+		"LICENSE.md":               "legal",
+		"internal/x/testdata/a.md": "fixture",
+		"docs/tooling.md":          "cited",
+		"README.md":                "root-readme",
+		"cmd/README.md":            "local-readme",
+		"docs/notes.md":            "doc",
 	}
 	if len(st.Files) != len(want) {
 		t.Errorf("the state has %d files, want %d:\n%s", len(st.Files), len(want), state)

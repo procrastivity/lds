@@ -66,12 +66,15 @@ manifest. The next run of `lds survey` prints the next step.
 
 The CLI suggests one kind for each file. When more than one kind applies,
 the first kind in this table wins.
+A test can name a fixture by its path, so a cited fixture is still a
+`fixture`.
 
 | Kind | Rule | Default disposition |
 | --- | --- | --- |
 | `lds-page` | `.lds/config.yaml` exists, and the file is in a layer folder, a user type folder or an `other/` folder, or is the `README.md` of a track root. | none: lds manages it |
 | `tool-state` | A folder in the path starts with `.`, for example `.wip/` or `.github/`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
+| `fixture` | A folder in the path is `testdata`, `fixtures` or `__fixtures__`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
 | `cited` | A citing file names the file (see [Citations](#citations)). | none |
 | `root-readme` | The file is `README.md` in the project root. | none |
