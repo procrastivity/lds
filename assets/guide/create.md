@@ -97,6 +97,13 @@ These are not ADRs, even when the source calls them decisions:
 - A change to an accepted ADR. It goes under `## Amendments` of that
   ADR. An entry that only amends another entry is not a new ADR.
 
+An entry can fail the test and still change an ADR that passes. For
+example, a feature entry adds a verb group to a naming rule. Send the
+entry to the page of its subject. Then add a short dated note under
+`## Amendments` of the ADR that it changes. Say what changed, and link
+the subject page. Without the note, the ADR does not show that a later
+choice changed it.
+
 A heading such as "Decisions" or "Decided", or the words "we decided",
 does not make an ADR. The name of the owner who decided does not make an
 ADR. Apply the test to each choice. Read the whole item, not its

@@ -159,6 +159,10 @@ Follow these rules:
   - In the `reason` of an ADR entry, name the test item and the fact
     that meets it: the cost to reverse, the rule and the parts that obey
     it, the norm that it breaks, or the option that it rejects.
+  - When a row that fails amends a row that passes, keep a note for
+    the ADR. The row goes to its subject page. At the reshape, add a
+    dated note under `## Amendments` of the ADR, with a link to that
+    page.
 
 ## Reshape
 
