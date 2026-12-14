@@ -292,6 +292,15 @@ the former IDs of its page in `aliases`.
   reads the first non-blank line of the entry's first range in the source.
   It names the entry when that line has the pattern of an alias in the
   same source. The finding sits at the source in the manifest.
+- `lds shape validate` also warns when a source looks like a decision log
+  whose rows all became ADRs (`shape.adr-every-row`). For each source, it
+  groups the entries by the ID pattern of their aliases. It names a group
+  when the group has five entries or more and each of them goes to the
+  decisions folder.
+- The `shape.adr-every-row` finding has the severity `advisory` and sits
+  at the source in the manifest. It never fails the run. Most rows of a long
+  decision log fail the ADR test. A log with no failed row can show that
+  the agent did not apply the test with care.
 - An alias is one line of text. It has no `|` and no backtick, so that it
   fits a table cell. The page writes each alias in a code span, so that
   Markdown does not read it as a link or as emphasis.

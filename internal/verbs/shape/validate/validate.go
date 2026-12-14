@@ -67,7 +67,14 @@ entry without an alias. When that line starts with the ID pattern of an alias
 in the source, the finding names the entry. The ID pattern is a leading
 ID such as D12 or ADR-0003, in lower case, without a space or hyphen
 between the letters and the number. Each run of digits becomes #, so D12,
-D-7 and D 7 all give d#. An advisory finding never fails the run.
+D-7 and D 7 all give d#.
+
+It gives another advisory finding when five or more entries of a source
+have aliases with one ID pattern and each of them goes to the decisions
+folder (shape.adr-every-row). Most rows of a decision log are not ADRs.
+Give each row the ADR test in lds asset guide/create.md again.
+
+An advisory finding never fails the run.
 
 Each finding prints as one line: path:line: severity: code: message. A
 whole-file finding omits the line number. The path is the shape
