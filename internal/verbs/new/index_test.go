@@ -1,6 +1,7 @@
 package newverb
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -112,6 +113,63 @@ func TestRun_IndexUserVar(t *testing.T) {
 	}
 	if after.Vars[templates.VarReference] != templates.EmptyIndex {
 		t.Fatal("the reference var changed, but its page came after init and the guide is not in it")
+	}
+}
+
+// staleLabels runs check on proj and returns the index.label-stale
+// findings as "path:line: message".
+func staleLabels(t *testing.T, proj *project.Project) []string {
+	t.Helper()
+	report, err := check.Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, f := range report.Findings {
+		if f.Code == "index.label-stale" {
+			out = append(out, fmt.Sprintf("%s:%d: %s", f.Path, f.Line, f.Message))
+		}
+	}
+	return out
+}
+
+// TestRun_IndexRelabels checks that an index update gives the links in
+// the README's other index variables the current page titles as labels,
+// and that check reports a label that no write refreshed.
+func TestRun_IndexRelabels(t *testing.T) {
+	isolate(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, "docs/getting-started/first-steps.md", "No heading yet.\n")
+	proj := initProject(t, root, initverb.Options{})
+	if got := staleLabels(t, proj); len(got) != 0 {
+		t.Fatalf("stale labels after init: %q", got)
+	}
+
+	write(t, root, "docs/getting-started/first-steps.md", "# First steps\n")
+	want := []string{
+		`docs/README.md:15: index label "first-steps.md" of getting-started/first-steps.md differs from the page title "First steps"; run lds template update docs/README.md`,
+		`docs/getting-started/README.md:3: index label "first-steps.md" of first-steps.md differs from the page title "First steps"; run lds template update docs/getting-started/README.md`,
+	}
+	if got := staleLabels(t, proj); !slices.Equal(got, want) {
+		t.Fatalf("stale labels:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	before := entry(t, loadManifest(t, root), "docs/README.md")
+	if _, err := Run(proj, opts("guide", "Send logs to a file")); err != nil {
+		t.Fatal(err)
+	}
+	after := checkRebuild(t, root, "docs/README.md")
+	wantVars := maps.Clone(before.Vars)
+	wantVars[templates.VarGuides] = "- [All pages](guides/)\n- [Send logs to a file](guides/send-logs-to-a-file.md)"
+	wantVars[templates.VarGettingStarted] = "- [All pages](getting-started/)\n- [First steps](getting-started/first-steps.md)"
+	if !maps.Equal(after.Vars, wantVars) {
+		t.Fatalf("vars = %q, want %q", after.Vars, wantVars)
+	}
+	if got := staleLabels(t, proj); !slices.Equal(got, want[1:]) {
+		t.Fatalf("stale labels after new:\n%s\nwant:\n%s", strings.Join(got, "\n"), want[1])
 	}
 }
 
