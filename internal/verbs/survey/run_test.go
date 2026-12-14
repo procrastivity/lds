@@ -221,6 +221,10 @@ func TestRun_LDSPageCitesByPathAndLink(t *testing.T) {
 		"evidence/b.md":          "b\n",
 		"evidence/c-record.md":   "c\n",
 		"evidence/d.md":          "d\n",
+		"AGENTS.md":              "agents\n",
+		"engineering/specs/p.md": "Prose names README.md and AGENTS.md only.\n",
+		"engineering/specs/q.md": "Link [readme](../../README.md).\n",
+		"README.md":              "root\n",
 	})
 	if _, err := Run(Options{Cwd: dir}); err != nil {
 		t.Fatal(err)
@@ -236,6 +240,8 @@ func TestRun_LDSPageCitesByPathAndLink(t *testing.T) {
 		"evidence/c-record.md":   {survey.KindDoc, nil},
 		"engineering/specs/b.md": {survey.KindLDSPage, nil},
 		"engineering/specs/a.md": {survey.KindLDSPage, nil},
+		"AGENTS.md":              {survey.KindDoc, nil},
+		"README.md":              {survey.KindCited, []string{"engineering/specs/q.md:1"}},
 	}
 	for p, w := range want {
 		it := st.Files[p]

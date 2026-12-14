@@ -329,7 +329,13 @@ func Run(opts Options) (*Result, error) {
 			if err != nil {
 				continue
 			}
-			found := citations(data, needlesFor(path.Dir(c), targetList, nil, nil, nil), false)
+			set := needlesFor(path.Dir(c), targetList, nil, nil, nil)
+			// A path with no folder is the text of a base name: a page
+			// cites such a file only by link.
+			for ext, ns := range set.byExt {
+				set.byExt[ext] = slices.DeleteFunc(ns, func(n needle) bool { return !strings.Contains(n.text, "/") })
+			}
+			found := citations(data, set, false)
 			for t, lines := range linkCitations(data, path.Dir(c), targets) {
 				if found == nil {
 					found = map[string][]int{}

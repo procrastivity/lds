@@ -128,6 +128,8 @@ link target from the folder of the page and drops any `#fragment` or
 An `lds-page` does not cite by base name, stem or folder,
 because the prose of a page names these without a citation. An `lds-page`
 cites only a file that is not an `lds-page`, so the state stays short.
+A path with no folder, such as `README.md`, counts as a base name here.
+So an `lds-page` cites a file in the root only by a link.
 The citation does not change the kind of the citing page.
 
 A file in a fixture folder does not cite another file, whatever its type.
