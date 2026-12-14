@@ -207,6 +207,13 @@ func localLinks(source string, p *markdown.Page) []LocalLink {
 	return out
 }
 
+// PageLinks returns the links of page source whose target is a local
+// path, with the same rules as lds check. The survey uses it to find the
+// files that an lds page links.
+func PageLinks(source string, p *markdown.Page) []LocalLink {
+	return localLinks(source, p)
+}
+
 // LocalLinks lists the local links of the pages that lds check examines:
 // the root README.md, and every .md file below the track roots and the
 // layer folders that the config moves outside them. The pages are in

@@ -269,9 +269,7 @@ func Run(opts Options) (*Result, error) {
 					found = map[string][]int{}
 				}
 				for _, l := range lines {
-					if !slices.Contains(found[p], l) {
-						found[p] = append(found[p], l)
-					}
+					addLine(found, p, l)
 				}
 			}
 		}
@@ -324,28 +322,23 @@ func Run(opts Options) (*Result, error) {
 			targets[p] = true
 			targetList = append(targetList, p)
 		}
+		pageSets := map[string]*needleSet{}
 		for _, c := range pageCiters {
 			data, err := sroot.ReadFile(c, maxCitingBytes)
 			if err != nil {
 				continue
 			}
-			set := needlesFor(path.Dir(c), targetList, nil, nil, nil)
-			// A path with no folder is the text of a base name: a page
-			// cites such a file only by link.
-			for ext, ns := range set.byExt {
-				set.byExt[ext] = slices.DeleteFunc(ns, func(n needle) bool { return !strings.Contains(n.text, "/") })
-			}
-			found := citations(data, set, false)
-			for t, lines := range linkCitations(data, path.Dir(c), targets) {
-				if found == nil {
-					found = map[string][]int{}
+			dir := path.Dir(c)
+			if pageSets[dir] == nil {
+				set := needlesFor(dir, targetList, nil, nil, nil)
+				// A path with no folder is the text of a base name: a
+				// page cites such a file only by link.
+				for ext, ns := range set.byExt {
+					set.byExt[ext] = slices.DeleteFunc(ns, func(n needle) bool { return !strings.Contains(n.text, "/") })
 				}
-				for _, l := range lines {
-					if !slices.Contains(found[t], l) {
-						found[t] = append(found[t], l)
-					}
-				}
+				pageSets[dir] = set
 			}
+			found := pageCitations(c, data, pageSets[dir], targets)
 			for t, lines := range found {
 				if cites[t] == nil {
 					cites[t] = map[string][]int{}
@@ -695,7 +688,7 @@ func isTestFile(p string) bool {
 	}
 	for _, d := range strings.Split(path.Dir(p), "/") {
 		switch strings.ToLower(d) {
-		case "test", "tests", "testdata", "__tests__", "fixtures", "fixture", "spec", "specs":
+		case "test", "tests", "__tests__", "fixture", "spec", "specs":
 			return true
 		}
 	}

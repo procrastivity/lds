@@ -265,6 +265,8 @@ func TestRun_LDSPageLinkEdgeCases(t *testing.T) {
 			"`[code](../../evidence/code.md)`",
 			"![image](../../evidence/img.md)",
 			"[abs](/evidence/abs.md)",
+			"[query](../../evidence/q.md?x=1)",
+			"[net](//evidence/net.md)",
 			"[short][]",
 			"",
 			"[short]: ../../evidence/short.md",
@@ -277,6 +279,8 @@ func TestRun_LDSPageLinkEdgeCases(t *testing.T) {
 		"evidence/img.md":        "i\n",
 		"evidence/abs.md":        "a\n",
 		"evidence/short.md":      "s\n",
+		"evidence/q.md":          "q\n",
+		"evidence/net.md":        "n\n",
 	})
 	if _, err := Run(Options{Cwd: dir}); err != nil {
 		t.Fatal(err)
@@ -284,7 +288,9 @@ func TestRun_LDSPageLinkEdgeCases(t *testing.T) {
 	st := load(t, dir)
 	want := map[string]string{
 		"evidence/with space.md": survey.KindCited,
-		"evidence/bad%zz.md":     survey.KindDoc,
+		"evidence/bad%zz.md":     survey.KindCited, // as lds check: a target that does not decode stays as written
+		"evidence/q.md":          survey.KindDoc,
+		"evidence/net.md":        survey.KindDoc,
 		"evidence/esc.md":        survey.KindDoc,
 		"evidence/code.md":       survey.KindDoc,
 		"evidence/img.md":        survey.KindDoc,
@@ -295,6 +301,23 @@ func TestRun_LDSPageLinkEdgeCases(t *testing.T) {
 		if st.Files[p].Kind != k {
 			t.Errorf("%s: kind %q, want %q (cited_by %v)", p, st.Files[p].Kind, k, st.Files[p].CitedBy)
 		}
+	}
+}
+
+func TestRun_LDSPageDotSlashLinkIsNotAPath(t *testing.T) {
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":           layersConfig,
+		"engineering/README.md":      "r\n",
+		"engineering/specs/l.md":     "[n](./sub/n.md)\n",
+		"engineering/specs/sub/n.md": "n\n",
+		"sub/n.md":                   "root\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	if it := st.Files["sub/n.md"]; it.Kind != survey.KindDoc || len(it.CitedBy) != 0 {
+		t.Errorf("sub/n.md: kind %q, cited_by %v, want doc with none", it.Kind, it.CitedBy)
 	}
 }
 

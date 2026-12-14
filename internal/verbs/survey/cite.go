@@ -2,14 +2,15 @@ package surveyverb
 
 import (
 	"bytes"
-	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/pathtext"
+	checkverb "github.com/procrastivity/lds/internal/verbs/check"
 )
 
 // needle is a text that cites Markdown files: the path of a file as the
@@ -23,39 +24,55 @@ type needle struct {
 	base bool
 }
 
-// linkCitations finds the Markdown links in content, a page in dir, whose
-// target is one of targets. It resolves each target from dir, and drops
-// any #fragment or ?query. It returns the line numbers for each path.
-func linkCitations(content []byte, dir string, targets map[string]bool) map[string][]int {
-	if bytes.IndexByte(content, 0) >= 0 {
-		return nil
+var (
+	inlineDestination = regexp.MustCompile(`\]\(([^)\n]*)\)`)
+	definitionLine    = regexp.MustCompile(`(?m)^(\s{0,3}\[[^\]\n]+\]:\s*)(\S+)`)
+)
+
+// blankDestinations returns content with each link destination replaced
+// by spaces. The offsets and the line numbers stay the same. The link
+// resolver handles the destinations, so the path scan must not read them
+// again: "./sub/n.md" in a link names a file below the page, not the root.
+func blankDestinations(content []byte) []byte {
+	out := bytes.Clone(content)
+	blank := func(b []byte, from, to int) {
+		for i := from; i < to; i++ {
+			b[i] = ' '
+		}
 	}
-	links, _ := markdown.Parse(string(content)).Links()
-	var out map[string][]int
-	for _, l := range links {
-		t := l.Target
-		if i := strings.IndexAny(t, "#?"); i >= 0 {
-			t = t[:i]
-		}
-		if t == "" || strings.HasPrefix(t, "/") || strings.Contains(t, ":") {
-			continue
-		}
-		dec, err := url.PathUnescape(t)
-		if err != nil {
-			continue
-		}
-		p := path.Join(dir, dec)
-		if !targets[p] {
-			continue
-		}
-		if out == nil {
-			out = map[string][]int{}
-		}
-		if !slices.Contains(out[p], l.Line) {
-			out[p] = append(out[p], l.Line)
-		}
+	for _, m := range inlineDestination.FindAllSubmatchIndex(out, -1) {
+		blank(out, m[2], m[3])
+	}
+	for _, m := range definitionLine.FindAllSubmatchIndex(out, -1) {
+		blank(out, m[4], m[5])
 	}
 	return out
+}
+
+// pageCitations finds the files that the lds page c cites: by a path with
+// a folder in it, and by a Markdown link. set holds the path needles for
+// the folder of c, and targets holds the files that it can cite.
+func pageCitations(c string, data []byte, set *needleSet, targets map[string]bool) map[string][]int {
+	if bytes.IndexByte(data, 0) >= 0 {
+		return nil
+	}
+	found := citations(blankDestinations(data), set, false)
+	for _, l := range checkverb.PageLinks(c, markdown.Parse(string(data))) {
+		if targets[l.Target] {
+			if found == nil {
+				found = map[string][]int{}
+			}
+			addLine(found, l.Target, l.Line)
+		}
+	}
+	return found
+}
+
+// addLine records line for p once.
+func addLine(m map[string][]int, p string, line int) {
+	if !slices.Contains(m[p], line) {
+		m[p] = append(m[p], line)
+	}
 }
 
 // needleSet holds the needles for the citing files of one folder.
