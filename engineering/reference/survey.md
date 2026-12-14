@@ -100,17 +100,6 @@ or from its own folder. A Go file also cites each file that a
 way. A file that stays has the disposition `stay`. A file that code cites
 and that has no disposition yet counts too.
 
-A page of the kind `lds-page` cites a file that is not an `lds-page` in
-two ways only. It names the path, or it links the file with a Markdown
-link. The link can be inline, or a full or collapsed reference. The survey
-decodes a percent-encoded target. It resolves the target from the folder
-of the page and drops any `#fragment` or `?query`.
-
-A page does not cite by base name, stem or folder. A path with no folder,
-such as `README.md`, counts as a base name, so a page cites a root file
-only by link. A file in a fixture folder does not cite another file,
-whatever its type.
-
 A file also cites a Markdown file when it names the base name of the
 file, such as `DECISIONS.md`. It also cites each file below a folder
 that it names, such as `docs/guides/` or `docs/guides/**`.
@@ -135,6 +124,19 @@ The stem has six letters or more, and no other Markdown file has it in
 any case. `(DECISIONS)` has no hint, so it does not count. `DECISIONS.md`
 is a base name, so it gives one entry only. A hint word is in lower case
 or has a capital first letter.
+
+A page of the kind `lds-page` cites a file that is not an `lds-page` in
+two ways only. It names the path, or it links the file with a Markdown
+link. The link can be inline, or a full or collapsed reference. The survey
+decodes a percent-encoded target. It resolves the target from the folder
+of the page and drops any `#fragment`. A target with a `?query`, an
+external target, an absolute target and a target outside the root cite
+nothing, as in `lds check`.
+
+A page does not cite by base name, stem or folder. A path with no folder,
+such as `README.md`, counts as a base name, so a page cites a root file
+only by link. A file in a fixture folder does not cite another file,
+whatever its type.
 
 A test file cites neither by base name, by stem nor by folder. A folder
 counts only when it is a docs folder, with no listed file that is not

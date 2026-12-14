@@ -175,12 +175,12 @@ took 0.2 s. The time goes to the folder match on each line that holds a
 `/`. Make the seen-maps in `candidates` only on the first match. Test the
 first segment of each folder before the full search.
 
-A page that lds manages also cites a file by path and by link. The scan of
-these pages costs lines times targets for each page, and `needlesFor` runs
-again for each page. A synthetic tree of 400 pages and 2000 notes took
-2.7 s, against 96 ms before the change. The run on this repository went
-from about 66 ms to 80 ms. Cache the needles by folder, or index the
-targets.
+A page that lds manages also cites a file by path and by link. The scan
+of these pages costs lines times targets for each page. The survey builds
+the needles once for each folder, and this helped little. A synthetic tree
+of 400 pages and 2000 notes took about 1.1 s, against about 55 ms before
+the change. The run on this repository went from about 61 ms to 75 ms.
+Index the targets, so that a line does not test every needle.
 
 ## A guide for the drift mode
 

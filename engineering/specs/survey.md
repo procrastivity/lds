@@ -119,23 +119,6 @@ A file cites a Markdown file in one of four ways:
   - A path from the root does not name a folder when the citing file has
     a folder of the same text below its own folder.
 
-A page that lds manages (an `lds-page`) cites a file in two ways only:
-it names the path of the file, or it links the file with a Markdown link.
-The link can be inline, or a full or collapsed reference. The survey
-decodes a percent-encoded target. It resolves the target from the folder
-of the page and drops any `#fragment` or `?query`. A link in a code span,
-an image, an absolute target and a target outside the root cite nothing.
-
-An `lds-page` does not cite by base name, stem or folder,
-because the prose of a page names these without a citation. An `lds-page`
-cites only a file that is not an `lds-page`, so the state stays short.
-A path with no folder, such as `README.md`, counts as a base name here.
-So an `lds-page` cites a file in the root only by a link.
-The citation does not change the kind of the citing page.
-
-A file in a fixture folder does not cite another file, whatever its type.
-A test file can name a fixture, and the fixture stays a `fixture`.
-
 The stem rule covers code that says "DECISIONS D12" or "DECISIONS §5.3"
 with no extension. A stem counts when all of these are true:
 
@@ -177,10 +160,30 @@ The files that cite are the tracked files that are not Markdown, and the
 Markdown files that stay: a file with the disposition `stay`, or a file
 that a tracked file that is not Markdown cites and that has no
 disposition yet. A Markdown file in a folder that starts with `.`, in
-`vendor/` or `node_modules/`, or that is a page lds manages, never cites.
-A page that lds manages is never a base-name, stem or folder target. A file
-does not cite itself. A test file cites neither by base name, by stem
-nor by folder. It still cites a full path.
+`vendor/` or `node_modules/` never cites. A page that lds manages cites
+only as the rules below say. A page that lds manages is never a base-name,
+stem or folder target. A file does not cite itself. A test file cites
+neither by base name, by stem nor by folder. It still cites a full path.
+
+A page that lds manages (an `lds-page`) cites a file in two ways only:
+it names the path of the file, or it links the file with a Markdown link.
+The link can be inline, or a full or collapsed reference. The survey
+decodes a percent-encoded target. It resolves the target from the folder
+of the page and drops any `#fragment`.
+
+These links cite nothing: a link in a code span, an image, an absolute
+target, an external target, a target with a `?query` and a target outside
+the root. The rules are the ones of `lds check`.
+
+An `lds-page` does not cite by base name, stem or folder,
+because the prose of a page names these without a citation. An `lds-page`
+cites only a file that is not an `lds-page`, so the state stays short.
+A path with no folder, such as `README.md`, counts as a base name here.
+So an `lds-page` cites a file in the root only by a link.
+The citation does not change the kind of the citing page.
+
+A file in a fixture folder does not cite another file, whatever its type.
+A test file can name a fixture, and the fixture stays a `fixture`.
 
 The state stays small:
 
