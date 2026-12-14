@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -31,6 +32,10 @@ const (
 	// CodeAliasDuplicate is a former ID that two entries, or one entry
 	// twice, give.
 	CodeAliasDuplicate = "shape.alias-duplicate"
+	// CodeAliasPartial is an advisory finding: some entries of a source
+	// have aliases, and other entries of it, whose heading has the same ID
+	// pattern, have none.
+	CodeAliasPartial = "shape.alias-partial"
 )
 
 // States of the former-ID page, compared with the disk.
@@ -250,4 +255,77 @@ func (a *analysis) aliases() error {
 		}
 	}
 	return nil
+}
+
+// idPattern returns the ID pattern of text: its first word, with the
+// markup and the punctuation around the word cut off and each run of digits
+// replaced by "#". It is "" when the word has no digit. The alias D12 and
+// the heading "## D13: Use Go" both give D#.
+func idPattern(text string) string {
+	word, _, _ := strings.Cut(strings.TrimLeft(strings.TrimSpace(text), "# \t"), " ")
+	word = strings.Trim(word, "*_`([<>:.,;)]\t\r")
+	if !strings.ContainsAny(word, "0123456789") {
+		return ""
+	}
+	return digitRun.ReplaceAllString(word, "#")
+}
+
+var digitRun = regexp.MustCompile(`[0-9]+`)
+
+// partialAliases warns, for each fresh source, about the entries that
+// have no alias when other entries of the source have aliases, and the
+// heading at the start of the entry's first range in the source has the ID
+// pattern of one of those aliases. The finding is advisory.
+func (a *analysis) partialAliases() error {
+	for _, src := range slices.Sorted(maps.Keys(a.m.Sources)) {
+		text := a.texts[src]
+		if text == nil {
+			continue
+		}
+		patterns := map[string]bool{}
+		var bare []shape.Entry
+		for _, e := range a.m.Entries {
+			if !slices.ContainsFunc(e.From, func(s shape.Span) bool { return s.File == src }) {
+				continue
+			}
+			if len(e.Aliases) == 0 {
+				bare = append(bare, e)
+				continue
+			}
+			for _, alias := range e.Aliases {
+				if p := idPattern(alias); p != "" {
+					patterns[p] = true
+				}
+			}
+		}
+		var missing []string
+		for _, e := range bare {
+			if p := headingPattern(e, src, text); p != "" && patterns[p] {
+				missing = append(missing, e.ID)
+			}
+		}
+		if len(missing) > 0 {
+			a.addSeverity(SeverityAdvisory, shape.File, CodeAliasPartial, a.m.Sources[src].Line,
+				"source %s: some entries have aliases, but %d entries with the same ID pattern have none: %s; give each its former ID in aliases, or leave the aliases out of all of them",
+				src, len(missing), strings.Join(missing, ", "))
+		}
+	}
+	return nil
+}
+
+// headingPattern returns the ID pattern of the first non-blank line in the
+// first range of e that is in src, or "".
+func headingPattern(e shape.Entry, src string, text *Text) string {
+	for _, s := range e.From {
+		if s.File != src {
+			continue
+		}
+		for n := s.Lines.Start; n <= s.Lines.End && n <= len(text.Lines); n++ {
+			if line := strings.TrimSpace(string(text.Lines[n-1])); line != "" {
+				return idPattern(line)
+			}
+		}
+		return ""
+	}
+	return ""
 }

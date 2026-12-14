@@ -56,7 +56,13 @@ lds shape validate checks that:
     stay at H6 or above after the shift (shape.setext-heading,
     shape.heading-depth).
 
-Each finding prints as one line: path:line: error: code: message. A
+It also warns, with an advisory finding, when some entries of a source
+have aliases and other entries of it have none, although their headings
+start with the same ID pattern (shape.alias-partial). The pattern is the
+first word of the heading, with each run of digits replaced by #: D12 and
+D7 both give D#. An advisory finding never fails the run.
+
+Each finding prints as one line: path:line: severity: code: message. A
 whole-file finding omits the line number. The path is the shape
 manifest, at the line of the source, entry or
 exclusion; for a gap, it is the source file, at the first line of the
@@ -68,8 +74,8 @@ finding, or a source is not current). For a changed page, the baseline
 shows whether extract created or verified the original page. Without a
 matching baseline, lds shape close refuses to delete any source.
 
-A finding makes the run exit 1 with shape.findings-present. With --json,
-stdout is one JSON value: the root, the manifest, the findings, the
+An error finding makes the run exit 1 with shape.findings-present. With --json,
+stdout is one JSON value: the root, the manifest, the findings (severity: error or advisory), the
 sources (path, lines, placed, excluded, blank, status: fresh, stale or
 missing) and the targets (id, to, state, lines, baseline: created,
 verified or an empty string when no record matches).`

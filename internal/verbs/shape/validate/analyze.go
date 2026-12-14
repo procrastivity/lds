@@ -72,9 +72,14 @@ const (
 	CodeHeadingDepth = "shape.heading-depth"
 )
 
-// SeverityError is the severity of every finding. An error finding fails
-// the run.
-const SeverityError = "error"
+// Severities of a finding. The values are the ones of lds check.
+const (
+	// SeverityError is the severity of a finding that fails the run.
+	SeverityError = "error"
+	// SeverityAdvisory is the severity of a finding that never fails the
+	// run.
+	SeverityAdvisory = "advisory"
+)
 
 // Status values of a source.
 const (
@@ -229,7 +234,7 @@ func Analyze(proj *project.Project, root *safefs.Root, m *shape.Manifest) (*Repo
 			Targets:       []Target{},
 		},
 	}
-	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.targets, a.titles, a.states, a.formerIDs}
+	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.partialAliases, a.targets, a.titles, a.states, a.formerIDs}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return nil, err
@@ -269,8 +274,12 @@ func (a *analysis) add(code string, line int, format string, args ...any) {
 }
 
 func (a *analysis) addAt(file, code string, line int, format string, args ...any) {
+	a.addSeverity(SeverityError, file, code, line, format, args...)
+}
+
+func (a *analysis) addSeverity(severity, file, code string, line int, format string, args ...any) {
 	a.report.Findings = append(a.report.Findings, Finding{
-		Code: code, Severity: SeverityError, Path: file, Line: line, Message: fmt.Sprintf(format, args...),
+		Code: code, Severity: severity, Path: file, Line: line, Message: fmt.Sprintf(format, args...),
 	})
 }
 

@@ -244,6 +244,17 @@ the former IDs of its page in `aliases`.
   reference layer (`shape.aliases-skipped`). It also refuses a former ID
   that two entries give (`shape.alias-duplicate`), and an entry whose
   `to` is the former-ID page.
+- `lds shape validate` also warns when only some entries of a source
+  have aliases (`shape.alias-partial`). The finding has the severity
+  `advisory`, as in `lds check`. It never fails the run.
+- The ID pattern of a text is its first word, with the markup and the
+  punctuation around the word cut off. Each run of digits in the word
+  becomes `#`. The alias `D12` and the heading `## D13: Use Go` both give
+  `D#`. A word with no digit has no pattern.
+- The finding looks at each fresh source. It names each entry that has no
+  alias, when its first range in the source starts with a heading that has
+  the pattern of an alias in the same source. The finding sits at the
+  source in the manifest.
 - An alias is one line of text. It has no `|` and no backtick, so that it
   fits a table cell. The page writes each alias in a code span, so that
   Markdown does not read it as a link or as emphasis.

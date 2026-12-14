@@ -102,7 +102,10 @@ An entry has these fields:
   layer. `lds shape extract` writes
   `engineering/reference/former-ids.md` from the aliases, with one row
   for each. A run keeps the rows of other sources. Use it only when the
-  project uses the reference layer.
+  project uses the reference layer. `lds shape validate` warns
+  (`shape.alias-partial`) when some entries of a source have aliases and
+  other entries with the same ID pattern have none. Fix the warning: give
+  the missing aliases.
 
 Follow these rules:
 
