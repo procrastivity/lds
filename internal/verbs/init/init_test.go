@@ -140,7 +140,9 @@ func checkClean(t *testing.T, root string) {
 // by hash, and its vars: the result must be the file on disk, and its hash
 // the recorded one (decision 2: render(template, vars) rebuilds the file).
 // Entries from an override are checked against the file's hash only.
-func checkManifest(t *testing.T, root string) *project.Manifest {
+// Each entry in edited is a README that init recorded as hand-edited: its
+// render must give the recorded hash, and the file must differ from it.
+func checkManifest(t *testing.T, root string, edited ...string) *project.Manifest {
 	t.Helper()
 	m, err := project.ParseManifest(project.ManifestFile, []byte(read(t, root, project.ManifestFile)))
 	if err != nil {
@@ -151,8 +153,12 @@ func checkManifest(t *testing.T, root string) *project.Manifest {
 	}
 	for _, e := range m.Files {
 		file := read(t, root, e.Path)
-		if got := project.HashPrefix + templates.Hash([]byte(file)); got != e.Rendered {
-			t.Errorf("%s: file hash %s, manifest rendered %s", e.Path, got, e.Rendered)
+		hand := slices.Contains(edited, e.Path)
+		if got := project.HashPrefix + templates.Hash([]byte(file)); (got != e.Rendered) != hand {
+			t.Errorf("%s: file hash %s, manifest rendered %s, hand-edited %v", e.Path, got, e.Rendered, hand)
+		}
+		if hand {
+			file = ""
 		}
 		if e.Source != "embedded" {
 			continue
@@ -167,7 +173,10 @@ func checkManifest(t *testing.T, root string) *project.Manifest {
 			t.Errorf("%s: %v", e.Path, err)
 			continue
 		}
-		if string(out) != file {
+		switch {
+		case hand && project.HashPrefix+templates.Hash(out) != e.Rendered:
+			t.Errorf("%s: render(template, vars) does not give the recorded hash", e.Path)
+		case !hand && string(out) != file:
 			t.Errorf("%s: render(template, vars) does not rebuild the file:\n%s\nwant:\n%s", e.Path, out, file)
 		}
 	}
@@ -579,12 +588,13 @@ func TestRun_ExistingConfig(t *testing.T) {
 			if read(t, root, "engineering/decisions/README.md") != before["engineering/decisions/README.md"] {
 				t.Fatal("init changed a kept README")
 			}
-			m := checkManifest(t, root)
-			for _, e := range m.Files {
-				if e.Path == "engineering/decisions/README.md" {
-					t.Fatal("the manifest has an entry for a kept README")
-				}
+			if want := []Recorded{{Path: "engineering/decisions/README.md", Match: scaffold.MatchEdited}}; !slices.Equal(res.Recorded, want) {
+				t.Fatalf("recorded = %+v", res.Recorded)
 			}
+			if len(res.Warnings) != 1 || !strings.HasPrefix(res.Warnings[0], "engineering/decisions/README.md matches no render of templates/readme-decisions.md, so init recorded it as hand-edited;") {
+				t.Fatalf("warnings = %q", res.Warnings)
+			}
+			checkManifest(t, root, "engineering/decisions/README.md")
 			if got := read(t, root, "engineering/README.md"); !strings.Contains(got, "- [Decisions](decisions/)\n- [Product](product/)\n- [Specs](specs/)\n- [Reference](reference/)\n\n") {
 				t.Fatalf("engineering README:\n%s", got)
 			}

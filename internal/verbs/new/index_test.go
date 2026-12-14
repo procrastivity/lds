@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -492,4 +493,127 @@ func TestRun_ReadmeWriteFails(t *testing.T) {
 		t.Fatal("the README entry changed")
 	}
 	checkRebuild(t, proj.Root, "docs/guides/send-logs-to-a-file.md")
+}
+
+// dropLDS removes the project's .lds/ folder, as an adoption starts.
+func dropLDS(t *testing.T, root string) {
+	t.Helper()
+	if err := os.RemoveAll(filepath.Join(root, project.MarkerDir)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestRun_IndexAdopted checks that init records the READMEs of a tree
+// that lost its .lds/ with the entries that they had, leaves the pages
+// unrecorded, and that new then updates an index.
+func TestRun_IndexAdopted(t *testing.T) {
+	isolate(t)
+	proj := newProject(t, initverb.Options{})
+	if _, err := Run(proj, opts("decision", "Use SQLite")); err != nil {
+		t.Fatal(err)
+	}
+	before := loadManifest(t, proj.Root)
+	dropLDS(t, proj.Root)
+
+	res, err := initverb.Run(proj.Root, initverb.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Created) != 2 || len(res.Warnings) != 0 {
+		t.Fatalf("init = %+v", res)
+	}
+	m := loadManifest(t, proj.Root)
+	var readmes []string
+	for _, e := range before.Files {
+		if path.Base(e.Path) == scaffold.ReadmeName {
+			readmes = append(readmes, e.Path)
+			if !project.EqualEntry(entry(t, m, e.Path), e) {
+				t.Errorf("entry %s = %+v, want %+v", e.Path, entry(t, m, e.Path), e)
+			}
+		}
+	}
+	if len(m.Files) != len(readmes) {
+		t.Fatalf("%d entries, want the %d READMEs only", len(m.Files), len(readmes))
+	}
+	var recorded []string
+	for _, r := range res.Recorded {
+		if r.Match != scaffold.MatchCurrent {
+			t.Errorf("%s: match %s", r.Path, r.Match)
+		}
+		recorded = append(recorded, r.Path)
+	}
+	if !slices.Equal(recorded, readmes) {
+		t.Fatalf("recorded %q, want %q", recorded, readmes)
+	}
+
+	proj = open(t, proj.Root)
+	got, err := Run(proj, opts("decision", "Use Go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Readme.Status != ReadmeUpdated {
+		t.Fatalf("readme = %+v", got.Readme)
+	}
+	noIndexFindings(t, proj)
+	again, err := initverb.Run(proj.Root, initverb.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Status != initverb.StatusCurrent || len(again.Recorded) != 0 {
+		t.Fatalf("second init = %+v", again)
+	}
+}
+
+// TestRun_IndexAdoptedHistory checks that init records a README that an
+// earlier template version rendered with that version, so new updates its
+// index with it.
+func TestRun_IndexAdoptedHistory(t *testing.T) {
+	isolate(t)
+	proj := newProject(t, initverb.Options{})
+	const readme = "docs/README.md"
+	cur := entry(t, loadManifest(t, proj.Root), readme)
+	tmpl, ok := templates.ByHash(retiredUserReadme)
+	if !ok {
+		t.Fatal("no retired user README")
+	}
+	names, err := templates.Placeholders(tmpl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars := map[string]string{}
+	for _, n := range names {
+		vars[n] = cur.Vars[n]
+	}
+	out, err := templates.Render(tmpl, vars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, proj.Root, readme, string(out))
+	dropLDS(t, proj.Root)
+
+	res, err := initverb.Run(proj.Root, initverb.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(res.Recorded, initverb.Recorded{Path: readme, Match: scaffold.MatchHistory}) {
+		t.Fatalf("recorded = %+v", res.Recorded)
+	}
+	// Two retired versions render these bytes: either one rebuilds the
+	// file, so init may record either.
+	adopted := checkRebuild(t, proj.Root, readme)
+	if adopted.Template == cur.Template {
+		t.Fatalf("entry template %s is the current one", adopted.Template)
+	}
+
+	proj = open(t, proj.Root)
+	got, err := Run(proj, opts("guide", "Send logs to a file"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Readme != (Readme{Path: readme, Status: ReadmeUpdated}) {
+		t.Fatalf("readme = %+v", got.Readme)
+	}
+	if e := checkRebuild(t, proj.Root, readme); e.Template != adopted.Template {
+		t.Fatalf("new changed the template to %s", e.Template)
+	}
 }

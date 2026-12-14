@@ -2,7 +2,8 @@
 // .lds/config.yaml from the selection flags, scaffolds a README in each
 // track root and each used layer folder, and records each file it renders
 // in .lds/manifest.yaml. It creates only missing files and never changes
-// an existing one, so a second run reports "already current".
+// an existing one. It records an existing README that has no manifest
+// entry. So a second run reports "already current".
 package initverb
 
 import (
@@ -56,6 +57,13 @@ lds init does these steps:
      .lds/assets/templates/ replaces the shipped template.
   3. It records each README that it writes in .lds/manifest.yaml, with
      the template and the values that rebuild the file.
+  4. It records each README that exists with no manifest entry. It
+     renders the README with the values that the folders give now, first
+     with the current template, then with each earlier template version
+     that lds shipped. A README that equals a render gets that entry. A
+     README that equals no render gets the entry of the current render,
+     and a warning: lds treats it as hand-edited, so lds new does not
+     change its index. lds init does not record other pages.
 
 lds init writes only the files that do not exist. It never changes a
 file that exists, whatever its content. It does not follow a symlink on
@@ -66,11 +74,13 @@ Layers and templates (--layer <layer>=<template>, or <layer>=skip):
 
 ` + layers.String() + `
 Each run prints one "created <path>" line for each file that it
-creates. With -v, stderr also gets one "kept <path>" line for each
+creates, and one "recorded <path>" line for each README that it
+records. With -v, stderr also gets one "kept <path>" line for each
 README that exists already. With --json, stdout is one JSON value:
 the root, the status (created or current), the config status, the
-created files with their sha256, the kept READMEs, and the manifest
-status (created, updated or current), and the warnings.
+created files with their sha256, the kept READMEs, the recorded READMEs
+with their match (current, history or edited), the manifest status
+(created, updated or current), and the warnings.
 
 When the user track holds Markdown outside its four type folders and
 other/, init writes one warning on stderr for each such file or folder.
@@ -136,8 +146,9 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 	return cmd
 }
 
-// WriteText writes one "created <path>" line for each created file, or
-// AlreadyCurrent when the run created nothing.
+// WriteText writes one "created <path>" line for each created file and
+// one "recorded <path>" line for each recorded README, or AlreadyCurrent
+// when the run wrote nothing.
 func WriteText(w io.Writer, res *Result) error {
 	if res.Status == StatusCurrent {
 		_, err := fmt.Fprintln(w, AlreadyCurrent)
@@ -145,6 +156,11 @@ func WriteText(w io.Writer, res *Result) error {
 	}
 	for _, c := range res.Created {
 		if _, err := fmt.Fprintf(w, "created %s\n", c.Path); err != nil {
+			return err
+		}
+	}
+	for _, r := range res.Recorded {
+		if _, err := fmt.Fprintf(w, "recorded %s\n", r.Path); err != nil {
 			return err
 		}
 	}

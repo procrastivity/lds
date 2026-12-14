@@ -1,6 +1,7 @@
 package scaffold
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/procrastivity/lds/internal/asset"
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
@@ -58,6 +60,15 @@ type Pending struct {
 // is a CodeTemplateInvalid failure. verb is the verb's name, such as
 // "init".
 func RenderReadme(rootPath, verb string, r Readme) (Pending, error) {
+	values, err := r.Values()
+	if err != nil {
+		return Pending{}, err
+	}
+	return renderReadme(rootPath, verb, r, values)
+}
+
+// renderReadme is RenderReadme with r's values.
+func renderReadme(rootPath, verb string, r Readme, values map[string]string) (Pending, error) {
 	resolved, err := assetverb.Resolve(rootPath, r.Template.Asset)
 	if err != nil {
 		return Pending{}, err
@@ -71,20 +82,7 @@ func RenderReadme(rootPath, verb string, r Readme) (Pending, error) {
 	if err != nil {
 		return Pending{}, ldserr.New(CodeTemplateInvalid, fmt.Sprintf("%s: %s", where, strings.TrimPrefix(err.Error(), "template: ")))
 	}
-	values, err := r.Values()
-	if err != nil {
-		return Pending{}, err
-	}
-	vars := map[string]string{}
-	var unknown []string
-	for _, name := range names {
-		v, ok := values[name]
-		if !ok {
-			unknown = append(unknown, fmt.Sprintf("{{%s}}", name))
-			continue
-		}
-		vars[name] = v
-	}
+	vars, unknown := pick(names, values)
 	if len(unknown) > 0 {
 		known := slices.Sorted(func(yield func(string) bool) {
 			for k := range values {
@@ -100,14 +98,92 @@ func RenderReadme(rootPath, verb string, r Readme) (Pending, error) {
 	if err != nil {
 		return Pending{}, fmt.Errorf("%s: rendering %s: %w", verb, where, err)
 	}
+	return pending(r.Path, r.Template.Asset, resolved.Source.String(), tmpl, vars, out), nil
+}
+
+// pick returns the value of each of names, and each name with no value
+// in braces.
+func pick(names []string, values map[string]string) (map[string]string, []string) {
+	vars := map[string]string{}
+	var unknown []string
+	for _, name := range names {
+		v, ok := values[name]
+		if !ok {
+			unknown = append(unknown, fmt.Sprintf("{{%s}}", name))
+			continue
+		}
+		vars[name] = v
+	}
+	return vars, unknown
+}
+
+// pending is the file rel that tmpl rendered as out, with its manifest
+// entry.
+func pending(rel, asset, source string, tmpl []byte, vars map[string]string, out []byte) Pending {
 	return Pending{Data: out, Template: tmpl, Entry: project.Entry{
-		Path:     r.Path,
-		Asset:    r.Template.Asset,
-		Source:   resolved.Source.String(),
+		Path:     rel,
+		Asset:    asset,
+		Source:   source,
 		Template: project.HashPrefix + templates.Hash(tmpl),
 		Vars:     vars,
 		Rendered: project.HashPrefix + templates.Hash(out),
-	}}, nil
+	}}
+}
+
+// Match values of an adopted README.
+const (
+	// MatchCurrent is a README that equals its render with the template
+	// that the asset chain gives now.
+	MatchCurrent = "current"
+	// MatchHistory is a README that equals its render with an earlier
+	// shipped version of its template.
+	MatchHistory = "history"
+	// MatchEdited is a README that equals no render. Its entry records
+	// the render with the current template, so the file differs from it.
+	MatchEdited = "edited"
+)
+
+// AdoptReadme returns the manifest entry for the README r, which exists
+// with the bytes data and has no entry. It renders r with the values
+// that the folders give now: first with the template that the asset chain
+// gives, then with each version of the asset that lds has shipped
+// (templates.Versions). It skips a version that has a variable with no
+// value. The first render that equals data gives the entry. When none
+// does, the entry is the current render, and the match is MatchEdited:
+// the file differs from its entry, as a README that a person changed
+// does. AdoptReadme writes nothing. A template problem of the current
+// render is an error, as for RenderReadme.
+func AdoptReadme(rootPath, verb string, r Readme, data []byte) (Pending, string, error) {
+	values, err := r.Values()
+	if err != nil {
+		return Pending{}, "", err
+	}
+	cur, err := renderReadme(rootPath, verb, r, values)
+	if err != nil {
+		return Pending{}, "", err
+	}
+	if bytes.Equal(cur.Data, data) {
+		return cur, MatchCurrent, nil
+	}
+	for _, tmpl := range templates.Versions(r.Template.Asset) {
+		if project.HashPrefix+templates.Hash(tmpl) == cur.Entry.Template {
+			continue
+		}
+		names, err := templates.Placeholders(tmpl)
+		if err != nil {
+			continue
+		}
+		vars, unknown := pick(names, values)
+		if len(unknown) > 0 {
+			continue
+		}
+		out, err := templates.Render(tmpl, vars)
+		if err != nil || !bytes.Equal(out, data) {
+			continue
+		}
+		return pending(r.Path, r.Template.Asset, asset.SourceEmbedded.String(), tmpl, vars, out), MatchHistory, nil
+	}
+	return cur, MatchEdited, nil
 }
 
 // Writer creates files below the root, and records each one that it
@@ -187,6 +263,17 @@ func (w *Writer) CreateFile(p Pending) error {
 	default:
 		return err
 	}
+}
+
+// Record adds the manifest entry of a file that exists already, such as
+// a README that AdoptReadme matched. It writes the raw template to the
+// retained bases, so an update can rebuild the file, but not the file.
+func (w *Writer) Record(p Pending) error {
+	if err := templates.SaveBase(w.Root, project.BasesDir, p.Template); err != nil {
+		return WriteError(w.Verb, project.BasesDir, err)
+	}
+	w.Entries = append(w.Entries, p.Entry)
+	return nil
 }
 
 // WriteManifest adds the entries to the manifest and writes it. It uses
