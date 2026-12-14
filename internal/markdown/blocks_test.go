@@ -86,3 +86,24 @@ func TestLists(t *testing.T) {
 		})
 	}
 }
+
+func TestSplitTables(t *testing.T) {
+	tests := []struct {
+		name, text string
+		want       []int
+	}{
+		{"normal", "| a | b |\n| - | - |\n| 1 | 2 |\n", nil},
+		{"split", "| a | b |\n| - | - |\n| 1 | 2 |\n\n| 3 | 4 |\n", []int{2}},
+		{"two tables", "| a | b |\n| - | - |\n| 1 | 2 |\n\n| c | d |\n| - | - |\n| 3 | 4 |\n", nil},
+		{"fenced", "```\n| a | b |\n| - | - |\n\n| 3 | 4 |\n```\n", nil},
+		{"text after", "| a | b |\n| - | - |\n| 1 | 2 |\n\ntext | more\n", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Parse(tt.text).SplitTables()
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("SplitTables = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

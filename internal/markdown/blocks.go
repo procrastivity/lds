@@ -109,6 +109,37 @@ func (p *Page) Tables() []Table {
 	return out
 }
 
+// SplitTables returns the 1-based line of the delimiter row of each table
+// that a blank line and more pipe rows follow. The rows after the blank
+// line start with a pipe, and no delimiter row follows their first line.
+// Such rows lost their header row: a Markdown reader shows them as text.
+// A table that has its own header and delimiter rows after the blank line
+// is another table, and it is not reported. Code is never examined.
+func (p *Page) SplitTables() []int {
+	var out []int
+	blank := func(i int) bool { return strings.TrimSpace(StripQuote(p.Prose[i])) == "" }
+	for _, t := range p.Tables() {
+		next := t.Start + 1 + t.Rows // 0-based index of the line after the table
+		if next >= len(p.Lines) || p.Code[next] || !blank(next) {
+			continue
+		}
+		for next < len(p.Lines) && !p.Code[next] && blank(next) {
+			next++
+		}
+		if next >= len(p.Lines) || p.Code[next] {
+			continue
+		}
+		if !strings.HasPrefix(strings.TrimSpace(StripQuote(p.Prose[next])), "|") {
+			continue
+		}
+		if next+1 < len(p.Lines) && !p.Code[next+1] && delimiterRow.MatchString(StripQuote(p.Prose[next+1])) {
+			continue // a new table, with its own header
+		}
+		out = append(out, t.Start+1)
+	}
+	return out
+}
+
 // cellCount counts the cells of a table row: the unescaped pipes between
 // cells, after any leading and trailing pipe.
 func cellCount(row string) int {
