@@ -23,6 +23,7 @@ import (
 	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/surface"
 	"github.com/procrastivity/lds/internal/templates"
+	"github.com/procrastivity/lds/internal/textdiff"
 	assetverb "github.com/procrastivity/lds/internal/verbs/asset"
 )
 
@@ -231,7 +232,7 @@ func Run(cwd, override string, names []string, opts Options) (*Result, error) {
 			}
 		}
 		if c.after.Rendered != "" {
-			p.Diff = diff(rel, c.ours, c.theirs)
+			p.Diff = textdiff.Unified(rel, c.ours, c.theirs)
 		}
 		r.Pages = append(r.Pages, p)
 		changes = append(changes, c)

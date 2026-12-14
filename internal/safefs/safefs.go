@@ -181,6 +181,8 @@ func (r *Root) CreateExclusive(rel string, data []byte) error {
 //   - an explicitly named page updated by `lds template update`, after
 //     hash checks and durable recovery retention. A modified page also
 //     requires --force (ADR-0002 and ADR-0006).
+//   - a named recorded raw export updated by `lds asset update`, with the
+//     same hash checks, force requirement and durable recovery retention.
 //
 // Never use it for any other change to a page that a person may have
 // changed.

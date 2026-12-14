@@ -1,4 +1,5 @@
-package templateupdate
+// Package textdiff formats byte-preserving unified diffs for update previews.
+package textdiff
 
 import (
 	"bytes"
@@ -6,10 +7,10 @@ import (
 	"strings"
 )
 
-// diff emits one unified hunk, trimming common outer lines to three lines
+// Unified emits one unified hunk, trimming common outer lines to three lines
 // of context. It needs neither an external diff executable nor a quadratic
 // line-matching table. Interior unchanged lines remain in the replacement.
-func diff(name string, ours, theirs []byte) string {
+func Unified(name string, ours, theirs []byte) string {
 	if bytes.Equal(ours, theirs) {
 		return ""
 	}
