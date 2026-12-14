@@ -321,6 +321,45 @@ func TestRun_LDSPageDotSlashLinkIsNotAPath(t *testing.T) {
 	}
 }
 
+func TestRun_LDSPageBlanksOnlyReportedDestinations(t *testing.T) {
+	page := strings.Join([]string{
+		"[Note]:",
+		"evidence/one.md is the record.",
+		"> [q]: ./evidence/two.md",
+		"[t](../../evidence/six.md \"see evidence/seven.md\")",
+		"```",
+		"m[0](evidence/four.md)",
+		"```",
+		"",
+	}, "\n")
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":       layersConfig,
+		"engineering/README.md":  "r\n",
+		"engineering/specs/p.md": page,
+		"evidence/one.md":        "1\n",
+		"evidence/two.md":        "2\n",
+		"evidence/four.md":       "4\n",
+		"evidence/six.md":        "6\n",
+		"evidence/seven.md":      "7\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string][]string{
+		"evidence/one.md":   {"engineering/specs/p.md:2"}, // a bare "[Note]:" blanks nothing
+		"evidence/two.md":   nil,                          // a definition in a quote is blanked
+		"evidence/four.md":  {"engineering/specs/p.md:6"}, // fenced code is not a link
+		"evidence/six.md":   {"engineering/specs/p.md:4"},
+		"evidence/seven.md": {"engineering/specs/p.md:4"}, // a title is not blanked
+	}
+	for p, by := range want {
+		if got := st.Files[p].CitedBy; !slices.Equal(got, by) {
+			t.Errorf("%s: cited_by %v, want %v", p, got, by)
+		}
+	}
+}
+
 func TestRun_LDSPageOnlyInManagedFolders(t *testing.T) {
 	dir := repo(t, map[string]string{
 		".lds/config.yaml":                 layersConfig,

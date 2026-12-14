@@ -3,6 +3,7 @@ package markdown
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // LinkKind says how a link names its destination.
@@ -78,6 +79,54 @@ func (p *Page) Definitions() map[string]string {
 // references, autolinks, HTML links and unsupported destinations. An
 // escaped "\[" starts no link.
 func (p *Page) Links() ([]Link, []Skip) {
+	links, skips, _ := p.scanLinks()
+	return links, skips
+}
+
+// Span is a byte range in one raw line of a page. Line is 1-based, and
+// Start and End are offsets in Lines[Line-1].
+type Span struct {
+	Line, Start, End int
+}
+
+// Destinations returns the byte span of each link destination that the
+// page accepts: the target of each inline link that Links reports, and the
+// target of each link reference definition. A title, an image, a
+// destination with "(" and the text of a code block are not in it. A
+// destination in a blockquote is.
+func (p *Page) Destinations() []Span {
+	_, _, spans := p.scanLinks()
+	for i, raw := range p.Prose {
+		line := StripQuote(raw)
+		m := definitionPattern.FindStringSubmatchIndex(line)
+		if m == nil {
+			continue
+		}
+		if target, reason := angleTarget(line[m[4]:m[5]]); reason == "" {
+			// A definition of a label that is already defined is not
+			// used, but its destination is still a destination.
+			if sp, ok := p.span(i, len(raw)-len(line), m[4]+strings.Index(line[m[4]:m[5]], target), target); ok {
+				spans = append(spans, sp)
+			}
+		}
+	}
+	return spans
+}
+
+// span maps the target that starts at offset start of the quote-stripped
+// prose line i (quote is the length of the stripped marker) to a span of
+// the raw line.
+func (p *Page) span(i, quote, start int, target string) (Span, bool) {
+	_, raw := maskCodeSpans(p.Lines[i])
+	a, b := quote+start, quote+start+len(target)
+	if b >= len(raw) {
+		return Span{}, false
+	}
+	return Span{Line: i + 1, Start: raw[a], End: raw[b]}, true
+}
+
+func (p *Page) scanLinks() ([]Link, []Skip, []Span) {
+	var dests []Span
 	defs := p.Definitions()
 	links := []Link{}
 	skips := []Skip{}
@@ -118,6 +167,14 @@ func (p *Page) Links() ([]Link, []Skip) {
 					continue
 				}
 				links = append(links, Link{Line: lineNo, Kind: Inline, Target: target})
+				dest := line[s[6]:s[7]]
+				off := len(dest) - len(strings.TrimLeftFunc(dest, unicode.IsSpace))
+				if off < len(dest) && dest[off] == '<' {
+					off++
+				}
+				if sp, ok := p.span(i, len(raw)-len(line), s[6]+off, target); ok {
+					dests = append(dests, sp)
+				}
 				continue
 			}
 			label := line[s[8]:s[9]]
@@ -150,7 +207,7 @@ func (p *Page) Links() ([]Link, []Skip) {
 			}
 		}
 	}
-	return links, skips
+	return links, skips, dests
 }
 
 // inlineTarget strips an optional title and angle brackets from an inline

@@ -3,7 +3,6 @@ package surveyverb
 import (
 	"bytes"
 	"path"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,27 +23,26 @@ type needle struct {
 	base bool
 }
 
-var (
-	inlineDestination = regexp.MustCompile(`\]\(([^)\n]*)\)`)
-	definitionLine    = regexp.MustCompile(`(?m)^(\s{0,3}\[[^\]\n]+\]:\s*)(\S+)`)
-)
-
-// blankDestinations returns content with each link destination replaced
-// by spaces. The offsets and the line numbers stay the same. The link
-// resolver handles the destinations, so the path scan must not read them
-// again: "./sub/n.md" in a link names a file below the page, not the root.
-func blankDestinations(content []byte) []byte {
+// blankDestinations returns content with each link destination that the
+// parser reports replaced by spaces. The offsets and the line numbers stay
+// the same. The link resolver handles these destinations, so the path scan
+// must not read them again: "./sub/n.md" in a link names a file below the
+// page, not the root.
+func blankDestinations(content []byte, page *markdown.Page) []byte {
 	out := bytes.Clone(content)
-	blank := func(b []byte, from, to int) {
-		for i := from; i < to; i++ {
-			b[i] = ' '
+	starts := []int{0}
+	for i, b := range content {
+		if b == '\n' {
+			starts = append(starts, i+1)
 		}
 	}
-	for _, m := range inlineDestination.FindAllSubmatchIndex(out, -1) {
-		blank(out, m[2], m[3])
-	}
-	for _, m := range definitionLine.FindAllSubmatchIndex(out, -1) {
-		blank(out, m[4], m[5])
+	for _, sp := range page.Destinations() {
+		if sp.Line-1 >= len(starts) {
+			continue
+		}
+		for i := starts[sp.Line-1] + sp.Start; i < starts[sp.Line-1]+sp.End && i < len(out); i++ {
+			out[i] = ' '
+		}
 	}
 	return out
 }
@@ -56,8 +54,9 @@ func pageCitations(c string, data []byte, set *needleSet, targets map[string]boo
 	if bytes.IndexByte(data, 0) >= 0 {
 		return nil
 	}
-	found := citations(blankDestinations(data), set, false)
-	for _, l := range checkverb.PageLinks(c, markdown.Parse(string(data))) {
+	page := markdown.Parse(string(data))
+	found := citations(blankDestinations(data, page), set, false)
+	for _, l := range checkverb.PageLinks(c, page) {
 		if targets[l.Target] {
 			if found == nil {
 				found = map[string][]int{}

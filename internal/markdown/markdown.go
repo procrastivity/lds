@@ -197,10 +197,19 @@ func closesFence(trimmed string, ch byte, length int) bool {
 // WithoutCodeSpans replaces each inline code span in line with one space.
 // An unmatched backtick run stays as text.
 func WithoutCodeSpans(line string) string {
+	masked, _ := maskCodeSpans(line)
+	return masked
+}
+
+// maskCodeSpans is WithoutCodeSpans that also returns, for each byte
+// offset of the masked line (and for its end), the matching offset in line.
+func maskCodeSpans(line string) (string, []int) {
 	var out strings.Builder
+	raw := make([]int, 0, len(line)+1)
 	for i := 0; i < len(line); {
 		if line[i] != '`' {
 			out.WriteByte(line[i])
+			raw = append(raw, i)
 			i++
 			continue
 		}
@@ -211,13 +220,18 @@ func WithoutCodeSpans(line string) string {
 		closing := closingRun(line, end, end-i)
 		if closing < 0 {
 			out.WriteString(line[i:end])
+			for k := i; k < end; k++ {
+				raw = append(raw, k)
+			}
 			i = end
 			continue
 		}
 		out.WriteByte(' ')
+		raw = append(raw, i)
 		i = closing
 	}
-	return out.String()
+	raw = append(raw, len(line))
+	return out.String(), raw
 }
 
 // closingRun finds the next backtick run of exactly n backticks at or after
