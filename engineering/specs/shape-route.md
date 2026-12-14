@@ -137,9 +137,9 @@ amendment of 2026-12-14).
 - `lds shape validate` refuses a header whose last line is not a table
   delimiter row with the cell count of its first line. It refuses a
   header that is in a code block. It refuses a header when the first line
-  of the first range is not a table row with a pipe outside code spans, or
-  is a header row that a delimiter row follows (`shape.header-invalid`).
-  A table row needs no leading pipe.
+  of the first range is not a table row with a pipe outside code spans.
+  It also refuses a first line that is a header row with a delimiter row
+  after it (`shape.header-invalid`). A table row needs no leading pipe.
 
 `lds check` reports a run of pipe rows that no table header precedes
 (`content.split-table`, advisory).
@@ -279,7 +279,8 @@ the former IDs of its page in `aliases`.
   have aliases (`shape.alias-partial`). The finding has the severity
   `advisory`, as in `lds check`. It never fails the run.
 - The ID pattern of a text starts with the trim of the Markdown markup
-  at its start: `#`, `|`, `-`, `*`, `>`, `[` and spaces. Then the
+  at its start: `#`, `|`, `-`, `*`, `>`, `[`, `_`, a backtick, `(`, spaces
+  and tabs. Then the
   pattern is the match of `(?i)^([a-z]*)[ -]?([0-9]+([.-][0-9]+)*)`.
   The pattern is the letters, in lower case, then the number. Each run of
   digits in the number becomes `#`.

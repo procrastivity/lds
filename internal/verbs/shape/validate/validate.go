@@ -62,8 +62,8 @@ lds shape validate checks that:
 
 It also gives an advisory finding when some entries of a source have
 aliases and other entries of it have none (shape.alias-partial). It
-looks at the first non-blank line of the first range of each entry
-without an alias. When that line starts with the ID pattern of an alias
+looks at the first non-blank line of the first range, in that source, of each
+entry without an alias. When that line starts with the ID pattern of an alias
 in the source, the finding names the entry. The ID pattern is a leading
 ID such as D12 or ADR-0003, in lower case, without a space or hyphen
 between the letters and the number. Each run of digits becomes #, so D12,

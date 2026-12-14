@@ -258,8 +258,8 @@ func (a *analysis) aliases() error {
 }
 
 // idPattern returns the ID pattern of text, or "" when it has none. It
-// trims the Markdown markup at the start, such as "#", "-", "*", ">", "|"
-// and "[". Then it takes a leading ID: optional letters, one optional
+// trims the Markdown markup at the start: "#", "|", "-", "*", ">", "[",
+// "_", a backtick, "(", spaces and tabs. Then it takes a leading ID: optional letters, one optional
 // space or hyphen, a number, and more numbers after "." or "-". The
 // pattern is the letters, in lower case, and the number with each run of
 // digits as "#". The alias D12 and the line "## D-13: Use Go" both give
@@ -311,7 +311,7 @@ func (a *analysis) partialAliases() error {
 		}
 		if len(missing) > 0 {
 			a.addSeverity(SeverityAdvisory, shape.File, CodeAliasPartial, a.m.Sources[src].Line,
-				"source %s: %d entries have no alias, but other entries with the same ID pattern have one: %s. Give each entry its former ID in aliases.",
+				"source %s: %d entries have no alias, but other entries with the same ID pattern have one: %s. Give each entry that code or commits cite by this ID its former ID in aliases.",
 				src, len(missing), strings.Join(missing, ", "))
 		}
 	}

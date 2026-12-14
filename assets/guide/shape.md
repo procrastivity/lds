@@ -38,8 +38,9 @@ Then add pages with `lds asset guide/create.md` instead.
      README or a conventions page before you exclude the intro.
    - Keep the case of a file name when you move a page that code cites
      by name, or fix those citations.
-3. Run `lds shape validate`. Fix each finding, and run it again until
-   it reports none.
+3. Run `lds shape validate`. Fix each error finding, and run it again
+   until none remain. Check each advisory finding: one can be a false
+   match. Give an alias only when code or commits cite the ID.
 4. Stop. The user reviews the manifest in the git diff and commits it.
    The commit is the approval. Do not extract before the user commits
    the manifest.

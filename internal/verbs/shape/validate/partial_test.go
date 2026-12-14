@@ -50,7 +50,7 @@ func TestAnalyze_PartialAliases(t *testing.T) {
 				return
 			}
 			if got == nil || got.Severity != SeverityAdvisory || !strings.Contains(got.Message, "log.md") ||
-				!strings.HasSuffix(strings.SplitN(got.Message, ": ", 3)[2], strings.Join(tt.missing, ", ")+". Give each entry its former ID in aliases.") {
+				!strings.HasSuffix(strings.SplitN(got.Message, ": ", 3)[2], strings.Join(tt.missing, ", ")+". Give each entry that code or commits cite by this ID its former ID in aliases.") {
 				t.Fatalf("finding = %+v", got)
 			}
 		})

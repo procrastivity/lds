@@ -2,7 +2,7 @@
 // each entry of the shape manifest, .lds/shape/manifest.yaml, from the
 // entry's source ranges, and adds the pages to their README indexes
 // (shape plan, item E). It runs the analysis of lds shape validate first,
-// and writes nothing when that has a finding.
+// and writes nothing when that has an error finding.
 package extract
 
 import (
@@ -30,7 +30,7 @@ The project root is the nearest folder, from the current folder upward,
 that holds .lds/. Use --project-root to name the root.
 
 lds shape extract first checks the manifest as lds shape validate does.
-When there is a finding, it prints the output of lds shape validate,
+When there is an error finding, it prints the output of lds shape validate,
 writes nothing, and exits 1 with shape.findings-present.
 
 lds shape extract never replaces a page. When a target exists with
