@@ -68,30 +68,54 @@ the user track README by hand.
 
 ## Is it an ADR?
 
-Not every choice is an ADR. Write an ADR only when at least one of
-these is true:
+Most choices are not ADRs. Write an ADR only when at least one of these
+is true, and name the fact that makes it true:
 
-- The choice is expensive to reverse. For example, a change would make
-  each project migrate its files or data.
-- The choice sets a rule that other pages or code must obey.
-- The choice breaks from a norm, a standard or a contract.
-- A later reader will question the choice, and needs the options and
-  the reasons to see why.
+- The choice is expensive to reverse. Name the cost. For example, each
+  project must migrate its files, or stored data must change form.
+- The choice sets a rule that parts outside its own feature must obey.
+  Name the rule and the parts. A rule for one verb, flag or file is a
+  fact of its spec.
+- The choice breaks from a norm, a standard or a contract. Name it.
+- A later reader will question the choice. Name the option that it
+  rejects, and the reason.
 
 Two or more options are not enough. When a choice fails the test, write
 it on the page for its subject: a spec, a product page, the roadmap or
 an implementation page. Give the reason in one line, such as "We use X,
 not Y, because …". Such a choice can change without a new ADR.
 
-A heading such as "Decisions" or "Decided", or the words "we decided",
-does not make an ADR. Apply the test to each choice. Read the whole
-item, not its heading. These signals show that a choice passes:
+These are not ADRs, even when the source calls them decisions:
 
+- A feature, a verb, a flag or a config key, and how it works. It goes
+  to a spec or to the reference.
+- A fix for a bug, or a correction of a value.
+- An error code or a message under a rule that already exists.
+- A scope list, a plan, a rollout or a cutover. It goes to the product,
+  to the roadmap or to an implementation page. When it is done, it is
+  history.
+- A change to an accepted ADR. It goes under `## Amendments` of that
+  ADR. An entry that only amends another entry is not a new ADR.
+
+A heading such as "Decisions" or "Decided", or the words "we decided",
+does not make an ADR. The name of the owner who decided does not make an
+ADR. Apply the test to each choice. Read the whole item, not its
+heading.
+
+These facts alone do not show that a choice passes. A careful decision
+log has them for almost every entry:
+
+- An owner made the choice.
 - A later entry amends or extends it.
-- A test, or many code comments, enforce it.
+- Code comments or a test cite its ID.
 
 A row of a decision table gets the same test. A row that fails goes to
-the page of its subject.
+the page of its subject. Expect most rows of a long log to fail. When
+every row passes, apply the test again, with care.
+
+An ADR whose decision fits in one line, with no rejected option and no
+consequence to write, is a sign that the choice fails. Write it on the
+page of its subject.
 
 A long ADR that holds field tables, flows or option lists is a spec in
 disguise. Keep the choice and its reasons in the ADR. Move the tables and

@@ -114,6 +114,10 @@ Follow these rules:
 - `lds shape validate` warns (`shape.alias-partial`) when some entries of
   a source have aliases and other entries with the same ID pattern have
   none. Give the missing aliases.
+- `lds shape validate` warns (`shape.adr-every-row`) when five or more
+  entries with one ID pattern all go to the decisions folder. Give each
+  row the ADR test again, with care. Do not satisfy the warning by moving
+  one row.
 - When a `reason` or a `title` holds a comma or a colon, quote it. In a
   flow mapping `{…}`, a comma ends the value.
 - Every non-blank source line must be in exactly one range. A blank
@@ -143,10 +147,18 @@ Follow these rules:
   header that is not a header row and a delimiter row with the same
   number of cells (`shape.header-invalid`). `lds check` reports pipe
   rows that have no table header before them (`content.split-table`).
-- A numbered decision table: give each row the ADR test. A row that
-  passes becomes an ADR. A row that fails goes to the page of its
-  subject, not to a leftover log. When code cites the row IDs, use
-  `aliases`.
+- A numbered decision table or log: give each row the ADR test in
+  `lds asset guide/create.md`. A row that passes becomes an ADR. A row
+  that fails goes to the page of its subject, not to a leftover log.
+  Expect most rows of a long log to fail.
+  - Do not keep the row numbers as ADR numbers. The ADRs take the next
+    free numbers.
+  - When code cites the row IDs, give each entry its former IDs in
+    `aliases`, whatever its layer. The former-ID page then maps `D22` to
+    a spec as well as it maps `D7` to an ADR.
+  - In the `reason` of an ADR entry, name the test item and the fact
+    that meets it: the cost to reverse, the rule and the parts that obey
+    it, the norm that it breaks, or the option that it rejects.
 
 ## Reshape
 
