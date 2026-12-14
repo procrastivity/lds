@@ -247,6 +247,14 @@ came back byte-identical, and all 12 got manifest entries. Let `lds init`
 record a README whose bytes equal its render. Decide what init does with a
 README that differs, and with a page that `lds new` did not write.
 
+Compare a README with each template in `internal/templates/history/`, not
+only with the current template. The README that did not match,
+`docs/README.md`, came from an older `readme-user` template. The current
+template adds a `{{stay}}` slot, and an empty slot renders two more blank
+lines. Compare with the current index labels too. A README whose labels
+froze at extract does not equal its render (see "Keep the README index
+labels current").
+
 ## Widen the stay cases in the setup guide
 
 Step 3 of the setup guide lists closed cases for `stay`. A tool, a harness
