@@ -6,11 +6,13 @@ page when its work merges.
 
 ## Template-update follow-ups
 
+The accepted [raw asset update specification](../specs/asset-update.md),
+BDS-330, is in implementation. Keep this item until its implementation merges.
+
 Automatic three-way merging remains ADR-0002's stretch goal. Recovery
 bundles retain its inputs. The following draft specifications record
 accepted user policies and proposed engineering details:
 
-- [Raw asset update](../specs/asset-update.md), BDS-330.
 - [Opt-in template merge](../specs/template-merge.md), BDS-332.
 - [Recovery restore](../specs/recovery-restore.md), BDS-333.
 - [Explicit bundle cleanup](../specs/recovery-cleanup.md), BDS-334.

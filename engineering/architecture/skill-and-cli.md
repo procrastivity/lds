@@ -60,6 +60,10 @@ surface.
   without overwriting files. Rendering retains non-embedded merge bases
   ([export and recovery](../specs/asset-export.md),
   [ADR-0006](../decisions/0006-retain-override-bases.md)).
+- `asset update <asset>...`: update named recorded raw exports from shipped
+  defaults at project or user scope. Retain raw recovery inputs before
+  replacement. Refuse edits without `--force`
+  ([asset update](../specs/asset-update.md)).
 - `template update <page>...`: apply the current version of each named
   page's recorded template. Select one destination with `--template`, or
   supply per-page variable operations with `--migration`. Preview with
@@ -79,7 +83,7 @@ surface.
 
 These verbs now exist with fixed names (`lds --help` and
 `lds shape --help`): `init`, `new` (also `new appendix`), `check`,
-`asset` (also `asset export`), `shape scan`, `shape validate`,
+`asset` (also `asset export` and `asset update`), `shape scan`, `shape validate`,
 `shape extract`, `shape close`, `install`, `uninstall`, `doctor`,
 `manifest`, `version` and `template update`.
 

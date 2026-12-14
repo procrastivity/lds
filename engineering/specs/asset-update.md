@@ -2,12 +2,13 @@
 
 **Date**: 2026-12-12
 
-**Status**: draft
+**Status**: accepted
 
 ## Overview
 
-This draft specifies [BDS-330](https://linear.app/beausimensen/issue/BDS-330).
-It describes a future command. It does not change the CLI.
+This specification defines [BDS-330](https://linear.app/beausimensen/issue/BDS-330).
+The user accepted the reviewed draft and authorized implementation.
+`lds asset update` applies shipped defaults to recorded raw exports.
 
 ## Accepted policy
 
@@ -29,7 +30,7 @@ enrolls them or applies an override to existing pages. Only an explicit
 raw bytes, a diff and force for edits, and all three update inputs.
 [ADR-0006](../decisions/0006-retain-override-bases.md) governs base retention.
 The remaining sections and the [command reference](../reference/asset-update.md)
-propose mechanics for review.
+define the accepted mechanics.
 
 ## Behavior
 
@@ -82,7 +83,8 @@ any write. Preview runs the same checks, including force checks. It reports
 
 ### Raw export bundles
 
-Use the draft [operation index and completion protocol](recovery-restore.md#new-operations-identify-all-targets-before-replacement).
+Use the [operation index and completion protocol](recovery-restore.md#new-operations-identify-all-targets-before-replacement)
+for raw updates. Restore support remains separate draft work.
 Create one random 128-bit lowercase hexadecimal batch ID for all changes.
 Set `version: 1`, `operation: asset-update` and the selected `scope` in
 `operation.yaml`. List only changed targets, including entry-only changes.
@@ -104,6 +106,13 @@ Mark both file and entry present on each side. Reference each snapshot by
 batch-relative name and SHA-256. Record the same permission bits for both
 files. Include all five paths and hashes in `files`, even for identical
 bytes. Verify `ours.md` against its own snapshot hash, not the baseline.
+
+The index's `files` field maps batch-relative names to lowercase SHA-256
+values without a prefix. Each target uses `directory` for its numbered
+directory. Each present component has `present: true`, `snapshot` and
+`sha256`. File components also have `permissions`, an integer with the
+permission bits. The `complete` file contains the index's lowercase SHA-256
+without a prefix or final newline.
 
 ## Error handling
 
@@ -152,7 +161,7 @@ prerequisite for asset update. Update never merges, restores or deletes recovery
 
 ## Acceptance cases
 
-Run these cases against a future implementation with distinct recorded,
+Run these cases against the implementation with distinct recorded,
 edited and shipped bytes. Check both text and JSON results.
 
 | Setup or fault | Expected result |

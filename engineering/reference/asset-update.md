@@ -2,14 +2,14 @@
 
 **Date**: 2026-12-12
 
-**Status**: draft. The command is not available yet.
+**Status**: accepted
 
 ## Synopsis
 
 `lds asset update` updates recorded raw templates and guides from shipped
 defaults. It bypasses project and user overrides and keeps recovery beside
 the owning manifest and bases. These are the [accepted rules](../specs/asset-update.md#accepted-policy).
-The arguments, options and results below are proposals.
+The arguments, options and results below follow the accepted specification.
 
 ```sh
 lds asset update <asset>... [--scope project|user] [--project-root <root>] [--dry-run] [--force] [--json]

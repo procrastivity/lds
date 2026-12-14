@@ -12,6 +12,7 @@ import (
 	"github.com/procrastivity/lds/internal/iostreams"
 	assetverb "github.com/procrastivity/lds/internal/verbs/asset"
 	"github.com/procrastivity/lds/internal/verbs/assetexport"
+	"github.com/procrastivity/lds/internal/verbs/assetupdate"
 	checkverb "github.com/procrastivity/lds/internal/verbs/check"
 	doctorverb "github.com/procrastivity/lds/internal/verbs/doctor"
 	initverb "github.com/procrastivity/lds/internal/verbs/init"
@@ -75,6 +76,7 @@ func NewRootCommand(streams *iostreams.Streams, build buildinfo.Info) *cobra.Com
 	root.AddCommand(checkverb.Command(streams))
 	asset := assetverb.Command(streams)
 	asset.AddCommand(assetexport.Command(streams))
+	asset.AddCommand(assetupdate.Command(streams))
 	root.AddCommand(asset)
 	root.AddCommand(initverb.Command(streams))
 	root.AddCommand(newverb.Command(streams))
