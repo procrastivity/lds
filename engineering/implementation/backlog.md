@@ -172,6 +172,58 @@ took 0.2 s. The time goes to the folder match on each line that holds a
 `/`. Make the seen-maps in `candidates` only on the first match. Test the
 first segment of each folder before the full search.
 
+## A guide for the drift mode
+
+Nothing in lds finds a topic that the docs leave out:
+
+- `lds survey` sorts only the Markdown files that exist.
+- `lds check` has no coverage check.
+- The setup guide proposes at most five lines of first pages, one time.
+- The create guide writes only the pages that the user asks for.
+
+The [skill and CLI](../architecture/skill-and-cli.md) page names a drift
+mode, but it has no guide. Write `guide/drift.md`, and let the skill load
+it when the user asks for an audit of the docs. The guide compares the code
+surface, such as the commands and the config keys, with the reference and
+user pages. It proposes each missing page, and it reports each page that
+conflicts with a higher page. The user approves the proposal before the
+agent writes a page.
+
+## An advisory for an empty user type folder
+
+A user type folder that holds only its README passes `lds check`. In one
+evaluation run, all four type folders stayed empty, and the check exited
+0. This repository has three empty type folders. Add an advisory finding,
+such as `layout.empty-type`, for a type folder with no page. The drift
+guide can start from it.
+
+## A default kind for test fixtures
+
+`lds survey` has no kind for a Markdown test fixture. In this repository,
+the survey gives the kind `doc` or `cited` to 84 fixtures under
+`internal/**/testdata/`. Each one waits for a disposition, and they are 84
+of the 126 files that wait. Add a kind, such as `fixture`, for a file in a
+fixture folder, with the default disposition `ignore`. Put it before
+`cited` in the tie order, because a test can name a fixture by its path.
+Choose the folder names, for example `testdata`, `fixtures` and
+`__fixtures__`.
+
+## A user guide for a project that has docs
+
+The tutorial
+[Set up a new project](../../docs/getting-started/set-up-a-new-project.md)
+is for a project with no docs. Two of its parts skip the survey:
+
+- Step 7 gives step 3, `lds init`, to the agent with the request "Set up
+  lds in this project". The setup mode runs `lds survey` first, and it
+  sends a proposal before `lds init`.
+- "Next steps" sends a project with Markdown docs to `lds shape`.
+
+No user page tells how to set up docs in a project that has Markdown
+files. Add a guide in `docs/guides/` for the mixed route: the survey, the
+proposal, init, the shape route and the first pages. Then fix the two
+parts of the tutorial and link them to the guide.
+
 ## Decide whether: a normalize verb for former IDs
 
 Decide whether, and in which release, a verb rewrites the citations of
