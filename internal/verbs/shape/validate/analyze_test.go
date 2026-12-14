@@ -615,6 +615,10 @@ func TestAnalyze_Header(t *testing.T) {
 		{"range starts blank", table + "\n| 5 | 6 |\n", "t.md, lines: 1-2", "t.md:5-6", []string{CodeHeaderInvalid}, ""},
 		{"range starts with prose", table + "text\n", "t.md, lines: 1-2", "t.md:5", []string{CodeHeaderInvalid}, ""},
 		{"range starts with heading", table + "# H\n", "t.md, lines: 1-2", "t.md:5", []string{CodeHeaderInvalid}, ""},
+		{"heading with a pipe", table + "# H | x\n", "t.md, lines: 1-2", "t.md:5", []string{CodeHeaderInvalid}, ""},
+		{"no leading pipes", "a | b\n--- | ---\n1 | 2\n3 | 4\n", "t.md, lines: 1-2", "t.md:4", nil, "a | b\n--- | ---\n3 | 4\n"},
+		{"pipe only in a code span", table + "`a|b`\n", "t.md, lines: 1-2", "t.md:5", []string{CodeHeaderInvalid}, ""},
+		{"header in a fence", "```\n| a | b |\n| - | - |\n```\n| 3 | 4 |\n", "t.md, lines: 2-3", "t.md:5", []string{CodeHeaderInvalid}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -645,6 +649,15 @@ func TestAnalyze_Header(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAnalyze_HeaderDuplicatesOwnHeader(t *testing.T) {
+	src := "| a | b |\n| - | - |\n| 1 | 2 |\n"
+	e := strings.Replace(entry("b", "docs/b.md", "", "t.md:1-3"), "    to:", "    header: {file: t.md, lines: 1-2}\n    to:", 1)
+	f := fixture{recorded: map[string]string{"t.md": src}, body: entries(e) + excluded()}
+	if got := codes(f.analyze(t)); !slices.Equal(got, []string{CodeHeaderInvalid}) {
+		t.Fatalf("codes = %v, want header-invalid", got)
 	}
 }
 

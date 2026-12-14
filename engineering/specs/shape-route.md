@@ -136,8 +136,10 @@ amendment of 2026-12-14).
 - An entry with no `header` composes as before.
 - `lds shape validate` refuses a header whose last line is not a table
   delimiter row with the cell count of its first line. It refuses a
-  header when the first line of the first range is not a pipe row
-  (`shape.header-invalid`).
+  header that is in a code block. It refuses a header when the first line
+  of the first range is not a table row with a pipe outside code spans, or
+  is a header row that a delimiter row follows (`shape.header-invalid`).
+  A table row needs no leading pipe.
 
 `lds check` reports a run of pipe rows that no table header precedes
 (`content.split-table`, advisory).

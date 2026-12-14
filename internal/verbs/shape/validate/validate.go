@@ -56,8 +56,9 @@ lds shape validate checks that:
     stay at H6 or above after the shift (shape.setext-heading,
     shape.heading-depth);
   - each header is a table header row and a delimiter row with the same
-    number of cells, and the first range of its entry starts with a pipe
-    row (shape.header-invalid).
+    number of cells, outside code, and the first range of its entry
+    starts with a table row that has a pipe, and is not the header row of
+    a table with its own delimiter row (shape.header-invalid).
 
 It also gives an advisory finding when some entries of a source have
 aliases and other entries of it have none (shape.alias-partial). It

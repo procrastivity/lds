@@ -70,7 +70,7 @@ const (
 	// ranges.
 	CodeSetextHeading = "shape.setext-heading"
 	// CodeHeaderInvalid is an entry whose header is not a table header and
-	// delimiter row, or whose first range does not start with a pipe row.
+	// delimiter row, or whose first range does not start with a table row.
 	CodeHeaderInvalid = "shape.header-invalid"
 	// CodeHeadingDepth is a titled entry whose headings would pass H6.
 	CodeHeadingDepth = "shape.heading-depth"
@@ -707,7 +707,9 @@ func (a *analysis) titles() error {
 
 // headers reports each header that would break its page. The header must
 // end with a delimiter row that has the cell count of its first line, and
-// the first range of the entry must start with a pipe row.
+// the first range of the entry must start with a pipe row that is not the
+// header row of a table with its own delimiter row. No header line may be
+// code.
 func (a *analysis) headers() error {
 	for i, e := range a.m.Entries {
 		h := e.Header
@@ -720,12 +722,20 @@ func (a *analysis) headers() error {
 		head := string(ht.Lines[h.Lines.Start-1])
 		delim := string(ht.Lines[h.Lines.End-1])
 		row := strings.TrimSpace(markdown.StripQuote(string(ft.Lines[first.Lines.Start-1])))
+		var next string
+		if first.Lines.Start < len(ft.Lines) {
+			next = string(ft.Lines[first.Lines.Start])
+		}
 		var why string
 		switch {
+		case slices.Contains(ht.Page.Code[h.Lines.Start-1:h.Lines.End], true):
+			why = fmt.Sprintf("header lines %s are in a code block, so they are not a table header; name the lines of the table", h.Lines)
 		case h.Lines.Len() < 2 || !strings.Contains(head, "|") || !markdown.IsDelimiterRow(delim) || markdown.CellCount(head) != markdown.CellCount(delim):
 			why = fmt.Sprintf("header lines %s are not a table header row and a delimiter row with the same number of cells; name the header row first and the delimiter row last", h.Lines)
-		case !strings.HasPrefix(row, "|") || ft.Page.Code[first.Lines.Start-1]:
+		case !strings.Contains(markdown.WithoutCodeSpans(row), "|") || strings.HasPrefix(row, "#") || ft.Page.Code[first.Lines.Start-1]:
 			why = fmt.Sprintf("the first range starts at line %d of %s, which is not a table row; a header goes before the first range only, so start that range at the first row of the split table", first.Lines.Start, first.File)
+		case markdown.IsDelimiterRow(next):
+			why = fmt.Sprintf("the first range starts at line %d of %s, which is the header row of a table that has its own header; a header goes before the rows of a split table, so remove it", first.Lines.Start, first.File)
 		}
 		if why != "" {
 			a.bad[i] = true
