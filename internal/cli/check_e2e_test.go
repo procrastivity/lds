@@ -64,6 +64,7 @@ func TestCheck_IndexGaps(t *testing.T) {
 			t.Fatalf("init: %s", r.stderr)
 		}
 		check(t, root, env, 1, []finding{
+			{"engineering/README.md", "index.readme-drift", "advisory"},
 			{"engineering/architecture", "index.folder-unlinked", "error"},
 			{"engineering/decisions", "index.folder-unlinked", "error"},
 			{"engineering/implementation", "index.folder-unlinked", "error"},

@@ -126,3 +126,32 @@ func TestPages_Exts(t *testing.T) {
 		}
 	}
 }
+
+func TestNearer(t *testing.T) {
+	vars := func(names ...string) map[string]string {
+		out := map[string]string{}
+		for _, n := range names {
+			out[n] = ""
+		}
+		return out
+	}
+	cur := vars("a", "b", "c")
+	tests := []struct {
+		name string
+		a, b map[string]string
+		want bool
+	}{
+		{"more shared", vars("a", "b"), vars("a"), true},
+		{"fewer shared", vars("a"), vars("a", "b"), false},
+		{"same shared, fewer extra", vars("a", "b"), vars("a", "b", "x"), true},
+		{"same shared, more extra", vars("a", "b", "x"), vars("a", "b"), false},
+		{"tie", vars("a", "x"), vars("b", "y"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := nearer(tt.a, tt.b, cur); got != tt.want {
+				t.Fatalf("nearer = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

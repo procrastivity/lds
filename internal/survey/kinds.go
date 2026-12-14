@@ -35,6 +35,8 @@ func Classify(p string, f Facts) string {
 		return KindToolState
 	case anyDir(dirs, func(d string) bool { return d == "vendor" || d == "node_modules" }):
 		return KindVendored
+	case InFixtureFolder(p):
+		return KindFixture
 	case isLegalName(base) || anyDir(dirs, func(d string) bool { return d == "third-party" }):
 		return KindLegal
 	case f.Cited:
@@ -45,6 +47,19 @@ func Classify(p string, f Facts) string {
 		return KindLocalReadme
 	}
 	return KindDoc
+}
+
+// InFixtureFolder reports whether a folder in the path p is named
+// testdata, fixtures or __fixtures__. A file there is a test fixture and
+// does not cite another file.
+func InFixtureFolder(p string) bool {
+	d := path.Dir(p)
+	if d == "." {
+		return false
+	}
+	return anyDir(strings.Split(d, "/"), func(d string) bool {
+		return d == "testdata" || d == "fixtures" || d == "__fixtures__"
+	})
 }
 
 // NeedsDisposition reports whether a file of this kind waits for a

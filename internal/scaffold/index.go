@@ -59,8 +59,10 @@ type IndexUpdate struct {
 // It changes the README only when the README still matches its manifest
 // entry in m, and it renders with the template version that the entry
 // records, never the current one (brief, decision 2: an update never
-// replaces a file's template). It rebuilds f's variable and keeps every
-// other recorded variable. A README that it cannot update is kept as is,
+// replaces a file's template). It rebuilds f's variable. In each other
+// index variable of r, it keeps the links and gives each one the current
+// title of its page as its label. It keeps every other recorded variable
+// as it is. A README that it cannot update is kept as is,
 // with a warning: that is a status, not an error. It writes the README
 // with ReplaceAtomic, and returns the new entry; the caller writes the
 // manifest. The error is a read or write failure only.
@@ -147,6 +149,18 @@ func updateIndex(root *safefs.Root, verb string, m *project.Manifest, r Readme, 
 		return keep(IndexKeptBaseUnknown, fmt.Sprintf(
 			"its manifest entry's vars and %s do not fit the placeholders of its template (%s, %s)",
 			"{{"+f.Var+"}}", entry.Asset, shortHash(entry.Template)))
+	}
+	// The other index variables keep their links, with the current page
+	// titles as labels.
+	for _, g := range r.Folders {
+		if g.Var == f.Var || vars[g.Var] == "" {
+			continue
+		}
+		fresh, err := g.Index(root)
+		if err != nil {
+			return u, fmt.Errorf("%s: listing the pages of %s: %w", verb, g.Dir, UnwrapPath(err))
+		}
+		vars[g.Var] = relabel(vars[g.Var], indexLinks(fresh))
 	}
 	out, err := templates.Render(tmpl, vars)
 	if err != nil {

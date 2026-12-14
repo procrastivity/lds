@@ -63,9 +63,10 @@ When your harness has no wip skill, run `wip install <harness>`. When
 All four must pass before you open a pull request:
 
 1. `make check`: lint and tests.
-2. `make docs-check`: `lds check` on this repository's own docs, and a
-   test that `lds init` reports "already current". Advisory findings,
-   such as `size.list`, do not fail it.
+2. `make docs-check`: `lds check` on this repository's own docs, a
+   test that `lds init` reports "already current", and a test that the
+   manifest records each README as it is. Other advisory findings, such
+   as `size.list`, do not fail it.
 3. `toolsmith check .`: no findings. When it reports a new contract
    minor, reconcile it first, in its own commit. Read
    `toolsmith doc playbook/reconcile.md` for the steps.

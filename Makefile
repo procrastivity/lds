@@ -15,7 +15,7 @@ LDFLAGS := -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DA
 # files a commit touches; this list is what `make lint`, and so CI's lint
 # job, checks in full. -x follows the `source` in contrib/promote-stable and
 # contrib/publish-unstable.
-SHELLCHECK_FILES := .envrc contrib/check-commit-msg contrib/check-gofumpt contrib/lib/binary-flake.sh contrib/promote-stable contrib/publish-unstable contrib/release contrib/update-vendor-hash scripts/install.sh
+SHELLCHECK_FILES := .envrc contrib/check-commit-msg contrib/check-gofumpt contrib/docs-check contrib/lib/binary-flake.sh contrib/promote-stable contrib/publish-unstable contrib/release contrib/update-vendor-hash scripts/install.sh
 
 .PHONY: fmt lint test race check docs-check hooks deps build cross-compile changelog release-notes
 
@@ -44,9 +44,7 @@ check: lint test
 # developer's tree does not fail it. When it fails, init has created the
 # missing files: review them and commit them.
 docs-check:
-	CGO_ENABLED=0 go run ./cmd/lds check
-	@out=$$(CGO_ENABLED=0 go run ./cmd/lds init) && test "$$out" = "lds init: already current" \
-		|| { echo "$$out"; echo "docs-check: lds init is not current" >&2; exit 1; }
+	contrib/docs-check
 
 # Both hook types on purpose (C6.6): the commit-msg hook does not install
 # with the default stage.

@@ -2,6 +2,7 @@ package templates
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"io/fs"
 	"path"
@@ -76,4 +77,25 @@ func ByHash(sha string) ([]byte, bool) {
 		}
 	}
 	return history.File(sha)
+}
+
+//go:embed history.lock
+var historyLock string
+
+// Versions returns every version of the template asset that lds has
+// shipped, as history.lock lists them: the current embedded version and
+// each retired one, in the lock's order. An asset that the lock does not
+// list has none.
+func Versions(asset string) [][]byte {
+	var out [][]byte
+	for _, line := range strings.Split(historyLock, "\n") {
+		name, sha, ok := strings.Cut(line, " ")
+		if !ok || name != asset {
+			continue
+		}
+		if data, ok := ByHash(sha); ok {
+			out = append(out, data)
+		}
+	}
+	return out
 }

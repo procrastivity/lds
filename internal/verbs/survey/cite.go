@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/pathtext"
+	checkverb "github.com/procrastivity/lds/internal/verbs/check"
 )
 
 // needle is a text that cites Markdown files: the path of a file as the
@@ -19,6 +21,57 @@ type needle struct {
 	// base marks a base-name needle. A path separator may come before it,
 	// and a citing test file does not count it.
 	base bool
+}
+
+// blankDestinations returns content with each link destination that the
+// parser reports replaced by spaces. The offsets and the line numbers stay
+// the same. The link resolver handles these destinations, so the path scan
+// must not read them again: "./sub/n.md" in a link names a file below the
+// page, not the root.
+func blankDestinations(content []byte, page *markdown.Page) []byte {
+	out := bytes.Clone(content)
+	starts := []int{0}
+	for i, b := range content {
+		if b == '\n' {
+			starts = append(starts, i+1)
+		}
+	}
+	for _, sp := range page.Destinations() {
+		if sp.Line-1 >= len(starts) {
+			continue
+		}
+		for i := starts[sp.Line-1] + sp.Start; i < starts[sp.Line-1]+sp.End && i < len(out); i++ {
+			out[i] = ' '
+		}
+	}
+	return out
+}
+
+// pageCitations finds the files that the lds page c cites: by a path with
+// a folder in it, and by a Markdown link. set holds the path needles for
+// the folder of c, and targets holds the files that it can cite.
+func pageCitations(c string, data []byte, set *needleSet, targets map[string]bool) map[string][]int {
+	if bytes.IndexByte(data, 0) >= 0 {
+		return nil
+	}
+	page := markdown.Parse(string(data))
+	found := citations(blankDestinations(data, page), set, false)
+	for _, l := range checkverb.PageLinks(c, page) {
+		if targets[l.Target] {
+			if found == nil {
+				found = map[string][]int{}
+			}
+			addLine(found, l.Target, l.Line)
+		}
+	}
+	return found
+}
+
+// addLine records line for p once.
+func addLine(m map[string][]int, p string, line int) {
+	if !slices.Contains(m[p], line) {
+		m[p] = append(m[p], line)
+	}
 }
 
 // needleSet holds the needles for the citing files of one folder.
