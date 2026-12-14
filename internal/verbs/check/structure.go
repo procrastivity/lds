@@ -429,10 +429,25 @@ func checkAppendixGroup(r *Report, ps *pageSet, layerDir, groupRel, base string)
 
 // checkIndexes checks the track roots, used layers and user type folders.
 // A track index must also link its layers or populated user type folders.
+// Populated other/ folders need an index and a track link, both advisory.
 // Deeper folders and appendices/ are out of scope.
 func checkIndexes(r *Report, ps *pageSet, cfg *project.Config) error {
 	folders := []string{cfg.Tracks.Engineering}
 	children := map[string][]string{}
+	for _, track := range []string{cfg.Tracks.Engineering, cfg.Tracks.User} {
+		if track == "" {
+			continue
+		}
+		dir := path.Join(track, project.OtherName)
+		pages, err := scaffold.PagesTree(ps.root, dir, "", []string{".md"})
+		if err != nil {
+			return err
+		}
+		if len(pages) > 0 {
+			folders = append(folders, dir)
+			children[track] = append(children[track], dir)
+		}
+	}
 	if cfg.Tracks.User != "" {
 		folders = append(folders, cfg.Tracks.User)
 		for _, f := range templates.UserFolders {
@@ -504,6 +519,13 @@ func checkIndex(r *Report, ps *pageSet, cfg *project.Config, dir string, feature
 			content = true
 		}
 	}
+	// Only populated other/ folders reach this rule. Their nested pages
+	// count as content, but page-by-page index coverage is out of scope.
+	if dir == path.Join(cfg.Tracks.Engineering, project.OtherName) ||
+		(cfg.Tracks.User != "" && dir == path.Join(cfg.Tracks.User, project.OtherName)) {
+		content = true
+		pages = nil
+	}
 	readme := path.Join(dir, readmeName)
 	if !hasReadme {
 		if content {
@@ -538,8 +560,12 @@ func checkIndex(r *Report, ps *pageSet, cfg *project.Config, dir string, feature
 	}
 	for _, folder := range folders {
 		if !linked[folder] && !linked[path.Join(folder, readmeName)] {
+			severity := Error
+			if folder == path.Join(dir, project.OtherName) {
+				severity = Advisory
+			}
 			r.Add(Finding{
-				Code: codeIndexFolderUnlinked, Severity: Error, Path: folder,
+				Code: codeIndexFolderUnlinked, Severity: severity, Path: folder,
 				Message: fmt.Sprintf("folder is not linked from %s", readme),
 			})
 		}

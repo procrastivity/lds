@@ -104,6 +104,30 @@ func TestCheck_IndexGaps(t *testing.T) {
 			})
 		})
 	}
+	for _, track := range []string{"engineering", "docs"} {
+		t.Run(track+" other advisories", func(t *testing.T) {
+			env := initEnv(t)
+			root := newProject(t, env)
+			dir := track + "/other"
+			initWrite(t, root, dir+"/handoffs/note.md", "# Note\n")
+			check(t, root, env, 0, []finding{
+				{dir, "index.folder-unlinked", "advisory"},
+				{dir, "index.readme-missing", "advisory"},
+			})
+			// Init creates the missing index but keeps the track README.
+			if r := runFrom(t, root, env, "init"); r.exitCode != 0 {
+				t.Fatalf("init: %s", r.stderr)
+			}
+			check(t, root, env, 0, []finding{{dir, "index.folder-unlinked", "advisory"}})
+			// A fresh scaffold renders both indexes with their links.
+			root = initRoot(t)
+			initWrite(t, root, dir+"/handoffs/note.md", "# Note\n")
+			if r := runFrom(t, root, env, "init"); r.exitCode != 0 {
+				t.Fatalf("fresh init: %s", r.stderr)
+			}
+			check(t, root, env, 0, []finding{})
+		})
+	}
 	t.Run("recorded README bytes and missing empty layer", func(t *testing.T) {
 		env := initEnv(t)
 		root := newProject(t, env)

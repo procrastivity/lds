@@ -331,3 +331,90 @@ func TestStructure_EmptyFolder(t *testing.T) {
 		t.Fatalf("unknown-folder findings = %v", got)
 	}
 }
+
+func TestStructure_OtherIndexes(t *testing.T) {
+	for _, track := range []string{"engineering", "docs"} {
+		for _, tt := range []struct {
+			name     string
+			page     string
+			readme   bool
+			link     string
+			missing  bool
+			unlinked bool
+		}{
+			{name: "absent"},
+			{name: "empty"},
+			{name: "empty nested folders"},
+			{name: "index only", readme: true},
+			{name: "asset only", page: "image.png"},
+			{name: "hidden page", page: ".hidden/note.md"},
+			{name: "direct page", page: "note.md", missing: true, unlinked: true},
+			{name: "nested page", page: "handoffs/deep/note.MD", missing: true, unlinked: true},
+			{name: "nested README", page: "handoffs/README.md", missing: true, unlinked: true},
+			{name: "index without track link", page: "note.md", readme: true, unlinked: true},
+			{name: "folder link without index", page: "note.md", link: "other/", missing: true},
+			{name: "correct folder index", page: "note.md", readme: true, link: "./other/"},
+			{name: "correct README index", page: "handoffs/note.md", readme: true, link: "other/README.md"},
+			{name: "reference link", page: "note.md", readme: true, link: "reference"},
+			{name: "code is not a link", page: "note.md", readme: true, link: "code", unlinked: true},
+		} {
+			t.Run(track+"/"+tt.name, func(t *testing.T) {
+				r := runFixture(t, "clean", func(root string) {
+					write := func(rel, data string) {
+						t.Helper()
+						full := filepath.Join(root, filepath.FromSlash(rel))
+						if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+							t.Fatal(err)
+						}
+						if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+							t.Fatal(err)
+						}
+					}
+					// Keep the clean fixture's layer links in the engineering track.
+					readme := "# Track\n"
+					if track == "engineering" {
+						readme += "\n[Decisions](decisions/README.md)\n"
+					}
+					switch tt.link {
+					case "":
+					case "reference":
+						readme += "\n[Other][other]\n\n[other]: other/README.md\n"
+					case "code":
+						readme += "\n`[Other](other/)`\n"
+					default:
+						readme += "\n[Other](" + tt.link + ")\n"
+					}
+					write(track+"/README.md", readme)
+					if tt.name != "absent" {
+						if err := os.MkdirAll(filepath.Join(root, track, "other", "empty", "deep"), 0o755); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if tt.page != "" {
+						write(track+"/other/"+tt.page, "# Note\n")
+					}
+					if tt.readme {
+						index := "# Other\n"
+						if tt.page != "" {
+							index += "\n[Note](" + tt.page + ")\n"
+						}
+						write(track+"/other/README.md", index)
+					}
+				})
+				want := []findingKey{}
+				if tt.unlinked {
+					want = append(want, findingKey{track + "/other", 0, Advisory, codeIndexFolderUnlinked})
+				}
+				if tt.missing {
+					want = append(want, findingKey{track + "/other", 0, Advisory, codeIndexReadmeMissing})
+				}
+				if got := findingKeys(r); !reflect.DeepEqual(got, want) {
+					t.Fatalf("findings = %+v, want %+v", got, want)
+				}
+				if err := findingsError(r); err != nil {
+					t.Fatalf("advisory-only check failed: %v", err)
+				}
+			})
+		}
+	}
+}
