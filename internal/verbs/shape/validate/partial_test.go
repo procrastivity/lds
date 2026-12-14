@@ -59,9 +59,9 @@ func TestAnalyze_PartialAliases(t *testing.T) {
 
 func TestIDPattern(t *testing.T) {
 	tests := []struct{ in, want string }{
-		{"### ADR-0003: x", "adr-#"},
+		{"### ADR-0003: x", "adr#"},
 		{"**D4.** x", "d#"},
-		{"## Decision 12: x", "decision #"},
+		{"## Decision 12: x", "decision#"},
 		{"## D12\u2014Use Go", "d#"},
 		{"| 1 | Done |", "#"},
 		{"- D4: x", "d#"},
@@ -69,7 +69,10 @@ func TestIDPattern(t *testing.T) {
 		{"## 2024-01-05 x", "#-#-#"},
 		{"## Overview", ""},
 		{"d12", "d#"},
-		{"ADR 0003", "adr #"},
+		{"ADR 0003", "adr#"},
+		{"D-12", "d#"},
+		{"D 12", "d#"},
+		{"ADR-0003", "adr#"},
 		{"", ""},
 	}
 	for _, tt := range tests {

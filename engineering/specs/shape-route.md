@@ -249,11 +249,13 @@ the former IDs of its page in `aliases`.
   `advisory`, as in `lds check`. It never fails the run.
 - The ID pattern of a text starts with the trim of the Markdown markup
   at its start: `#`, `|`, `-`, `*`, `>`, `[` and spaces. Then the
-  pattern is the match of `(?i)^([a-z]+[ -]?)?[0-9]+([.-][0-9]+)*`.
-  Each run of digits in the match becomes `#`, and the result is lower
-  case. The alias `D12` and the line `## D13: Use Go` both give `d#`.
-- `ADR-0003` gives `adr-#`, and `ADR 0003` gives `adr #`. A text with no
-  match has no pattern.
+  pattern is the match of `(?i)^([a-z]*)[ -]?([0-9]+([.-][0-9]+)*)`.
+  The pattern is the letters, in lower case, then the number. Each run of
+  digits in the number becomes `#`.
+- The space or hyphen between the letters and the number is not in the
+  pattern. The alias `D12` and the line `## D-13: Use Go` both give
+  `d#`. `ADR-0003` and `ADR 0003` both give `adr#`. A text with no match
+  has no pattern.
 - The finding looks at each fresh source. For each entry with no alias, it
   reads the first non-blank line of the entry's first range in the source.
   It names the entry when that line has the pattern of an alias in the

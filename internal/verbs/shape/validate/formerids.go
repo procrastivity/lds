@@ -259,21 +259,22 @@ func (a *analysis) aliases() error {
 
 // idPattern returns the ID pattern of text, or "" when it has none. It
 // trims the Markdown markup at the start, such as "#", "-", "*", ">", "|"
-// and "[". Then it takes a leading ID: optional letters and one space or
-// hyphen, a number, and more numbers after "." or "-". Each run of digits
-// becomes "#", and the result is lower case. The alias D12 and the line
-// "## D13: Use Go" both give "d#".
+// and "[". Then it takes a leading ID: optional letters, one optional
+// space or hyphen, a number, and more numbers after "." or "-". The
+// pattern is the letters, in lower case, and the number with each run of
+// digits as "#". The alias D12 and the line "## D-13: Use Go" both give
+// "d#".
 func idPattern(text string) string {
-	id := idStart.FindString(strings.TrimLeft(text, "#|-*>[_`( \t"))
-	if id == "" {
+	m := idStart.FindStringSubmatch(strings.TrimLeft(text, "#|-*>[_`( \t"))
+	if m == nil {
 		return ""
 	}
-	return strings.ToLower(digitRun.ReplaceAllString(id, "#"))
+	return strings.ToLower(m[1]) + digitRun.ReplaceAllString(m[2], "#")
 }
 
 var (
 	digitRun = regexp.MustCompile(`[0-9]+`)
-	idStart  = regexp.MustCompile(`(?i)^([a-z]+[ -]?)?[0-9]+([.-][0-9]+)*`)
+	idStart  = regexp.MustCompile(`(?i)^([a-z]*)[ -]?([0-9]+(?:[.-][0-9]+)*)`)
 )
 
 // partialAliases warns, for each fresh source, about the entries that

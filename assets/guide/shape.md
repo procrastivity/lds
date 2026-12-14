@@ -103,12 +103,12 @@ An entry has these fields:
   `engineering/reference/former-ids.md` from the aliases, with one row
   for each. A run keeps the rows of other sources. Use it only when the
   project uses the reference layer.
-- `lds shape validate` warns (`shape.alias-partial`) when some entries of
-  a source have aliases and other entries with the same ID pattern have
-  none. Give the missing aliases.
 
 Follow these rules:
 
+- `lds shape validate` warns (`shape.alias-partial`) when some entries of
+  a source have aliases and other entries with the same ID pattern have
+  none. Give the missing aliases.
 - When a `reason` or a `title` holds a comma or a colon, quote it. In a
   flow mapping `{…}`, a comma ends the value.
 - Every non-blank source line must be in exactly one range. A blank
