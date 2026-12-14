@@ -96,13 +96,6 @@ disposition to `stay` or `ignore`, then run `lds shape scan --remove`. A
 plain `lds shape scan` adds the source again while the disposition is
 `shape`. Choose one verb or one flag that does both.
 
-## Skip the lds-page sources in the shape scan
-
-A file that is already in a layer folder or a type folder becomes an
-`lds-page` after `lds init`. `lds shape scan` still takes it as a source
-when its disposition is `shape`. Make the scan refuse, or skip, a source
-of the kind `lds-page`, and say why.
-
 ## An advisory for a page with no H1
 
 A layer page that starts at an H2 and has no H1 passes `lds check`. Add an
@@ -310,26 +303,32 @@ A new pending kind depends on the open item "Decide whether: a new survey
 kind bumps the state version". Before init, the default roots are only a
 guess, because the user can choose other roots at `lds init`.
 
-## Decide whether: the survey drops a stay disposition on an lds-page
+## Give a disposition no effect on an lds-page
 
 A file in a layer folder, a type folder or a track-root README can have
 `disposition: stay`. At `lds init` it becomes an `lds-page`, but it keeps
 the disposition. Each later edit of such a page gives "changed, with a
 disposition" and the next step "check that the disposition of each changed
 file still fits". The agent must remove `changed: true` by hand. An
-`lds-page` with no disposition gives no step.
+`lds-page` with no disposition gives no step. Also, `lds shape scan` still
+takes an `lds-page` as a source when its disposition is `shape`.
 
-Decide between two fixes. In the first, the survey drops a `stay`
-disposition when the kind of a file becomes `lds-page`. This changes two
-survey rules. `engineering/reference/survey.md` says that the survey
-writes every field except `disposition`, `track` and `note`.
-`engineering/specs/survey.md` says that the CLI does not write a default
-disposition into the state.
+The user decided this on 2026-12-14: a disposition has no effect on an
+`lds-page`. The work has two parts.
 
-In the second, the guide changes. Step 3 of the setup guide
-(`assets/guide/setup.md`) has a sentence that ends "check its disposition.
-Then remove `changed: true`." Let it tell the agent to remove the `stay`
-disposition of an `lds-page`.
+- `lds survey` sets no `changed` mark on a file of the kind `lds-page`,
+  whatever its disposition. So it gives no check-changed step for it. The
+  survey still never writes or removes a disposition, so the rules in
+  `engineering/reference/survey.md` and `engineering/specs/survey.md` stay.
+  Only the rule that the survey sets `changed: true` on a changed file with
+  a disposition gets an exception for an `lds-page`. Update the spec and
+  the reference with the code. The survey output can say that the
+  disposition has no effect on an `lds-page`.
+- `lds shape scan` skips a source of the kind `lds-page`, and says why.
+
+The user did not choose two other options. One was a fix to step 3 of the
+setup guide (`assets/guide/setup.md`). The other was a CLI that drops the
+`stay` disposition when a file becomes an `lds-page`.
 
 ## Count a folder-less path in a test file as a base name
 
@@ -395,7 +394,7 @@ where the design of record is. Its check tests only that the file exists.
 [ADR-0003](../decisions/0003-walk-up-project-root.md) records that lds
 already deviates from C5.5 for the walk-up of the project root.
 
-## Decide whether: a plain implementation template
+## Add an implementation plan template and a rule on template sections
 
 `lds new implementation` has only the template `implementation-tech-stack`.
 A build page, a plan or a reconcile note starts from tech-stack sections
@@ -403,8 +402,22 @@ that do not fit. In one run, the agent deleted every section. The create
 guide does not say whether an agent may remove a template section that does
 not apply.
 
-Decide whether to add a plain implementation template (title, date, status
-and body), or only to say in the create guide which sections are optional.
+The user decided this on 2026-12-14. The work has two parts.
+
+- The create guide (`assets/guide/create.md`) says that the sections of a
+  template are guidance. An agent removes a section that does not apply.
+  It keeps the parts that `lds check` reads, such as the status of an ADR.
+  This holds for every layer.
+- Add a template `implementation-plan`. Select it with
+  `lds new implementation --template implementation-plan`. Its sections
+  follow the plan pages of this repository: context, settled choices,
+  steps, and when the work is done. The template `implementation-tech-stack`
+  stays the default.
+
+The work touches the new template under `assets/templates/`, the catalog in
+`internal/templates/catalog.go` (the layer options and the pages list), and
+its tests. A new template needs no history entry, because only a changed
+template does.
 
 ## Trim an empty stay-link block in the user README
 
