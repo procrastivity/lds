@@ -42,6 +42,7 @@ The kinds, in the order that decides a tie:
   legal         LICENSE*, NOTICE* or COPYING*, or a third-party folder
   cited         a code, config or staying Markdown file names its path,
                 its distinctive base name, or a folder that holds it
+                (an lds page cites only by path or Markdown link)
   root-readme   README.md in the project root
   local-readme  README.md in a folder that also holds code
   doc           any other Markdown file

@@ -303,9 +303,50 @@ func Run(opts Options) (*Result, error) {
 			citers = append(citers, p)
 		}
 	}
+	var pageCiters []string
+	for _, p := range md {
+		if hasConfig && isLDSPage(cfg, p) && !inLDS(p) && !inVendor(p) && !inDotFolder(p) && !survey.InFixtureFolder(p) {
+			pageCiters = append(pageCiters, p)
+		}
+	}
 	for _, p := range citers {
 		if data, err := sroot.ReadFile(p, maxCitingBytes); err == nil {
 			scan(p, data)
+		}
+	}
+	// A page that lds manages cites a file that lds does not manage, by a
+	// path or by a Markdown link. It does not cite by base name, stem or
+	// folder: prose in a page names these without a citation.
+	if len(pageCiters) > 0 {
+		targets := map[string]bool{}
+		var targetList []string
+		for _, p := range cite {
+			targets[p] = true
+			targetList = append(targetList, p)
+		}
+		for _, c := range pageCiters {
+			data, err := sroot.ReadFile(c, maxCitingBytes)
+			if err != nil {
+				continue
+			}
+			found := citations(data, needlesFor(path.Dir(c), targetList, nil, nil, nil), false)
+			for t, lines := range linkCitations(data, path.Dir(c), targets) {
+				if found == nil {
+					found = map[string][]int{}
+				}
+				for _, l := range lines {
+					if !slices.Contains(found[t], l) {
+						found[t] = append(found[t], l)
+					}
+				}
+			}
+			for t, lines := range found {
+				if cites[t] == nil {
+					cites[t] = map[string][]int{}
+				}
+				slices.Sort(lines)
+				cites[t][c] = lines
+			}
 		}
 	}
 

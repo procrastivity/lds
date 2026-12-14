@@ -98,8 +98,14 @@ the path of the file as plain text. It can write the path from the root,
 or from its own folder. A Go file also cites each file that a
 `//go:embed` pattern takes. A Markdown file that stays cites in the same
 way. A file that stays has the disposition `stay`. A file that code cites
-and that has no disposition yet counts too. A file in a fixture folder
-does not cite another file, whatever its type.
+and that has no disposition yet counts too.
+
+A page of the
+kind `lds-page` cites a file that is not an `lds-page` in two ways only:
+it names the path, or it links the file with a Markdown link. The survey
+resolves the link from the folder of the page and drops any `#fragment`
+or `?query`. A page does not cite by base name, stem or folder. A file in
+a fixture folder does not cite another file, whatever its type.
 
 A file also cites a Markdown file when it names the base name of the
 file, such as `DECISIONS.md`. It also cites each file below a folder

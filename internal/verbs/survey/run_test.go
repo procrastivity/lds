@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -209,6 +210,43 @@ func TestRun_Untracked(t *testing.T) {
 }
 
 const layersConfig = "version: 1\ntracks:\n  engineering: engineering\n  user: docs\nlayers:\n  decisions: skip\n  product: skip\n  architecture: skip\n  specs: {template: spec-feature}\n  reference: skip\n  behaviors: skip\n  implementation: skip\n"
+
+func TestRun_LDSPageCitesByPathAndLink(t *testing.T) {
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":       layersConfig,
+		"engineering/README.md":  "r\n",
+		"engineering/specs/b.md": "b\n",
+		"engineering/specs/a.md": "# A\n\nSee [rec](../../evidence/a.md#top) and [x][ref].\n\nPlain path evidence/b.md here.\nBase name c-record.md and folder evidence/ only.\nLink to [spec](b.md).\n\n[ref]: ../../evidence/d.md \"T\"\n",
+		"evidence/a.md":          "a\n",
+		"evidence/b.md":          "b\n",
+		"evidence/c-record.md":   "c\n",
+		"evidence/d.md":          "d\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string]struct {
+		kind string
+		by   []string
+	}{
+		"evidence/a.md":          {survey.KindCited, []string{"engineering/specs/a.md:3"}},
+		"evidence/b.md":          {survey.KindCited, []string{"engineering/specs/a.md:5"}},
+		"evidence/d.md":          {survey.KindCited, []string{"engineering/specs/a.md:3"}},
+		"evidence/c-record.md":   {survey.KindDoc, nil},
+		"engineering/specs/b.md": {survey.KindLDSPage, nil},
+		"engineering/specs/a.md": {survey.KindLDSPage, nil},
+	}
+	for p, w := range want {
+		it := st.Files[p]
+		if it.Kind != w.kind {
+			t.Errorf("%s: kind %q, want %q", p, it.Kind, w.kind)
+		}
+		if !slices.Equal(it.CitedBy, w.by) {
+			t.Errorf("%s: cited_by %v, want %v", p, it.CitedBy, w.by)
+		}
+	}
+}
 
 func TestRun_LDSPageOnlyInManagedFolders(t *testing.T) {
 	dir := repo(t, map[string]string{

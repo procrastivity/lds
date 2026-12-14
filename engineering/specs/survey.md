@@ -54,7 +54,7 @@ The first run of `lds survey` in a project with no survey state:
 4. Suggest a kind for each file (see [Kinds](#kinds)).
 5. For each file, list each file that cites it, as `path:line`. A
    tracked file that is not Markdown can cite it, and so can a Markdown
-   file that stays (see [Citations](#citations)).
+   file that stays or an lds page (see [Citations](#citations)).
 6. Write `.lds/survey/manifest.yaml`.
 7. Print a summary, and the next step.
 
@@ -118,6 +118,17 @@ A file cites a Markdown file in one of four ways:
     folder. This gap is known.
   - A path from the root does not name a folder when the citing file has
     a folder of the same text below its own folder.
+
+A page that lds manages (an `lds-page`) cites a file in two ways only:
+it names the path of the file, or it links the file with a Markdown link.
+The link can be inline or a reference definition. The survey resolves the
+link target from the folder of the page and drops any `#fragment` or
+`?query`.
+
+An `lds-page` does not cite by base name, stem or folder,
+because the prose of a page names these without a citation. An `lds-page`
+cites only a file that is not an `lds-page`, so the state stays short.
+The citation does not change the kind of the citing page.
 
 A file in a fixture folder does not cite another file, whatever its type.
 A test file can name a fixture, and the fixture stays a `fixture`.

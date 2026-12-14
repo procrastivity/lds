@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/pathtext"
 )
 
@@ -19,6 +20,37 @@ type needle struct {
 	// base marks a base-name needle. A path separator may come before it,
 	// and a citing test file does not count it.
 	base bool
+}
+
+// linkCitations finds the Markdown links in content, a page in dir, whose
+// target is one of targets. It resolves each target from dir, and drops
+// any #fragment or ?query. It returns the line numbers for each path.
+func linkCitations(content []byte, dir string, targets map[string]bool) map[string][]int {
+	if bytes.IndexByte(content, 0) >= 0 {
+		return nil
+	}
+	links, _ := markdown.Parse(string(content)).Links()
+	var out map[string][]int
+	for _, l := range links {
+		t := l.Target
+		if i := strings.IndexAny(t, "#?"); i >= 0 {
+			t = t[:i]
+		}
+		if t == "" || strings.HasPrefix(t, "/") || strings.Contains(t, ":") {
+			continue
+		}
+		p := path.Join(dir, t)
+		if !targets[p] {
+			continue
+		}
+		if out == nil {
+			out = map[string][]int{}
+		}
+		if !slices.Contains(out[p], l.Line) {
+			out[p] = append(out[p], l.Line)
+		}
+	}
+	return out
 }
 
 // needleSet holds the needles for the citing files of one folder.
