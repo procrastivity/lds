@@ -162,8 +162,10 @@ that a tracked file that is not Markdown cites and that has no
 disposition yet. A Markdown file in a folder that starts with `.`, in
 `vendor/` or `node_modules/` never cites. A page that lds manages cites
 only as the rules below say. A page that lds manages is never a base-name,
-stem or folder target. A file does not cite itself. A test file cites
-neither by base name, by stem nor by folder. It still cites a full path.
+stem or folder target.
+
+A file does not cite itself. A test file cites neither by base name, by
+stem nor by folder. It still cites a full path.
 
 A page that lds manages (an `lds-page`) cites a file in two ways only:
 it names the path of the file, or it links the file with a Markdown link.
