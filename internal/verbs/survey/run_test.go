@@ -254,6 +254,50 @@ func TestRun_LDSPageCitesByPathAndLink(t *testing.T) {
 	}
 }
 
+func TestRun_LDSPageLinkEdgeCases(t *testing.T) {
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":      layersConfig,
+		"engineering/README.md": "r\n",
+		"engineering/specs/a.md": strings.Join([]string{
+			"[space](../../evidence/with%20space.md)",
+			"[bad](../../evidence/bad%zz.md)",
+			"[escape](../../../evidence/esc.md)",
+			"`[code](../../evidence/code.md)`",
+			"![image](../../evidence/img.md)",
+			"[abs](/evidence/abs.md)",
+			"[short][]",
+			"",
+			"[short]: ../../evidence/short.md",
+			"",
+		}, "\n"),
+		"evidence/with space.md": "s\n",
+		"evidence/bad%zz.md":     "b\n",
+		"evidence/esc.md":        "e\n",
+		"evidence/code.md":       "c\n",
+		"evidence/img.md":        "i\n",
+		"evidence/abs.md":        "a\n",
+		"evidence/short.md":      "s\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string]string{
+		"evidence/with space.md": survey.KindCited,
+		"evidence/bad%zz.md":     survey.KindDoc,
+		"evidence/esc.md":        survey.KindDoc,
+		"evidence/code.md":       survey.KindDoc,
+		"evidence/img.md":        survey.KindDoc,
+		"evidence/abs.md":        survey.KindDoc,
+		"evidence/short.md":      survey.KindCited, // a collapsed reference
+	}
+	for p, k := range want {
+		if st.Files[p].Kind != k {
+			t.Errorf("%s: kind %q, want %q (cited_by %v)", p, st.Files[p].Kind, k, st.Files[p].CitedBy)
+		}
+	}
+}
+
 func TestRun_LDSPageOnlyInManagedFolders(t *testing.T) {
 	dir := repo(t, map[string]string{
 		".lds/config.yaml":                 layersConfig,

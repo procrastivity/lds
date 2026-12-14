@@ -2,6 +2,7 @@ package surveyverb
 
 import (
 	"bytes"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
@@ -39,7 +40,11 @@ func linkCitations(content []byte, dir string, targets map[string]bool) map[stri
 		if t == "" || strings.HasPrefix(t, "/") || strings.Contains(t, ":") {
 			continue
 		}
-		p := path.Join(dir, t)
+		dec, err := url.PathUnescape(t)
+		if err != nil {
+			continue
+		}
+		p := path.Join(dir, dec)
 		if !targets[p] {
 			continue
 		}

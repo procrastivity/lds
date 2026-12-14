@@ -121,9 +121,10 @@ A file cites a Markdown file in one of four ways:
 
 A page that lds manages (an `lds-page`) cites a file in two ways only:
 it names the path of the file, or it links the file with a Markdown link.
-The link can be inline or a reference definition. The survey resolves the
-link target from the folder of the page and drops any `#fragment` or
-`?query`.
+The link can be inline, or a full or collapsed reference. The survey
+decodes a percent-encoded target. It resolves the target from the folder
+of the page and drops any `#fragment` or `?query`. A link in a code span,
+an image, an absolute target and a target outside the root cite nothing.
 
 An `lds-page` does not cite by base name, stem or folder,
 because the prose of a page names these without a citation. An `lds-page`

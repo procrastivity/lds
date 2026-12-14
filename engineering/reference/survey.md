@@ -100,14 +100,16 @@ or from its own folder. A Go file also cites each file that a
 way. A file that stays has the disposition `stay`. A file that code cites
 and that has no disposition yet counts too.
 
-A page of the
-kind `lds-page` cites a file that is not an `lds-page` in two ways only:
-it names the path, or it links the file with a Markdown link. The survey
-resolves the link from the folder of the page and drops any `#fragment`
-or `?query`. A page does not cite by base name, stem or folder. A path with no
-folder, such as `README.md`, counts as a base name, so a page cites a
-root file only by link. A file in
-a fixture folder does not cite another file, whatever its type.
+A page of the kind `lds-page` cites a file that is not an `lds-page` in
+two ways only. It names the path, or it links the file with a Markdown
+link. The link can be inline, or a full or collapsed reference. The survey
+decodes a percent-encoded target. It resolves the target from the folder
+of the page and drops any `#fragment` or `?query`.
+
+A page does not cite by base name, stem or folder. A path with no folder,
+such as `README.md`, counts as a base name, so a page cites a root file
+only by link. A file in a fixture folder does not cite another file,
+whatever its type.
 
 A file also cites a Markdown file when it names the base name of the
 file, such as `DECISIONS.md`. It also cites each file below a folder
