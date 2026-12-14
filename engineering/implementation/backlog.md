@@ -6,9 +6,6 @@ page when its work merges.
 
 ## Template-update follow-ups
 
-The accepted [raw asset update specification](../specs/asset-update.md),
-BDS-330, is in implementation. Keep this item until its implementation merges.
-
 Automatic three-way merging remains ADR-0002's stretch goal. Recovery
 bundles retain its inputs. The following draft specifications record
 accepted user policies and proposed engineering details:
