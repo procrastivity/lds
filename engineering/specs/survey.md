@@ -173,9 +173,12 @@ The link can be inline, or a full or collapsed reference. The survey
 decodes a percent-encoded target. It resolves the target from the folder
 of the page and drops any `#fragment`.
 
-These links cite nothing: a link in a code span, an image, an absolute
-target, an external target, a target with a `?query` and a target outside
-the root. The rules are the ones of `lds check`.
+These links give no link citation: a link in a code span, an image, an
+absolute target, an external target, a target with a `?query` and a target
+outside the root. The rules are the ones of `lds check`. The path rule
+still reads the text of a code span or an image. So `![i](evidence/a.md)`
+cites `evidence/a.md` by its path. In the prose of a page, a path that
+starts with `./` is a path from the root.
 
 An `lds-page` does not cite by base name, stem or folder,
 because the prose of a page names these without a citation. An `lds-page`

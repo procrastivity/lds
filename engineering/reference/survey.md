@@ -127,11 +127,13 @@ or has a capital first letter.
 
 A page of the kind `lds-page` cites a file that is not an `lds-page` in
 two ways only. It names the path, or it links the file with a Markdown
-link. The link can be inline, or a full or collapsed reference. The survey
-decodes a percent-encoded target. It resolves the target from the folder
+link. The link can be inline, or a full or collapsed reference.
+
+The survey decodes a percent-encoded target. It resolves the target from the folder
 of the page and drops any `#fragment`. A target with a `?query`, an
 external target, an absolute target and a target outside the root cite
-nothing, as in `lds check`.
+nothing, as in `lds check`. An image or a link in a code span gives no
+link citation, but its text still counts as a path.
 
 A page does not cite by base name, stem or folder. A path with no folder,
 such as `README.md`, counts as a base name, so a page cites a root file
