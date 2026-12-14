@@ -58,15 +58,16 @@ lds init does these steps:
   3. It records each README that it writes in .lds/manifest.yaml, with
      the template and the values that rebuild the file.
   4. It records each README that exists with no manifest entry. It
-     renders the README with the values that the folders give now, first
-     with the current template, then with each earlier template version
-     that lds shipped. A README that equals a render gets that entry. A
+     renders the README from the folders as they are now: first with the
+     current template, then with each earlier version that lds shipped.
+     A README that equals a render gets that entry. A
      README that equals no render gets the entry of the current render,
      and a warning: lds treats it as hand-edited, so lds new does not
-     change its index. lds init does not record other pages.
+     change its index.
 
 lds init writes only the files that do not exist. It never changes a
-file that exists, whatever its content. It does not follow a symlink on
+file that exists, whatever its content. It records no page other than
+a README. It does not follow a symlink on
 a path that it writes (refusal.unsafe-path). When it wrote nothing, it
 prints "` + AlreadyCurrent + `" and exits 0.
 

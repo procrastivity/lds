@@ -115,13 +115,6 @@ more pipe rows follow.
 A layer page that starts at an H2 and has no H1 passes `lds check`. Add an
 advisory finding, such as `title.missing`.
 
-## Keep the README index labels current
-
-The labels of a decision or layer README index freeze at extract time.
-After the reshape adds the H1 headings, the index still shows file names.
-`lds init` says "already current", and `lds check` is silent. Render the
-labels from the current H1, or have `lds check` report the drift.
-
 ## Remove the empty folders at close
 
 `lds shape close` deletes the sources and keeps their folders, also when a
@@ -227,34 +220,6 @@ files. Add a guide in `docs/guides/` for the mixed route: the survey, the
 proposal, init, the shape route and the first pages. Then fix the two
 parts of the tutorial and link them to the guide.
 
-## Adopt an existing tree at init
-
-`lds init` cannot adopt a tree that already has its READMEs. An evaluation
-run removed `.lds/` from a clone of this repository and ran the setup mode:
-
-- `lds init` wrote only `.lds/config.yaml`. It kept the 12 READMEs, but it
-  did not record them in `.lds/manifest.yaml`. The manifest went from 29
-  entries to 2.
-- `lds init` then says "already current". The `make docs-check` gate
-  trusts that line, so it passes, but it no longer tests that init is
-  current.
-- `lds new` keeps a README with no manifest entry, and it tells the agent
-  to link the page by hand.
-- `lds template update` refuses such a README with exit 3.
-
-When the run deleted the READMEs and ran `lds init` again, 11 of the 12
-came back byte-identical, and all 12 got manifest entries. Let `lds init`
-record a README whose bytes equal its render. Decide what init does with a
-README that differs, and with a page that `lds new` did not write.
-
-Compare a README with each template in `internal/templates/history/`, not
-only with the current template. The README that did not match,
-`docs/README.md`, came from an older `readme-user` template. The current
-template adds a `{{stay}}` slot, and an empty slot renders two more blank
-lines. Compare with the current index labels too. A README whose labels
-froze at extract does not equal its render (see "Keep the README index
-labels current").
-
 ## Widen the stay cases in the setup guide
 
 Step 3 of the setup guide lists closed cases for `stay`. A tool, a harness
@@ -285,6 +250,16 @@ because the plan pages that link them became `lds-page` files. A later move
 of such a file then breaks links that the survey does not show. Count the
 links from lds pages as citations. The same run found false positives from
 bare base names in prose, such as `audit.md` and `login.md`.
+
+## Adopt a README whose index labels froze
+
+`lds init` renders an existing README with the current page titles as
+labels. A README whose labels froze, for example at extract, equals no
+such render. So init records it as hand-edited, and `lds new` keeps it
+until `lds template update --force` replaces it. Init can also try a
+render that takes each label from the README's own link to that page.
+When that render matches, init records the README as clean, and
+`lds check` reports `index.label-stale` with the plain update as the fix.
 
 ## Decide whether: a normalize verb for former IDs
 

@@ -28,6 +28,9 @@ is the short-lived layer.
 - When `check` exists, it runs in CI on lds's own docs.
 - When `init` exists, `lds init` on this repository must report "already
   current".
+- The manifest records each README as it is: `lds check` reports no
+  `index.readme-drift`, `index.readme-missing` or `index.label-stale`
+  finding. `make docs-check` tests both.
 
 ## Shape fixtures
 
