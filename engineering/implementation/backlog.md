@@ -52,7 +52,8 @@ file format. The evaluation runs showed one failure of hand edits: a note with a
 unquoted colon broke the YAML. The guide now says to quote it.
 
 Another run set 121 of its 178 dispositions with a script, because they followed a
-path pattern. A verb that takes a glob would cover that case. Decide
+path pattern. A later run on lds itself set all 96 of its dispositions to
+`stay` with a script. A verb that takes a glob would cover that case. Decide
 whether to add a verb.
 
 ## Keep the root README at shape close
@@ -94,13 +95,6 @@ To drop a source after a scan, the guide asks for two steps: set the survey
 disposition to `stay` or `ignore`, then run `lds shape scan --remove`. A
 plain `lds shape scan` adds the source again while the disposition is
 `shape`. Choose one verb or one flag that does both.
-
-## Skip the lds-page sources in the shape scan
-
-A file that is already in a layer folder or a type folder becomes an
-`lds-page` after `lds init`. `lds shape scan` still takes it as a source
-when its disposition is `shape`. Make the scan refuse, or skip, a source
-of the kind `lds-page`, and say why.
 
 ## An advisory for a page with no H1
 
@@ -286,3 +280,159 @@ the field repeat a header before a later range.
 `lds shape extract` does not print advisory findings, such as
 `shape.alias-partial`. An agent sees them only from `lds shape validate`.
 Print the advisory findings in the output of `lds shape extract`.
+
+## Give a file in a default folder no disposition before init
+
+Before `.lds/config.yaml` exists, `lds survey` lists each file that
+becomes an `lds-page` at init as `cited` or `doc`, with no disposition.
+These are the files in layer, type and `other/` folders, and the
+track-root READMEs. On lds, 53 of the 96 files that waited were of this
+kind, and 12 of them were READMEs. Two of the 53 are track-root READMEs:
+`docs/README.md` and `engineering/README.md`.
+
+Step 3 of the setup guide fixes the answer for a file "already in a layer
+or type folder": `stay`. The rule does not name the track-root README.
+The work is mechanical.
+
+Before init, let such a file need no disposition. For example, give it a
+pending kind that becomes `lds-page` at init. Or let step 3 of the setup
+guide say to leave these files with no disposition, and have the survey
+accept it.
+
+A new pending kind depends on the open item "Decide whether: a new survey
+kind bumps the state version". Before init, the default roots are only a
+guess, because the user can choose other roots at `lds init`.
+
+## Give a disposition no effect on an lds-page
+
+A file in a layer folder, a type folder or a track-root README can have
+`disposition: stay`. At `lds init` it becomes an `lds-page`, but it keeps
+the disposition. Each later edit of such a page gives "changed, with a
+disposition" and the next step "check that the disposition of each changed
+file still fits". The agent must remove `changed: true` by hand. An
+`lds-page` with no disposition gives no step. Also, `lds shape scan` still
+takes an `lds-page` as a source when its disposition is `shape`.
+
+The user decided this on 2026-12-14: a disposition has no effect on an
+`lds-page`. The work has two parts.
+
+- `lds survey` sets no `changed` mark on a file of the kind `lds-page`,
+  whatever its disposition. So it gives no check-changed step for it. The
+  survey still never writes or removes a disposition, so the rules in
+  `engineering/reference/survey.md` and `engineering/specs/survey.md` stay.
+  Only the rule that the survey sets `changed: true` on a changed file with
+  a disposition gets an exception for an `lds-page`. Update the spec and
+  the reference with the code. The survey output can say that the
+  disposition has no effect on an `lds-page`.
+- `lds shape scan` skips a source of the kind `lds-page`, and says why.
+
+The user did not choose two other options. One was a fix to step 3 of the
+setup guide (`assets/guide/setup.md`). The other was a CLI that drops the
+`stay` disposition when a file becomes an `lds-page`.
+
+## Count a folder-less path in a test file as a base name
+
+The survey rule says that a test file cites by neither base name, stem nor
+folder. But a name with no folder in a test string, such as `README.md` or
+`AGENTS.md`, matches as a path from the root. On lds, 21 `_test.go` files
+name the root README this way, and `internal/verbs/survey/run_test.go`
+cites `AGENTS.md`. Other test files name `docs/README.md` or
+`engineering/README.md`, and these do not count. Step 2 of the setup guide
+asks the agent to read the citing lines. So this is noise for any project
+whose test files, in any language, write a root-named file.
+
+In a test file, treat a path with no folder as a base name, as the survey
+already does for pages.
+
+One edge case remains. A test file in the root folder can really read a
+root doc by its bare name. After the fix, it stops citing that doc. For a
+root-folder file, the path from its own folder and the path from the root
+are the same text.
+
+## Set the rules for the README trim
+
+Step 8 of the setup guide says: "Install and setup stay in it. Build,
+release and config facts go to implementation or reference." The runs
+showed three gaps:
+
+- The step does not tell the agent to check a README fact against the code
+  and `lds <verb> --help` before it moves the fact into a page. In one run,
+  chassis text that is false for lds went from the README into a new
+  reference page. The reference page is in the authority order, and the
+  root README is not.
+- A contributor "Develop" block is setup and build at once. Two runs kept
+  it in the README and copied it into a page, so the facts are in two
+  places.
+- Install detail for users, such as version pins and the unstable channel,
+  went to an implementation page. The implementation layer marks its pages
+  as short-lived.
+
+In step 8, say to check each fact against the code first. When the fact
+conflicts with the code, write a `TODO:` and tell the user. Say that a fact
+lives in one place: the README keeps it, or a page keeps it and the README
+links to it. Say that install detail stays in the README or goes to a user
+page, and that implementation takes only contributor build and release
+steps.
+
+## Fix the project-local assets section of the root README
+
+The section "Optional project-local runtime assets" in `README.md` is
+toolsmith chassis text. Parts of it are not true for lds:
+
+- It names a placeholder command that must call `asset.ResolveIn`.
+- It says that only a runtime reader that opts in uses the project root.
+- It writes the path as `<root>/.<tool>/assets/<name>`, not `.lds/assets/`.
+
+`lds --help` says that `--project-root` names the folder that `check`
+reads, `init` sets up and `new` writes into, and whose `.lds/assets/`
+overrides shipped assets. `asset.ResolveIn` has real callers in
+`internal/verbs/asset` and `internal/verbs/assetupdate`.
+
+Rewrite the section from the code. C5.5 requires no README text. C7.5
+asks only that the README says what the tool is, the install steps and
+where the design of record is. Its check tests only that the file exists.
+[ADR-0003](../decisions/0003-walk-up-project-root.md) records that lds
+already deviates from C5.5 for the walk-up of the project root.
+
+## Add an implementation plan template and a rule on template sections
+
+`lds new implementation` has only the template `implementation-tech-stack`.
+A build page, a plan or a reconcile note starts from tech-stack sections
+that do not fit. In one run, the agent deleted every section. The create
+guide does not say whether an agent may remove a template section that does
+not apply.
+
+The user decided this on 2026-12-14. The work has two parts.
+
+- The create guide (`assets/guide/create.md`) says that the sections of a
+  template are guidance. An agent removes a section that does not apply.
+  It keeps the parts that `lds check` reads, such as the status of an ADR.
+  This holds for every layer.
+- Add a template `implementation-plan`. Select it with
+  `lds new implementation --template implementation-plan`. Its sections
+  follow the plan pages of this repository: context, settled choices,
+  steps, and when the work is done. The template `implementation-tech-stack`
+  stays the default.
+
+The work touches the new template under `assets/templates/`, the catalog in
+`internal/templates/catalog.go` (the layer options and the pages list), and
+its tests. A new template needs no history entry, because only a changed
+template does.
+
+## Trim an empty stay-link block in the user README
+
+`lds init` renders `docs/README.md`. When no file in the user root has
+the disposition `stay`, the README holds two extra blank lines before the
+closing paragraph. Trim the block when it renders empty.
+
+## Commit the pages before the final survey
+
+Step 8 of the setup guide says to follow `lds asset guide/create.md`.
+Step 10 of that guide already says "Commit every file that `lds new`
+changes". But steps 8 and 9 of the setup guide do not repeat it. Nothing
+says to commit the README trim before the survey.
+
+The survey lists files with `git ls-files`. So a survey on a dirty work tree warns, records
+`dirty: true`, and does not see untracked pages unless you give
+`--untracked`. Say in the setup guide to commit the pages and the trim
+first.
