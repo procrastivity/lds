@@ -238,7 +238,7 @@ func Analyze(proj *project.Project, root *safefs.Root, m *shape.Manifest) (*Repo
 			Targets:       []Target{},
 		},
 	}
-	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.partialAliases, a.targets, a.titles, a.headers, a.states, a.formerIDs}
+	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.partialAliases, a.everyRowADR, a.targets, a.titles, a.headers, a.states, a.formerIDs}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return nil, err

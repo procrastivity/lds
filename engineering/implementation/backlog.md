@@ -79,6 +79,10 @@ projected skill and the prompt "set up docs for this project".
   its index (see "Limit the other/ index").
 - Check that the base-name and folder citations of the survey give few
   false positives on a large tree.
+- Count the ADRs against the rows of each decision log. On a test
+  project, a log of 29 rows gave 29 ADRs before the stricter ADR test.
+  About half of those rows fail the test. Check that a cold run now sends
+  the failed rows to their subject pages.
 
 ## Rewrite the anchors when extract splits a file
 
@@ -436,3 +440,12 @@ The survey lists files with `git ls-files`. So a survey on a dirty work tree war
 `dirty: true`, and does not see untracked pages unless you give
 `--untracked`. Say in the setup guide to commit the pages and the trim
 first.
+
+## Report a thin ADR
+
+The ADR test says that a thin ADR is a sign that the choice fails. An
+example is an ADR whose decision fits in one line, with no rejected
+option. Only the agent sees the sign today. Have `lds check` give an
+advisory for an ADR with an empty Decision section, or with only a
+`TODO:` stub under Consequences after the reshape. The check reads the
+sections of the configured ADR template.
