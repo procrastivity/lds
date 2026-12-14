@@ -289,6 +289,7 @@ entries:
     confidence: high            # review aid only
     reason: chooses between alternatives; expensive to reverse
     aliases: [D12]              # optional: the former IDs of this page
+    header: {file: notes/decisions.md, lines: 10-11}   # optional: see below
 excluded:
   - {file: notes/decisions.md, lines: 400-430, reason: "audit record, not a decision"}
 ```
@@ -303,13 +304,40 @@ excluded:
   several `from` items.
 - Hash freshness: a changed source needs a new `scan`.
 
-A blank source line needs no range. `lds shape validate` also checks
+A blank source line needs no range. An entry can also have a `header`
+(see "Table header" below). The header repeats lines that another range
+owns, so it is no overlap and it needs no coverage. `lds shape validate`
+also checks
 these things:
 
 - a unique `id` for each entry
 - the target path of each page
 - the file name and the number of each ADR target
 - the headings that a `title` shifts
+- the `header` range: its file must be a source
+  (`shape.source-unknown`), and it must end inside that file
+  (`shape.range-invalid`)
+
+#### Table header
+
+A range that starts inside a Markdown table loses the header row of the
+table. A reader then shows the rows as text. The optional `header` field
+of an entry is one `{file, lines}` item, in the form of a `from` item.
+
+- `lds shape extract` writes the header lines as they are. They come
+  immediately before the first `from` range, with no blank line between.
+  A title comes before the header.
+- The extract does not shift or heal the header lines. It adds them to
+  the line count of the page.
+- The extract does not promote a first heading when the entry has a
+  header.
+- The header lines stay in the entry that owns them.
+- The header is part of the mapping that the extract records. A new
+  header makes a new mapping.
+- An entry with no `header` composes as before.
+
+`lds check` reports a table that a blank line and more pipe rows follow
+(`content.split-table`, advisory).
 
 A target can be in the `other/` folder of a track
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).

@@ -96,6 +96,11 @@ An entry has these fields:
   `title`, because the page would repeat the heading.
 - `confidence`: `high`, `medium` or `low`.
 - `reason`: why the range goes to this layer.
+- `header`: optional. One `{file, lines}` item, as in `from`. Use it
+  when the first range of the entry starts inside a table. The lines
+  of the header row and the separator row go before that range in the
+  page. Those lines stay in the entry that owns them, so the header is
+  no overlap.
 - `aliases`: optional. The former IDs of the page, such as `D12`, when
   the source gave its decisions or rules IDs and code or commits cite
   them. Give every entry that has a former ID its alias, whatever its
@@ -132,8 +137,11 @@ Follow these rules:
   that code cites by name, by a rule number or by an ID, or that holds a
   decision table. A journal with no lasting fact can go whole.
 - A range must not cut a table from its header. Keep one table in one
-  entry. When the rows go to different pages, give each page a header
-  and separator line of its own, in the reshape commit.
+  entry. When the rows go to different entries, give each later entry a
+  `header` that names the header row and the separator row. Then
+  `lds shape extract` repeats them. `lds check` reports a table with
+  a blank line and more pipe rows after its separator row
+  (`content.split-table`).
 - A numbered decision table: give each row the ADR test. A row that
   passes becomes an ADR. A row that fails goes to the page of its
   subject, not to a leftover log. When code cites the row IDs, use
