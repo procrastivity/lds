@@ -148,11 +148,13 @@ const (
 // that the folders give now: first with the template that the asset chain
 // gives, then with each version of the asset that lds has shipped
 // (templates.Versions). It skips a version that has a variable with no
-// value. The first render that equals data gives the entry. When none
-// does, the entry is the current render, and the match is MatchEdited:
-// the file differs from its entry, as a README that a person changed
-// does. AdoptReadme writes nothing. A template problem of the current
-// render is an error, as for RenderReadme.
+// value. When the current render equals data, it gives the entry. Else,
+// when several shipped versions render data, the entry takes the one
+// nearest to the current template (nearer). When no render equals data,
+// the entry is the current render, and the match is MatchEdited: the
+// file differs from its entry, as a README that a person changed does.
+// AdoptReadme writes nothing. A template problem of the current render
+// is an error, as for RenderReadme.
 func AdoptReadme(rootPath, verb string, r Readme, data []byte) (Pending, string, error) {
 	values, err := r.Values()
 	if err != nil {
@@ -165,6 +167,7 @@ func AdoptReadme(rootPath, verb string, r Readme, data []byte) (Pending, string,
 	if bytes.Equal(cur.Data, data) {
 		return cur, MatchCurrent, nil
 	}
+	var best *Pending
 	for _, tmpl := range templates.Versions(r.Template.Asset) {
 		if project.HashPrefix+templates.Hash(tmpl) == cur.Entry.Template {
 			continue
@@ -181,9 +184,39 @@ func AdoptReadme(rootPath, verb string, r Readme, data []byte) (Pending, string,
 		if err != nil || !bytes.Equal(out, data) {
 			continue
 		}
-		return pending(r.Path, r.Template.Asset, asset.SourceEmbedded.String(), tmpl, vars, out), MatchHistory, nil
+		p := pending(r.Path, r.Template.Asset, asset.SourceEmbedded.String(), tmpl, vars, out)
+		if best == nil || nearer(p.Entry.Vars, best.Entry.Vars, cur.Entry.Vars) {
+			best = &p
+		}
+	}
+	if best != nil {
+		return *best, MatchHistory, nil
 	}
 	return cur, MatchEdited, nil
+}
+
+// nearer reports whether a template version with the variables a is
+// nearer to the current template, with the variables cur, than one with
+// the variables b. The nearer version shares more variables with cur.
+// When both share as many, it is the one with fewer variables that cur
+// does not have. A tie is not nearer, so the earlier version in
+// history.lock stays. A newer version mostly adds variables, so the
+// nearest match is mostly the newest one, and a later template update
+// changes the least.
+func nearer(a, b, cur map[string]string) bool {
+	score := func(vars map[string]string) (shared, extra int) {
+		for name := range vars {
+			if _, ok := cur[name]; ok {
+				shared++
+			} else {
+				extra++
+			}
+		}
+		return shared, extra
+	}
+	as, ae := score(a)
+	bs, be := score(b)
+	return as > bs || (as == bs && ae < be)
 }
 
 // Writer creates files below the root, and records each one that it

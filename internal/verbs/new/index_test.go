@@ -23,6 +23,10 @@ import (
 // ../engineering/ and has no {{engineering}} variable.
 const retiredUserReadme = "e2e533181a38a13f206f0a18477cef1bf9d2a2cb45c06a8ce5e7ea5db8ca2aa6"
 
+// nearestUserReadme is the sha256 of the newest retired readme-user.md
+// version: it has every variable of the current one but {{stay}}.
+const nearestUserReadme = "e6fbe7cd109fe4d11d6dda8c31532798da834732cb9a02e5258d80e6ec9aa225"
+
 // writeManifest replaces the project's manifest with m.
 func writeManifest(t *testing.T, root string, m *project.Manifest) {
 	t.Helper()
@@ -598,11 +602,11 @@ func TestRun_IndexAdoptedHistory(t *testing.T) {
 	if !slices.Contains(res.Recorded, initverb.Recorded{Path: readme, Match: scaffold.MatchHistory}) {
 		t.Fatalf("recorded = %+v", res.Recorded)
 	}
-	// Two retired versions render these bytes: either one rebuilds the
-	// file, so init may record either.
+	// Three retired versions render these bytes. Init records the one
+	// nearest to the current template: it lacks only {{stay}}.
 	adopted := checkRebuild(t, proj.Root, readme)
-	if adopted.Template == cur.Template {
-		t.Fatalf("entry template %s is the current one", adopted.Template)
+	if adopted.Template != project.HashPrefix+nearestUserReadme {
+		t.Fatalf("entry template %s, want the nearest retired one %s", adopted.Template, nearestUserReadme)
 	}
 
 	proj = open(t, proj.Root)
