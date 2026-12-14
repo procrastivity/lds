@@ -232,3 +232,18 @@ func TestMappingHash_Header(t *testing.T) {
 		t.Fatal("the header must change the mapping hash")
 	}
 }
+
+// TestMappingHash_NoHeaderPinned keeps the mapping of an entry with no
+// header as it was, so that a recorded baseline stays valid.
+func TestMappingHash_NoHeaderPinned(t *testing.T) {
+	m := &Manifest{Sources: map[string]Source{"a.md": {SHA256: hexA, Lines: 9}}}
+	e := Entry{To: "x.md", Title: "T", From: []Span{{File: "a.md", Lines: Range{5, 9}}}}
+	want := Hash([]byte("v1 \"x.md\" \"T\"\n\"a.md\" 5-9 " + hexA + "\n"))
+	if got := m.MappingHash(e); got != want {
+		t.Fatalf("MappingHash = %s, want %s", got, want)
+	}
+	const pinned = "254003a90ebeea5afc6f6f0f3fb77d904d56695eb5ccdca6844574446acfab29"
+	if got := m.MappingHash(e); got != pinned {
+		t.Fatalf("pinned hash = %s", got)
+	}
+}

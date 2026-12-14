@@ -97,7 +97,9 @@ An entry has these fields:
 - `confidence`: `high`, `medium` or `low`.
 - `reason`: why the range goes to this layer.
 - `header`: optional. One `{file, lines}` item, as in `from`. Use it
-  when the first range of the entry starts inside a table. The lines
+  when the first range of the entry starts inside a table. The header
+  applies before the first range only, so that range must start with the
+  first row of the split table. The lines
   of the header row and the separator row go before that range in the
   page. Those lines stay in the entry that owns them, so the header is
   no overlap.
@@ -139,9 +141,10 @@ Follow these rules:
 - A range must not cut a table from its header. Keep one table in one
   entry. When the rows go to different entries, give each later entry a
   `header` that names the header row and the separator row. Then
-  `lds shape extract` repeats them. `lds check` reports a table with
-  a blank line and more pipe rows after its separator row
-  (`content.split-table`).
+  `lds shape extract` repeats them. `lds shape validate` refuses a
+  header that is not a header row and a delimiter row with the same
+  number of cells (`shape.header-invalid`). `lds check` reports pipe
+  rows that have no table header before them (`content.split-table`).
 - A numbered decision table: give each row the ADR test. A row that
   passes becomes an ADR. A row that fails goes to the page of its
   subject, not to a leftover log. When code cites the row IDs, use

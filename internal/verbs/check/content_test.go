@@ -118,7 +118,7 @@ func TestContent_UserReferenceOff(t *testing.T) {
 
 func TestContent_SplitTable(t *testing.T) {
 	r := runFixture(t, "content-split-table", nil)
-	want := []findingKey{{"engineering/architecture/overview.md", 33, Advisory, codeContentSplitTable}}
+	want := []findingKey{{"engineering/architecture/overview.md", 36, Advisory, codeContentSplitTable}}
 	if got := findingKeys(r); !reflect.DeepEqual(got, want) {
 		t.Fatalf("findings = %+v, want %+v", got, want)
 	}

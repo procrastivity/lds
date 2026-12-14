@@ -83,15 +83,15 @@ func checkMarkers(r *Report, rel string, p *markdown.Page) {
 	}
 }
 
-// checkSplitTables reports each table delimiter row that a blank line and
-// more pipe rows follow. The rows lost their header row, so a Markdown
-// reader shows them as text. The finding is advisory: the pattern is a
+// checkSplitTables reports each run of pipe rows that has no table header
+// before it. A range that starts inside a table makes such rows. A reader
+// shows them as text. The finding is advisory because the pattern is a
 // sign, and the rows could be on purpose.
 func checkSplitTables(r *Report, rel string, p *markdown.Page) {
-	for _, line := range p.SplitTables() {
+	for _, line := range p.OrphanRows() {
 		r.Add(Finding{
 			Code: codeContentSplitTable, Severity: Advisory, Path: rel, Line: line,
-			Message: "table delimiter row is followed by a blank line and more pipe rows; the rows lost their header, so repeat the header row and delimiter row before them, or remove the blank line",
+			Message: "pipe rows have no table header and delimiter row before them, so a reader shows them as text. Repeat the header and delimiter rows before them",
 		})
 	}
 }

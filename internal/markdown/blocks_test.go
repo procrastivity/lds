@@ -87,22 +87,27 @@ func TestLists(t *testing.T) {
 	}
 }
 
-func TestSplitTables(t *testing.T) {
+func TestOrphanRows(t *testing.T) {
 	tests := []struct {
 		name, text string
 		want       []int
 	}{
 		{"normal", "| a | b |\n| - | - |\n| 1 | 2 |\n", nil},
-		{"split", "| a | b |\n| - | - |\n| 1 | 2 |\n\n| 3 | 4 |\n", []int{2}},
+		{"header only", "| a | b |\n| - | - |\n", nil},
+		{"split", "| a | b |\n| - | - |\n| 1 | 2 |\n\n| 3 | 4 |\n| 5 | 6 |\n", []int{5}},
 		{"two tables", "| a | b |\n| - | - |\n| 1 | 2 |\n\n| c | d |\n| - | - |\n| 3 | 4 |\n", nil},
 		{"fenced", "```\n| a | b |\n| - | - |\n\n| 3 | 4 |\n```\n", nil},
 		{"text after", "| a | b |\n| - | - |\n| 1 | 2 |\n\ntext | more\n", nil},
+		{"page start", "| 3 | 4 |\n| 5 | 6 |\n\ntext\n", []int{1}},
+		{"after heading", "# T\n| 3 | 4 |\n| 5 | 6 |\n", []int{2}},
+		{"after prose", "text\n\n| 3 | 4 |\n", []int{3}},
+		{"quoted", "> | 3 | 4 |\n", []int{1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Parse(tt.text).SplitTables()
+			got := Parse(tt.text).OrphanRows()
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("SplitTables = %v, want %v", got, tt.want)
+				t.Fatalf("OrphanRows = %v, want %v", got, tt.want)
 			}
 		})
 	}

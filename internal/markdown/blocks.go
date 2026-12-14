@@ -109,36 +109,48 @@ func (p *Page) Tables() []Table {
 	return out
 }
 
-// SplitTables returns the 1-based line of the delimiter row of each table
-// that a blank line and more pipe rows follow. The rows after the blank
-// line start with a pipe, and no delimiter row follows their first line.
-// Such rows lost their header row: a Markdown reader shows them as text.
-// A table that has its own header and delimiter rows after the blank line
-// is another table, and it is not reported. Code is never examined.
-func (p *Page) SplitTables() []int {
-	var out []int
-	blank := func(i int) bool { return strings.TrimSpace(StripQuote(p.Prose[i])) == "" }
+// OrphanRows returns the 1-based first line of each run of pipe rows that
+// is not part of a table. A pipe row starts with "|", after any
+// indentation and blockquote markers. A run is orphaned when no table
+// header and delimiter row come before it, as when a range cut the rows
+// from their header. A reader shows such rows as text. A run whose second
+// line is a delimiter row starts a table, so it is not reported. Code is
+// never examined.
+func (p *Page) OrphanRows() []int {
+	inTable := make([]bool, len(p.Lines))
 	for _, t := range p.Tables() {
-		next := t.Start + 1 + t.Rows // 0-based index of the line after the table
-		if next >= len(p.Lines) || p.Code[next] || !blank(next) {
+		for l := t.Start; l <= t.Start+1+t.Rows && l <= len(p.Lines); l++ {
+			inTable[l-1] = true
+		}
+	}
+	pipeRow := func(i int) bool {
+		return !p.Code[i] && strings.HasPrefix(strings.TrimSpace(StripQuote(p.Prose[i])), "|")
+	}
+	var out []int
+	for i := 0; i < len(p.Lines); i++ {
+		if inTable[i] || !pipeRow(i) {
 			continue
 		}
-		for next < len(p.Lines) && !p.Code[next] && blank(next) {
-			next++
+		if i+1 < len(p.Lines) && !p.Code[i+1] && delimiterRow.MatchString(StripQuote(p.Prose[i+1])) {
+			continue // a table that its own cell counts broke
 		}
-		if next >= len(p.Lines) || p.Code[next] {
-			continue
+		out = append(out, i+1)
+		for i+1 < len(p.Lines) && !inTable[i+1] && pipeRow(i+1) {
+			i++
 		}
-		if !strings.HasPrefix(strings.TrimSpace(StripQuote(p.Prose[next])), "|") {
-			continue
-		}
-		if next+1 < len(p.Lines) && !p.Code[next+1] && delimiterRow.MatchString(StripQuote(p.Prose[next+1])) {
-			continue // a new table, with its own header
-		}
-		out = append(out, t.Start+1)
 	}
 	return out
 }
+
+// IsDelimiterRow reports whether line is a table delimiter row, such as
+// "| --- | :-: |".
+func IsDelimiterRow(line string) bool {
+	line = StripQuote(line)
+	return strings.Contains(line, "|") && delimiterRow.MatchString(line)
+}
+
+// CellCount is the number of cells of a table row.
+func CellCount(row string) int { return cellCount(StripQuote(row)) }
 
 // cellCount counts the cells of a table row: the unescaped pipes between
 // cells, after any leading and trailing pipe.

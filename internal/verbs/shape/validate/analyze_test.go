@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -595,40 +596,74 @@ func TestAnalyze_Aliases(t *testing.T) {
 }
 
 func TestAnalyze_Header(t *testing.T) {
-	src := map[string]string{"notes.md": notes}
 	withHeader := func(e, h string) string {
 		return strings.Replace(e, "    to:", "    header: {file: "+h+"}\n    to:", 1)
 	}
-	// The header repeats lines 3-4 of the first entry: no overlap, no gap.
-	f := fixture{recorded: src, body: entries(
-		entry("a", adr1, "", "notes.md:1-4"),
-		withHeader(entry("b", "docs/b.md", "", "notes.md:5-7"), "notes.md, lines: 3-4"),
-	)}
-	r := f.analyze(t)
-	if len(r.Findings) != 0 {
-		t.Fatalf("findings = %+v", r.Findings)
+	// Lines 1-2 are the header, line 3 and 4 are rows, line 5 is blank.
+	table := "| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n"
+	tests := []struct {
+		name, src, header, from string
+		want                    []string
+		page                    string
+	}{
+		{"valid", table, "t.md, lines: 1-2", "t.md:4", nil, "| a | b |\n| - | - |\n| 3 | 4 |\n"},
+		{"range past the end", table, "t.md, lines: 1-9", "t.md:4", []string{CodeRangeInvalid}, ""},
+		{"unknown file", table, "other.md, lines: 1-2", "t.md:4", []string{CodeSourceUnknown}, ""},
+		{"no delimiter row", table, "t.md, lines: 1", "t.md:4", []string{CodeHeaderInvalid}, ""},
+		{"delimiter not last", table, "t.md, lines: 1-3", "t.md:4", []string{CodeHeaderInvalid}, ""},
+		{"cell count mismatch", "| a | b |\n| - |\n| 1 | 2 |\n", "t.md, lines: 1-2", "t.md:3", []string{CodeHeaderInvalid}, ""},
+		{"range starts blank", table + "\n| 5 | 6 |\n", "t.md, lines: 1-2", "t.md:5-6", []string{CodeHeaderInvalid}, ""},
+		{"range starts with prose", table + "text\n", "t.md, lines: 1-2", "t.md:5", []string{CodeHeaderInvalid}, ""},
+		{"range starts with heading", table + "# H\n", "t.md, lines: 1-2", "t.md:5", []string{CodeHeaderInvalid}, ""},
 	}
-	if got := string(r.Targets[1].Data); got != "## Decision\nUse Go.\n\n## Plan\nStep one.\n" {
-		t.Fatalf("page = %q", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			src := map[string]string{"t.md": tt.src}
+			// The header lines belong to the entry "a". Entry "b" repeats them.
+			_, rest, _ := strings.Cut(tt.from, ":")
+			var a, other string
+			if strings.Contains(rest, "-") {
+				start, _, _ := strings.Cut(rest, "-")
+				a, other = "t.md:1-"+decr(start), "t.md:"+rest
+			} else {
+				a, other = "t.md:1-"+decr(rest), tt.from
+			}
+			f := fixture{recorded: src, body: entries(
+				entry("a", adr1, "", a),
+				withHeader(entry("b", "docs/b.md", "", other), tt.header),
+			) + trail(tt.src, other)}
+			r := f.analyze(t)
+			if got := codes(r); !slices.Equal(got, tt.want) {
+				t.Fatalf("codes = %v, want %v (%+v)", got, tt.want, r.Findings)
+			}
+			if tt.page != "" {
+				if got := string(r.Targets[1].Data); got != tt.page {
+					t.Fatalf("page = %q, want %q", got, tt.page)
+				}
+				if r.Sources[0].Placed != strings.Count(tt.src, "\n") {
+					t.Fatalf("placed = %d, header lines must not count", r.Sources[0].Placed)
+				}
+			}
+		})
 	}
-	if r.Sources[0].Placed != 7 {
-		t.Fatalf("placed = %d, header lines must not count", r.Sources[0].Placed)
-	}
+}
 
-	for name, h := range map[string]string{
-		"past the end": "notes.md, lines: 6-9",
-		"unknown file": "other.md, lines: 1",
-	} {
-		f := fixture{recorded: src, body: entries(
-			entry("a", adr1, "", "notes.md:1-4"),
-			withHeader(entry("b", "docs/b.md", "", "notes.md:5-7"), h),
-		)}
-		want := CodeRangeInvalid
-		if strings.HasPrefix(h, "other") {
-			want = CodeSourceUnknown
-		}
-		if got := codes(f.analyze(t)); !slices.Equal(got, []string{want}) {
-			t.Fatalf("%s: codes = %v, want %s", name, got, want)
-		}
+func decr(s string) string {
+	n, _ := strconv.Atoi(s)
+	return strconv.Itoa(n - 1)
+}
+
+// trail excludes the source lines after the last line that other covers.
+func trail(src, other string) string {
+	_, rest, _ := strings.Cut(other, ":")
+	end := rest
+	if _, e, ok := strings.Cut(rest, "-"); ok {
+		end = e
 	}
+	n, _ := strconv.Atoi(end)
+	total := strings.Count(src, "\n")
+	if n >= total {
+		return excluded()
+	}
+	return excluded(fmt.Sprintf("t.md:%d-%d", n+1, total))
 }

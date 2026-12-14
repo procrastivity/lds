@@ -113,6 +113,35 @@ When a range has a heading as shallow as its first heading, `extract`
 leaves all headings as they are. The skill then sets a `title`, or splits
 the entry.
 
+### A table header repeats for a split table
+
+A range that starts inside a Markdown table loses the header row of the
+table. A reader then shows the rows as text. The optional `header` field
+of an entry is one `{file, lines}` item, in the form of a `from` item
+([ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md),
+amendment of 2026-12-14).
+
+- `lds shape extract` writes the header lines as they are. They come
+  immediately before the first `from` range, with no blank line between.
+  A title comes before the header.
+- The header applies before the first range only. A split table must
+  start the first range of the entry.
+- The extract does not shift or heal the header lines. It adds them to
+  the line count of the page.
+- The extract does not promote a first heading when the entry has a
+  header.
+- The header lines stay in the entry that owns them.
+- The header is part of the mapping that the extract records. A new
+  header makes a new mapping.
+- An entry with no `header` composes as before.
+- `lds shape validate` refuses a header whose last line is not a table
+  delimiter row with the cell count of its first line. It refuses a
+  header when the first line of the first range is not a pipe row
+  (`shape.header-invalid`).
+
+`lds check` reports a run of pipe rows that no table header precedes
+(`content.split-table`, advisory).
+
 ### Confidence is a manifest field only
 
 There are no confidence folders.
@@ -284,12 +313,12 @@ entries:
   - id: use-sqlite
     from:                       # ordered; one item is the normal case
       - {file: notes/decisions.md, lines: 12-48}
+    header: {file: notes/decisions.md, lines: 10-11}   # optional: a table header, see "Table header"
     to: engineering/decisions/0001-use-sqlite.md
     title: Use SQLite for local storage   # optional; with none, a first heading becomes the H1
     confidence: high            # review aid only
     reason: chooses between alternatives; expensive to reverse
     aliases: [D12]              # optional: the former IDs of this page
-    header: {file: notes/decisions.md, lines: 10-11}   # optional: see below
 excluded:
   - {file: notes/decisions.md, lines: 400-430, reason: "audit record, not a decision"}
 ```
@@ -305,10 +334,9 @@ excluded:
 - Hash freshness: a changed source needs a new `scan`.
 
 A blank source line needs no range. An entry can also have a `header`
-(see "Table header" below). The header repeats lines that another range
-owns, so it is no overlap and it needs no coverage. `lds shape validate`
-also checks
-these things:
+(see "A table header repeats for a split table"). The header repeats
+lines that another range owns, so it is no overlap and it needs no
+coverage. `lds shape validate` also checks these things:
 
 - a unique `id` for each entry
 - the target path of each page
@@ -317,27 +345,8 @@ these things:
 - the `header` range: its file must be a source
   (`shape.source-unknown`), and it must end inside that file
   (`shape.range-invalid`)
-
-#### Table header
-
-A range that starts inside a Markdown table loses the header row of the
-table. A reader then shows the rows as text. The optional `header` field
-of an entry is one `{file, lines}` item, in the form of a `from` item.
-
-- `lds shape extract` writes the header lines as they are. They come
-  immediately before the first `from` range, with no blank line between.
-  A title comes before the header.
-- The extract does not shift or heal the header lines. It adds them to
-  the line count of the page.
-- The extract does not promote a first heading when the entry has a
-  header.
-- The header lines stay in the entry that owns them.
-- The header is part of the mapping that the extract records. A new
-  header makes a new mapping.
-- An entry with no `header` composes as before.
-
-`lds check` reports a table that a blank line and more pipe rows follow
-(`content.split-table`, advisory).
+- the form of the header and the start of the first range
+  (`shape.header-invalid`)
 
 A target can be in the `other/` folder of a track
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).

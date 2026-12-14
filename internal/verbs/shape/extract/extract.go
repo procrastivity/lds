@@ -44,7 +44,14 @@ gets one there. With a title, the page starts with "# <title>" and a
 blank line. Then each ATX (#) heading of the ranges moves by the same
 number of levels, so that the shallowest heading is H2. A heading in a
 code block does not move. The line count of the page is the sum of the
-range lines, the blank lines between ranges, and 2 for a title.
+range lines, the blank lines between ranges, the header lines, and 2 for
+a title.
+
+An entry can have a header, which is a table header row and delimiter
+row from a source. The page holds the header lines first, after any
+title, with no blank line before the first range. The lines stay as they
+are, and the count of the page includes them. An entry with a header
+gets no H1 promotion.
 
 With no title, the first non-blank line of the first range can be a
 heading of its own, such as "## Name", with no other heading as

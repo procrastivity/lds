@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/scaffold"
@@ -68,6 +69,9 @@ const (
 	// CodeSetextHeading is a titled entry with a Setext heading in its
 	// ranges.
 	CodeSetextHeading = "shape.setext-heading"
+	// CodeHeaderInvalid is an entry whose header is not a table header and
+	// delimiter row, or whose first range does not start with a pipe row.
+	CodeHeaderInvalid = "shape.header-invalid"
 	// CodeHeadingDepth is a titled entry whose headings would pass H6.
 	CodeHeadingDepth = "shape.heading-depth"
 )
@@ -234,7 +238,7 @@ func Analyze(proj *project.Project, root *safefs.Root, m *shape.Manifest) (*Repo
 			Targets:       []Target{},
 		},
 	}
-	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.partialAliases, a.targets, a.titles, a.states, a.formerIDs}
+	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.partialAliases, a.targets, a.titles, a.headers, a.states, a.formerIDs}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return nil, err
@@ -696,6 +700,36 @@ func (a *analysis) titles() error {
 		if lo, hi, ok := headingLevels(e, a.texts); ok && hi-lo+2 > 6 {
 			a.bad[i] = true
 			a.add(CodeHeadingDepth, e.Line, "entry %s: its headings go from H%d to H%d, and under the title they would go from H2 to H%d, past H6; make the deepest headings shallower in the source, split the entry, or remove the title", e.ID, lo, hi, hi-lo+2)
+		}
+	}
+	return nil
+}
+
+// headers reports each header that would break its page. The header must
+// end with a delimiter row that has the cell count of its first line, and
+// the first range of the entry must start with a pipe row.
+func (a *analysis) headers() error {
+	for i, e := range a.m.Entries {
+		h := e.Header
+		if h == nil || !a.ready(e) {
+			continue
+		}
+		ht := a.texts[h.File]
+		first := e.From[0]
+		ft := a.texts[first.File]
+		head := string(ht.Lines[h.Lines.Start-1])
+		delim := string(ht.Lines[h.Lines.End-1])
+		row := strings.TrimSpace(markdown.StripQuote(string(ft.Lines[first.Lines.Start-1])))
+		var why string
+		switch {
+		case h.Lines.Len() < 2 || !strings.Contains(head, "|") || !markdown.IsDelimiterRow(delim) || markdown.CellCount(head) != markdown.CellCount(delim):
+			why = fmt.Sprintf("header lines %s are not a table header row and a delimiter row with the same number of cells; name the header row first and the delimiter row last", h.Lines)
+		case !strings.HasPrefix(row, "|") || ft.Page.Code[first.Lines.Start-1]:
+			why = fmt.Sprintf("the first range starts at line %d of %s, which is not a table row; a header goes before the first range only, so start that range at the first row of the split table", first.Lines.Start, first.File)
+		}
+		if why != "" {
+			a.bad[i] = true
+			a.add(CodeHeaderInvalid, h.Line, "entry %s: %s", e.ID, why)
 		}
 	}
 	return nil

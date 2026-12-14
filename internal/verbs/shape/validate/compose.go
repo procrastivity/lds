@@ -144,7 +144,7 @@ func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, er
 // checkParity fails with CodeParity when data does not have want lines.
 func checkParity(id string, data []byte, want int) error {
 	if got := shape.CountLines(data); got != want {
-		return ldserr.New(CodeParity, fmt.Sprintf("entry %s: the page has %d lines, and the ranges, separators and title give %d; this is a bug in lds", id, got, want))
+		return ldserr.New(CodeParity, fmt.Sprintf("entry %s: the page has %d lines, and the ranges, header, separators and title give %d; this is a bug in lds", id, got, want))
 	}
 	return nil
 }
