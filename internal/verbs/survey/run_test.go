@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -210,6 +211,155 @@ func TestRun_Untracked(t *testing.T) {
 
 const layersConfig = "version: 1\ntracks:\n  engineering: engineering\n  user: docs\nlayers:\n  decisions: skip\n  product: skip\n  architecture: skip\n  specs: {template: spec-feature}\n  reference: skip\n  behaviors: skip\n  implementation: skip\n"
 
+func TestRun_LDSPageCitesByPathAndLink(t *testing.T) {
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":       layersConfig,
+		"engineering/README.md":  "r\n",
+		"engineering/specs/b.md": "b\n",
+		"engineering/specs/a.md": "# A\n\nSee [rec](../../evidence/a.md#top) and [x][ref].\n\nPlain path evidence/b.md here.\nBase name c-record.md and folder evidence/ only.\nLink to [spec](b.md).\n\n[ref]: ../../evidence/d.md \"T\"\n",
+		"evidence/a.md":          "a\n",
+		"evidence/b.md":          "b\n",
+		"evidence/c-record.md":   "c\n",
+		"evidence/d.md":          "d\n",
+		"AGENTS.md":              "agents\n",
+		"engineering/specs/p.md": "Prose names README.md and AGENTS.md only.\n",
+		"engineering/specs/q.md": "Link [readme](../../README.md).\n",
+		"README.md":              "root\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string]struct {
+		kind string
+		by   []string
+	}{
+		"evidence/a.md":          {survey.KindCited, []string{"engineering/specs/a.md:3"}},
+		"evidence/b.md":          {survey.KindCited, []string{"engineering/specs/a.md:5"}},
+		"evidence/d.md":          {survey.KindCited, []string{"engineering/specs/a.md:3"}},
+		"evidence/c-record.md":   {survey.KindDoc, nil},
+		"engineering/specs/b.md": {survey.KindLDSPage, nil},
+		"engineering/specs/a.md": {survey.KindLDSPage, nil},
+		"AGENTS.md":              {survey.KindDoc, nil},
+		"README.md":              {survey.KindCited, []string{"engineering/specs/q.md:1"}},
+	}
+	for p, w := range want {
+		it := st.Files[p]
+		if it.Kind != w.kind {
+			t.Errorf("%s: kind %q, want %q", p, it.Kind, w.kind)
+		}
+		if !slices.Equal(it.CitedBy, w.by) {
+			t.Errorf("%s: cited_by %v, want %v", p, it.CitedBy, w.by)
+		}
+	}
+}
+
+func TestRun_LDSPageLinkEdgeCases(t *testing.T) {
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":      layersConfig,
+		"engineering/README.md": "r\n",
+		"engineering/specs/a.md": strings.Join([]string{
+			"[space](../../evidence/with%20space.md)",
+			"[bad](../../evidence/bad%zz.md)",
+			"[escape](../../../evidence/esc.md)",
+			"`[code](../../evidence/code.md)`",
+			"![image](../../evidence/img.md)",
+			"[abs](/evidence/abs.md)",
+			"[query](../../evidence/q.md?x=1)",
+			"[net](//evidence/net.md)",
+			"[short][]",
+			"",
+			"[short]: ../../evidence/short.md",
+			"",
+		}, "\n"),
+		"evidence/with space.md": "s\n",
+		"evidence/bad%zz.md":     "b\n",
+		"evidence/esc.md":        "e\n",
+		"evidence/code.md":       "c\n",
+		"evidence/img.md":        "i\n",
+		"evidence/abs.md":        "a\n",
+		"evidence/short.md":      "s\n",
+		"evidence/q.md":          "q\n",
+		"evidence/net.md":        "n\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string]string{
+		"evidence/with space.md": survey.KindCited,
+		"evidence/bad%zz.md":     survey.KindCited, // as lds check: a target that does not decode stays as written
+		"evidence/q.md":          survey.KindDoc,
+		"evidence/net.md":        survey.KindDoc,
+		"evidence/esc.md":        survey.KindDoc,
+		"evidence/code.md":       survey.KindDoc,
+		"evidence/img.md":        survey.KindDoc,
+		"evidence/abs.md":        survey.KindDoc,
+		"evidence/short.md":      survey.KindCited, // a collapsed reference
+	}
+	for p, k := range want {
+		if st.Files[p].Kind != k {
+			t.Errorf("%s: kind %q, want %q (cited_by %v)", p, st.Files[p].Kind, k, st.Files[p].CitedBy)
+		}
+	}
+}
+
+func TestRun_LDSPageDotSlashLinkIsNotAPath(t *testing.T) {
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":           layersConfig,
+		"engineering/README.md":      "r\n",
+		"engineering/specs/l.md":     "[n](./sub/n.md)\n",
+		"engineering/specs/sub/n.md": "n\n",
+		"sub/n.md":                   "root\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	if it := st.Files["sub/n.md"]; it.Kind != survey.KindDoc || len(it.CitedBy) != 0 {
+		t.Errorf("sub/n.md: kind %q, cited_by %v, want doc with none", it.Kind, it.CitedBy)
+	}
+}
+
+func TestRun_LDSPageBlanksOnlyReportedDestinations(t *testing.T) {
+	page := strings.Join([]string{
+		"[Note]:",
+		"evidence/one.md is the record.",
+		"> [q]: ./evidence/two.md",
+		"[t](../../evidence/six.md \"see evidence/seven.md\")",
+		"```",
+		"m[0](evidence/four.md)",
+		"```",
+		"",
+	}, "\n")
+	dir := repo(t, map[string]string{
+		".lds/config.yaml":       layersConfig,
+		"engineering/README.md":  "r\n",
+		"engineering/specs/p.md": page,
+		"evidence/one.md":        "1\n",
+		"evidence/two.md":        "2\n",
+		"evidence/four.md":       "4\n",
+		"evidence/six.md":        "6\n",
+		"evidence/seven.md":      "7\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string][]string{
+		"evidence/one.md":   {"engineering/specs/p.md:2"}, // a bare "[Note]:" blanks nothing
+		"evidence/two.md":   nil,                          // a definition in a quote is blanked
+		"evidence/four.md":  {"engineering/specs/p.md:6"}, // fenced code is not a link
+		"evidence/six.md":   {"engineering/specs/p.md:4"},
+		"evidence/seven.md": {"engineering/specs/p.md:4"}, // a title is not blanked
+	}
+	for p, by := range want {
+		if got := st.Files[p].CitedBy; !slices.Equal(got, by) {
+			t.Errorf("%s: cited_by %v, want %v", p, got, by)
+		}
+	}
+}
+
 func TestRun_LDSPageOnlyInManagedFolders(t *testing.T) {
 	dir := repo(t, map[string]string{
 		".lds/config.yaml":                 layersConfig,
@@ -241,6 +391,36 @@ func TestRun_LDSPageOnlyInManagedFolders(t *testing.T) {
 	for p, k := range want {
 		if st.Files[p].Kind != k {
 			t.Errorf("%s: kind %q, want %q", p, st.Files[p].Kind, k)
+		}
+	}
+}
+
+func TestRun_FixtureFilesDoNotCite(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"internal/x/x_test.go":           "package x\n\nvar _ = \"internal/x/testdata/page.md\"\n",
+		"internal/x/testdata/page.md":    "# Page\n\nSee docs/guide.md\n\nAlso cmd/README.md\n",
+		"internal/x/testdata/golden.txt": "docs/other.md\n",
+		"docs/guide.md":                  "g\n",
+		"docs/other.md":                  "o\n",
+		"cmd/README.md":                  "r\n",
+		"cmd/main.go":                    "package main\n",
+	})
+	if _, err := Run(Options{Cwd: dir}); err != nil {
+		t.Fatal(err)
+	}
+	st := load(t, dir)
+	want := map[string]string{
+		"internal/x/testdata/page.md": survey.KindFixture,
+		"docs/guide.md":               survey.KindDoc,
+		"docs/other.md":               survey.KindDoc,
+		"cmd/README.md":               survey.KindLocalReadme,
+	}
+	for p, kind := range want {
+		if got := st.Files[p].Kind; got != kind {
+			t.Errorf("%s: kind %q, want %q (cited_by %v)", p, got, kind, st.Files[p].CitedBy)
+		}
+		if len(st.Files[p].CitedBy) > 0 && p != "internal/x/testdata/page.md" {
+			t.Errorf("%s: cited_by %v, want none", p, st.Files[p].CitedBy)
 		}
 	}
 }

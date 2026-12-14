@@ -185,7 +185,7 @@ func Run(opts Options) (*Result, error) {
 		trackedSet[p] = true
 		if !isMarkdown(p) {
 			codeDirs[path.Dir(p)] = true
-			if !inLDS(p) && !inVendor(p) {
+			if !inLDS(p) && !inVendor(p) && !survey.InFixtureFolder(p) {
 				codePaths = append(codePaths, p)
 			}
 		}
@@ -269,9 +269,7 @@ func Run(opts Options) (*Result, error) {
 					found = map[string][]int{}
 				}
 				for _, l := range lines {
-					if !slices.Contains(found[p], l) {
-						found[p] = append(found[p], l)
-					}
+					addLine(found, p, l)
 				}
 			}
 		}
@@ -295,7 +293,7 @@ func Run(opts Options) (*Result, error) {
 	// README that names a folder.
 	var citers []string
 	for _, p := range md {
-		if hasConfig && isLDSPage(cfg, p) || inLDS(p) || inVendor(p) || inDotFolder(p) {
+		if hasConfig && isLDSPage(cfg, p) || inLDS(p) || inVendor(p) || inDotFolder(p) || survey.InFixtureFolder(p) {
 			continue
 		}
 		prev, had := stateGet(old, p)
@@ -303,9 +301,51 @@ func Run(opts Options) (*Result, error) {
 			citers = append(citers, p)
 		}
 	}
+	var pageCiters []string
+	for _, p := range md {
+		if hasConfig && isLDSPage(cfg, p) && !inLDS(p) && !inVendor(p) && !inDotFolder(p) && !survey.InFixtureFolder(p) {
+			pageCiters = append(pageCiters, p)
+		}
+	}
 	for _, p := range citers {
 		if data, err := sroot.ReadFile(p, maxCitingBytes); err == nil {
 			scan(p, data)
+		}
+	}
+	// A page that lds manages cites a file that lds does not manage, by a
+	// path or by a Markdown link. It does not cite by base name, stem or
+	// folder: prose in a page names these without a citation.
+	if len(pageCiters) > 0 {
+		targets := map[string]bool{}
+		var targetList []string
+		for _, p := range cite {
+			targets[p] = true
+			targetList = append(targetList, p)
+		}
+		pageSets := map[string]*needleSet{}
+		for _, c := range pageCiters {
+			data, err := sroot.ReadFile(c, maxCitingBytes)
+			if err != nil {
+				continue
+			}
+			dir := path.Dir(c)
+			if pageSets[dir] == nil {
+				set := needlesFor(dir, targetList, nil, nil, nil)
+				// A path with no folder is the text of a base name: a
+				// page cites such a file only by link.
+				for ext, ns := range set.byExt {
+					set.byExt[ext] = slices.DeleteFunc(ns, func(n needle) bool { return !strings.Contains(n.text, "/") })
+				}
+				pageSets[dir] = set
+			}
+			found := pageCitations(c, data, pageSets[dir], targets)
+			for t, lines := range found {
+				if cites[t] == nil {
+					cites[t] = map[string][]int{}
+				}
+				slices.Sort(lines)
+				cites[t][c] = lines
+			}
 		}
 	}
 
@@ -648,7 +688,7 @@ func isTestFile(p string) bool {
 	}
 	for _, d := range strings.Split(path.Dir(p), "/") {
 		switch strings.ToLower(d) {
-		case "test", "tests", "testdata", "__tests__", "fixtures", "fixture", "spec", "specs":
+		case "test", "tests", "__tests__", "fixture", "spec", "specs":
 			return true
 		}
 	}

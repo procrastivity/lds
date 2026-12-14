@@ -54,7 +54,7 @@ The first run of `lds survey` in a project with no survey state:
 4. Suggest a kind for each file (see [Kinds](#kinds)).
 5. For each file, list each file that cites it, as `path:line`. A
    tracked file that is not Markdown can cite it, and so can a Markdown
-   file that stays (see [Citations](#citations)).
+   file that stays or an lds page (see [Citations](#citations)).
 6. Write `.lds/survey/manifest.yaml`.
 7. Print a summary, and the next step.
 
@@ -66,12 +66,15 @@ manifest. The next run of `lds survey` prints the next step.
 
 The CLI suggests one kind for each file. When more than one kind applies,
 the first kind in this table wins.
+A test can name a fixture by its path, so a cited fixture is still a
+`fixture`.
 
 | Kind | Rule | Default disposition |
 | --- | --- | --- |
 | `lds-page` | `.lds/config.yaml` exists, and the file is in a layer folder, a user type folder or an `other/` folder, or is the `README.md` of a track root. | none: lds manages it |
 | `tool-state` | A folder in the path starts with `.`, for example `.wip/` or `.github/`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
+| `fixture` | A folder in the path is `testdata`, `fixtures` or `__fixtures__`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
 | `cited` | A citing file names the file (see [Citations](#citations)). | none |
 | `root-readme` | The file is `README.md` in the project root. | none |
@@ -157,10 +160,35 @@ The files that cite are the tracked files that are not Markdown, and the
 Markdown files that stay: a file with the disposition `stay`, or a file
 that a tracked file that is not Markdown cites and that has no
 disposition yet. A Markdown file in a folder that starts with `.`, in
-`vendor/` or `node_modules/`, or that is a page lds manages, never cites.
-A page that lds manages is never a base-name, stem or folder target. A file
-does not cite itself. A test file cites neither by base name, by stem
-nor by folder. It still cites a full path.
+`vendor/` or `node_modules/` never cites. A page that lds manages cites
+only as the rules below say. A page that lds manages is never a base-name,
+stem or folder target.
+
+A file does not cite itself. A test file cites neither by base name, by
+stem nor by folder. It still cites a full path.
+
+A page that lds manages (an `lds-page`) cites a file in two ways only:
+it names the path of the file, or it links the file with a Markdown link.
+The link can be inline, or a full or collapsed reference. The survey
+decodes a percent-encoded target. It resolves the target from the folder
+of the page and drops any `#fragment`.
+
+These links give no link citation: a link in a code span, an image, an
+absolute target, an external target, a target with a `?query` and a target
+outside the root. The rules are the ones of `lds check`. The path rule
+still reads the text of a code span or an image. So `![i](evidence/a.md)`
+cites `evidence/a.md` by its path. In the prose of a page, a path that
+starts with `./` is a path from the root.
+
+An `lds-page` does not cite by base name, stem or folder,
+because the prose of a page names these without a citation. An `lds-page`
+cites only a file that is not an `lds-page`, so the state stays short.
+A path with no folder, such as `README.md`, counts as a base name here.
+So an `lds-page` cites a file in the root only by a link.
+The citation does not change the kind of the citing page.
+
+A file in a fixture folder does not cite another file, whatever its type.
+A test file can name a fixture, and the fixture stays a `fixture`.
 
 The state stays small:
 

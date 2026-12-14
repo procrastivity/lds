@@ -80,6 +80,7 @@ A file gets one kind. When more than one kind applies, the first row wins.
 | `lds-page` | `.lds/config.yaml` exists, and the file is in a layer folder, a user type folder or an `other/` folder, or is the `README.md` of a track root. | none: lds manages it |
 | `tool-state` | A folder in the path starts with `.`. | `ignore` |
 | `vendored` | A folder in the path is `vendor` or `node_modules`. | `ignore` |
+| `fixture` | A folder in the path is `testdata`, `fixtures` or `__fixtures__`. | `ignore` |
 | `legal` | The name starts with `LICENSE`, `NOTICE` or `COPYING`, or a folder in the path is `third-party`. | `stay` |
 | `cited` | A citing file names the file (see Citations). | none |
 | `root-readme` | The file is `README.md` in the project root. | none |
@@ -123,6 +124,21 @@ The stem has six letters or more, and no other Markdown file has it in
 any case. `(DECISIONS)` has no hint, so it does not count. `DECISIONS.md`
 is a base name, so it gives one entry only. A hint word is in lower case
 or has a capital first letter.
+
+A page of the kind `lds-page` cites a file that is not an `lds-page` in
+two ways only. It names the path, or it links the file with a Markdown
+link. The link can be inline, or a full or collapsed reference.
+
+The survey decodes a percent-encoded target. It resolves the target from the folder
+of the page and drops any `#fragment`. A target with a `?query`, an
+external target, an absolute target and a target outside the root cite
+nothing, as in `lds check`. An image or a link in a code span gives no
+link citation, but its text still counts as a path.
+
+A page does not cite by base name, stem or folder. A path with no folder,
+such as `README.md`, counts as a base name, so a page cites a root file
+only by link. A file in a fixture folder does not cite another file,
+whatever its type.
 
 A test file cites neither by base name, by stem nor by folder. A folder
 counts only when it is a docs folder, with no listed file that is not

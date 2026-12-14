@@ -39,6 +39,7 @@ const (
 	KindLDSPage     = "lds-page"
 	KindToolState   = "tool-state"
 	KindVendored    = "vendored"
+	KindFixture     = "fixture"
 	KindLegal       = "legal"
 	KindCited       = "cited"
 	KindRootReadme  = "root-readme"
@@ -48,7 +49,7 @@ const (
 
 // Kinds lists the kinds in rank order.
 var Kinds = []string{
-	KindLDSPage, KindToolState, KindVendored, KindLegal,
+	KindLDSPage, KindToolState, KindVendored, KindFixture, KindLegal,
 	KindCited, KindRootReadme, KindLocalReadme, KindDoc,
 }
 

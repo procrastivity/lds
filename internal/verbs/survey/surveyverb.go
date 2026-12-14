@@ -38,9 +38,11 @@ The kinds, in the order that decides a tie:
                 README, and .lds/config.yaml exists
   tool-state    a folder in the path starts with "."
   vendored      a folder in the path is vendor or node_modules
+  fixture       a folder in the path is testdata, fixtures or __fixtures__
   legal         LICENSE*, NOTICE* or COPYING*, or a third-party folder
   cited         a code, config or staying Markdown file names its path,
                 its distinctive base name, or a folder that holds it
+                (an lds page cites only by path or Markdown link)
   root-readme   README.md in the project root
   local-readme  README.md in a folder that also holds code
   doc           any other Markdown file

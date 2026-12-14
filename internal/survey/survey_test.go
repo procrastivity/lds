@@ -18,6 +18,16 @@ func TestClassify(t *testing.T) {
 		{".wip/x/y.md", Facts{Cited: true}, KindToolState},
 		{"vendor/x/README.md", Facts{FolderHasCode: true}, KindVendored},
 		{"node_modules/x/a.md", Facts{}, KindVendored},
+		{"internal/x/testdata/a.md", Facts{}, KindFixture},
+		{"fixtures/a.md", Facts{}, KindFixture},
+		{"web/__fixtures__/a/b.md", Facts{}, KindFixture},
+		{"internal/x/testdata/a.md", Facts{Cited: true}, KindFixture},
+		{"testdata/README.md", Facts{FolderHasCode: true}, KindFixture},
+		{"testdata/LICENSE.md", Facts{}, KindFixture},
+		{".github/testdata/a.md", Facts{}, KindToolState},
+		{"vendor/testdata/a.md", Facts{}, KindVendored},
+		{"internal/x/testdatax/a.md", Facts{}, KindDoc},
+		{"docs/fixture/a.md", Facts{}, KindDoc},
 		{"LICENSE.md", Facts{}, KindLegal},
 		{"docs/NOTICE.md", Facts{Cited: true}, KindLegal},
 		{"third-party/a.md", Facts{}, KindLegal},
@@ -32,6 +42,12 @@ func TestClassify(t *testing.T) {
 		if got := Classify(c.path, c.f); got != c.want {
 			t.Errorf("Classify(%q, %+v) = %s, want %s", c.path, c.f, got, c.want)
 		}
+	}
+}
+
+func TestNeedsDispositionFixture(t *testing.T) {
+	if NeedsDisposition(KindFixture) {
+		t.Error("a fixture must not wait for a disposition")
 	}
 }
 
