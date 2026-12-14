@@ -49,7 +49,10 @@ The setup mode tells the agent to edit `disposition`, `track` and `note` in
 `.lds/survey/manifest.yaml` by hand. A verb, such as
 `lds survey set <path> <disposition>`, would check the values and keep the
 file format. The evaluation runs showed one failure of hand edits: a note with an
-unquoted colon broke the YAML. The guide now says to quote it. Decide
+unquoted colon broke the YAML. The guide now says to quote it.
+
+Another run set 121 of its 178 dispositions with a script, because they followed a
+path pattern. A verb that takes a glob would cover that case. Decide
 whether to add a verb.
 
 ## Keep the root README at shape close
@@ -171,6 +174,117 @@ with 6000 code files and 1000 docs takes about 1.7 s, and the old survey
 took 0.2 s. The time goes to the folder match on each line that holds a
 `/`. Make the seen-maps in `candidates` only on the first match. Test the
 first segment of each folder before the full search.
+
+## A guide for the drift mode
+
+Nothing in lds finds a topic that the docs leave out:
+
+- `lds survey` sorts only the Markdown files that exist.
+- `lds check` has no coverage check.
+- The setup guide proposes at most five lines of first pages, one time.
+- The create guide writes only the pages that the user asks for.
+
+The [skill and CLI](../architecture/skill-and-cli.md) page names a drift
+mode, but it has no guide. Write `guide/drift.md`, and let the skill load
+it when the user asks for an audit of the docs. The guide compares the code
+surface, such as the commands and the config keys, with the reference and
+user pages. It proposes each missing page, and it reports each page that
+conflicts with a higher page. The user approves the proposal before the
+agent writes a page.
+
+## An advisory for an empty user type folder
+
+A user type folder that holds only its README passes `lds check`. In one
+evaluation run, all four type folders stayed empty, and the check exited
+0. This repository has three empty type folders. Add an advisory finding,
+such as `layout.empty-type`, for a type folder with no page. The drift
+guide can start from it.
+
+## A default kind for test fixtures
+
+`lds survey` has no kind for a Markdown test fixture. In this repository,
+the survey gives the kind `doc` or `cited` to 84 fixtures under
+`internal/**/testdata/`. Each one waits for a disposition, and they are 84
+of the 126 files that wait. Add a kind, such as `fixture`, for a file in a
+fixture folder, with the default disposition `ignore`. Put it before
+`cited` in the tie order, because a test can name a fixture by its path.
+Choose the folder names, for example `testdata`, `fixtures` and
+`__fixtures__`.
+
+## A user guide for a project that has docs
+
+The tutorial
+[Set up a new project](../../docs/getting-started/set-up-a-new-project.md)
+is for a project with no docs. Two of its parts skip the survey:
+
+- Step 7 gives step 3, `lds init`, to the agent with the request "Set up
+  lds in this project". The setup mode runs `lds survey` first, and it
+  sends a proposal before `lds init`.
+- "Next steps" sends a project with Markdown docs to `lds shape`.
+
+No user page tells how to set up docs in a project that has Markdown
+files. Add a guide in `docs/guides/` for the mixed route: the survey, the
+proposal, init, the shape route and the first pages. Then fix the two
+parts of the tutorial and link them to the guide.
+
+## Adopt an existing tree at init
+
+`lds init` cannot adopt a tree that already has its READMEs. An evaluation
+run removed `.lds/` from a clone of this repository and ran the setup mode:
+
+- `lds init` wrote only `.lds/config.yaml`. It kept the 12 READMEs, but it
+  did not record them in `.lds/manifest.yaml`. The manifest went from 29
+  entries to 2.
+- `lds init` then says "already current". The `make docs-check` gate
+  trusts that line, so it passes, but it no longer tests that init is
+  current.
+- `lds new` keeps a README with no manifest entry, and it tells the agent
+  to link the page by hand.
+- `lds template update` refuses such a README with exit 3.
+
+When the run deleted the READMEs and ran `lds init` again, 11 of the 12
+came back byte-identical, and all 12 got manifest entries. Let `lds init`
+record a README whose bytes equal its render. Decide what init does with a
+README that differs, and with a page that `lds new` did not write.
+
+Compare a README with each template in `internal/templates/history/`, not
+only with the current template. The README that did not match,
+`docs/README.md`, came from an older `readme-user` template. The current
+template adds a `{{stay}}` slot, and an empty slot renders two more blank
+lines. Compare with the current index labels too. A README whose labels
+froze at extract does not equal its render (see "Keep the README index
+labels current").
+
+## Widen the stay cases in the setup guide
+
+Step 3 of the setup guide lists closed cases for `stay`. A tool, a harness
+or an outside contract can fix a path. Such a path fits none of the cases:
+
+- `AGENTS.md`, which agent harnesses read from the project root.
+- `evidence/`, which toolsmith contract C7.3 puts beside the code.
+
+The `move-other` text names a verification record as its usual case, so an
+agent can move the evidence records of a toolsmith tool. Add a `stay` case
+for a path that a tool, a harness or an outside contract fixes. Name the
+evidence records of a toolsmith tool in it.
+
+## Guidance for the example rows of the CLI reference template
+
+The `reference-cli` template has rows that look like facts: the global
+options `--config` and `--version`, and the exit code `3` "Configuration
+error". They are not guidance comments, so `lds check` does not report
+them, and an agent can keep them. In an evaluation run, all three were
+wrong for the project. Turn the example rows into `<!-- lds: … -->`
+guidance or `TODO:` rows. Record the old template in the history.
+
+## Keep the citations of lds pages in the survey
+
+After `lds init`, a file that only lds pages cite loses its citations. In
+an evaluation run, the three evidence records went from `cited` to `doc`,
+because the plan pages that link them became `lds-page` files. A later move
+of such a file then breaks links that the survey does not show. Count the
+links from lds pages as citations. The same run found false positives from
+bare base names in prose, such as `audit.md` and `login.md`.
 
 ## Decide whether: a normalize verb for former IDs
 
