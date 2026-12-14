@@ -102,14 +102,6 @@ A file that is already in a layer folder or a type folder becomes an
 when its disposition is `shape`. Make the scan refuse, or skip, a source
 of the kind `lds-page`, and say why.
 
-## Reuse the header of a split table
-
-A range that starts inside a Markdown table loses the header row, and the
-rows then render as text. `lds check` does not see it. Let an entry reuse a
-header range, for example with a `header:` field that repeats the lines.
-Add a `lds check` finding for a table separator row that a blank line and
-more pipe rows follow.
-
 ## An advisory for a page with no H1
 
 A layer page that starts at an H2 and has no H1 passes `lds check`. Add an
@@ -132,13 +124,6 @@ folder is then empty. Remove each empty parent folder.
 A single `//go:embed` line cites dozens of assets, and each one waits for a
 disposition. Suggest `stay` for a file that only an embed directive cites,
 or group these files in the output.
-
-## Warn when only some entries of a source have aliases
-
-In one run the agent gave aliases to the ADR entries of a decision log.
-It left out the other entries of the same log, and code still cites their IDs. Let
-`lds shape validate` warn when some entries of a source have aliases and
-others with the same heading pattern have none.
 
 ## Check the paths in code spans
 
@@ -255,28 +240,6 @@ lines. Compare with the current index labels too. A README whose labels
 froze at extract does not equal its render (see "Keep the README index
 labels current").
 
-## Widen the stay cases in the setup guide
-
-Step 3 of the setup guide lists closed cases for `stay`. A tool, a harness
-or an outside contract can fix a path. Such a path fits none of the cases:
-
-- `AGENTS.md`, which agent harnesses read from the project root.
-- `evidence/`, which toolsmith contract C7.3 puts beside the code.
-
-The `move-other` text names a verification record as its usual case, so an
-agent can move the evidence records of a toolsmith tool. Add a `stay` case
-for a path that a tool, a harness or an outside contract fixes. Name the
-evidence records of a toolsmith tool in it.
-
-## Guidance for the example rows of the CLI reference template
-
-The `reference-cli` template has rows that look like facts: the global
-options `--config` and `--version`, and the exit code `3` "Configuration
-error". They are not guidance comments, so `lds check` does not report
-them, and an agent can keep them. In an evaluation run, all three were
-wrong for the project. Turn the example rows into `<!-- lds: … -->`
-guidance or `TODO:` rows. Record the old template in the history.
-
 ## Keep the citations of lds pages in the survey
 
 After `lds init`, a file that only lds pages cite loses its citations. In
@@ -316,3 +279,27 @@ by a pattern has no citation.
 `lds survey` rewrites `.lds/survey/manifest.yaml` with a YAML encoder.
 A comment that a person writes in the file is lost on the next run.
 Keep the comments, as `lds shape scan` does for the shape manifest.
+
+## Report fewer false orphan rows
+
+`content.split-table` (`OrphanRows` in `internal/markdown/blocks.go`)
+reports some rows that are not orphans. `Tables()` undercounts the GFM
+tables in these cases:
+
+- A pipe row after a lazy non-pipe line inside a table body.
+- A single-column table whose header has no pipe.
+- A paragraph line that starts with `|`.
+
+Make `OrphanRows` and `Tables()` agree with GFM in these cases.
+
+## Repeat a header before a later range
+
+The `header:` field of a shape entry applies only before the first range
+of the entry. A split table inside a later `from` item has no fix. Let
+the field repeat a header before a later range.
+
+## Echo validate advisories in extract
+
+`lds shape extract` does not print advisory findings, such as
+`shape.alias-partial`. An agent sees them only from `lds shape validate`.
+Print the advisory findings in the output of `lds shape extract`.
