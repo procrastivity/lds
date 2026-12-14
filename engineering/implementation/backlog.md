@@ -175,6 +175,13 @@ took 0.2 s. The time goes to the folder match on each line that holds a
 `/`. Make the seen-maps in `candidates` only on the first match. Test the
 first segment of each folder before the full search.
 
+A page that lds manages also cites a file by path and by link. The scan of
+these pages costs lines times targets for each page, and `needlesFor` runs
+again for each page. A synthetic tree of 400 pages and 2000 notes took
+2.7 s, against 96 ms before the change. The run on this repository went
+from about 66 ms to 80 ms. Cache the needles by folder, or index the
+targets.
+
 ## A guide for the drift mode
 
 Nothing in lds finds a topic that the docs leave out:
@@ -199,17 +206,6 @@ evaluation run, all four type folders stayed empty, and the check exited
 0. This repository has three empty type folders. Add an advisory finding,
 such as `layout.empty-type`, for a type folder with no page. The drift
 guide can start from it.
-
-## A default kind for test fixtures
-
-`lds survey` has no kind for a Markdown test fixture. In this repository,
-the survey gives the kind `doc` or `cited` to 84 fixtures under
-`internal/**/testdata/`. Each one waits for a disposition, and they are 84
-of the 126 files that wait. Add a kind, such as `fixture`, for a file in a
-fixture folder, with the default disposition `ignore`. Put it before
-`cited` in the tie order, because a test can name a fixture by its path.
-Choose the folder names, for example `testdata`, `fixtures` and
-`__fixtures__`.
 
 ## A user guide for a project that has docs
 
@@ -277,14 +273,25 @@ them, and an agent can keep them. In an evaluation run, all three were
 wrong for the project. Turn the example rows into `<!-- lds: … -->`
 guidance or `TODO:` rows. Record the old template in the history.
 
-## Keep the citations of lds pages in the survey
+## Leave fixtures out of the base-name count
 
-After `lds init`, a file that only lds pages cite loses its citations. In
-an evaluation run, the three evidence records went from `cited` to `doc`,
-because the plan pages that link them became `lds-page` files. A later move
-of such a file then breaks links that the survey does not show. Count the
-links from lds pages as citations. The same run found false positives from
-bare base names in prose, such as `audit.md` and `login.md`.
+Markdown in a fixture folder still counts in `distinctBase` and
+`stemTargets`. A fixture with the same name as a real doc makes the base
+name of the doc not distinctive. Then the base-name and stem citations of
+the doc stop. Leave the fixture files out of both counts.
+
+## Decide whether: a new survey kind bumps the state version
+
+An older lds binary refuses a survey state that holds the kind `fixture`
+with `refusal.survey-invalid`. Its message tells the user to fix the line by
+hand. The state version stays 1. Decide whether a new kind bumps the state
+version, or whether the message points the user to an upgrade.
+
+## Find shortcut references and multi-line links
+
+The survey and `lds check` share a line-based link parser. It misses a
+shortcut reference, such as `[label]`, and a link that spans more than one
+line. Neither the survey nor `lds check` sees these links.
 
 ## Decide whether: a normalize verb for former IDs
 
