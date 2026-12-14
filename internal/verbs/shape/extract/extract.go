@@ -2,7 +2,7 @@
 // each entry of the shape manifest, .lds/shape/manifest.yaml, from the
 // entry's source ranges, and adds the pages to their README indexes
 // (shape plan, item E). It runs the analysis of lds shape validate first,
-// and writes nothing when that has a finding.
+// and writes nothing when that has an error finding.
 package extract
 
 import (
@@ -30,7 +30,7 @@ The project root is the nearest folder, from the current folder upward,
 that holds .lds/. Use --project-root to name the root.
 
 lds shape extract first checks the manifest as lds shape validate does.
-When there is a finding, it prints the output of lds shape validate,
+When there is an error finding, it prints the output of lds shape validate,
 writes nothing, and exits 1 with shape.findings-present.
 
 lds shape extract never replaces a page. When a target exists with
@@ -44,7 +44,14 @@ gets one there. With a title, the page starts with "# <title>" and a
 blank line. Then each ATX (#) heading of the ranges moves by the same
 number of levels, so that the shallowest heading is H2. A heading in a
 code block does not move. The line count of the page is the sum of the
-range lines, the blank lines between ranges, and 2 for a title.
+range lines, the blank lines between ranges, the header lines, and 2 for
+a title.
+
+An entry can have a header, which is a table header row and delimiter
+row from a source. The page holds the header lines first, after any
+title, with no blank line before the first range. The lines stay as they
+are, and the count of the page includes them. An entry with a header
+gets no H1 promotion.
 
 With no title, the first non-blank line of the first range can be a
 heading of its own, such as "## Name", with no other heading as

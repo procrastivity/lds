@@ -182,6 +182,18 @@ func WithEntries(data []byte, entries []Entry) ([]byte, error) {
 	return out, nil
 }
 
+// spanNode builds the flow mapping of one {file, lines} span.
+func spanNode(s Span) *yaml.Node {
+	span := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
+	pair(span, "file", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s.File})
+	lines := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s.Lines.String()}
+	if s.Lines.Start == s.Lines.End {
+		lines = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: s.Lines.String()}
+	}
+	pair(span, "lines", lines)
+	return span
+}
+
 // entryNode builds the mapping of one entry.
 func entryNode(e Entry) *yaml.Node {
 	str := func(s string) *yaml.Node { return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s} }
@@ -189,16 +201,12 @@ func entryNode(e Entry) *yaml.Node {
 	pair(n, "id", str(e.ID))
 	from := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
 	for _, s := range e.From {
-		span := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
-		pair(span, "file", str(s.File))
-		lines := str(s.Lines.String())
-		if s.Lines.Start == s.Lines.End {
-			lines = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: s.Lines.String()}
-		}
-		pair(span, "lines", lines)
-		from.Content = append(from.Content, span)
+		from.Content = append(from.Content, spanNode(s))
 	}
 	pair(n, "from", from)
+	if e.Header != nil {
+		pair(n, "header", spanNode(*e.Header))
+	}
 	pair(n, "to", str(e.To))
 	if e.Title != "" {
 		pair(n, "title", str(e.Title))

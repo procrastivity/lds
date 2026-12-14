@@ -181,3 +181,69 @@ func TestParse_Aliases(t *testing.T) {
 		}
 	}
 }
+
+func TestHeader_RoundTrip(t *testing.T) {
+	data := []byte("version: 1\nsources:\n  a.md: {sha256: \"" + hexA + "\", lines: 9}\nentries:\n" +
+		"  - id: one\n    from:\n      - {file: a.md, lines: 5-9}\n    header: {file: a.md, lines: 2-3}\n    to: docs/one.md\n    confidence: high\n    reason: test\n" +
+		"  - id: two\n    from:\n      - {file: a.md, lines: 4}\n    header: {file: a.md, lines: 2}\n    to: docs/two.md\n    confidence: high\n    reason: test\n" +
+		"  - id: three\n    from:\n      - {file: a.md, lines: 1}\n    to: docs/three.md\n    confidence: high\n    reason: test\n")
+	m, err := Parse(File, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h := m.Entries[0].Header; h == nil || h.File != "a.md" || h.Lines != (Range{2, 3}) {
+		t.Fatalf("header = %+v", h)
+	}
+	if m.Entries[2].Header != nil {
+		t.Fatal("entry three has no header")
+	}
+	out, err := WithEntries(data, m.Entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(File, out)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for i, e := range back.Entries[3:] {
+		w := m.Entries[i]
+		if (e.Header == nil) != (w.Header == nil) || (w.Header != nil && (e.Header.File != w.Header.File || e.Header.Lines != w.Header.Lines)) {
+			t.Fatalf("entry %s: header %+v, want %+v", w.ID, e.Header, w.Header)
+		}
+	}
+	if strings.Count(string(out), "header:") != 4 {
+		t.Fatalf("encoded headers:\n%s", out)
+	}
+}
+
+func TestHeader_Invalid(t *testing.T) {
+	data := "version: 1\nsources: {}\nentries:\n  - id: one\n    from:\n      - {file: a.md, lines: 5}\n    header: {file: a.md, lines: 0}\n    to: docs/one.md\n    confidence: high\n    reason: test\n"
+	if _, err := Parse(File, []byte(data)); err == nil || !strings.Contains(err.Error(), "header.lines") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMappingHash_Header(t *testing.T) {
+	m := &Manifest{Sources: map[string]Source{"a.md": {SHA256: hexA, Lines: 9}}}
+	e := Entry{To: "x.md", From: []Span{{File: "a.md", Lines: Range{5, 9}}}}
+	plain := m.MappingHash(e)
+	e.Header = &Span{File: "a.md", Lines: Range{2, 3}}
+	if m.MappingHash(e) == plain {
+		t.Fatal("the header must change the mapping hash")
+	}
+}
+
+// TestMappingHash_NoHeaderPinned keeps the mapping of an entry with no
+// header as it was, so that a recorded baseline stays valid.
+func TestMappingHash_NoHeaderPinned(t *testing.T) {
+	m := &Manifest{Sources: map[string]Source{"a.md": {SHA256: hexA, Lines: 9}}}
+	e := Entry{To: "x.md", Title: "T", From: []Span{{File: "a.md", Lines: Range{5, 9}}}}
+	want := Hash([]byte("v1 \"x.md\" \"T\"\n\"a.md\" 5-9 " + hexA + "\n"))
+	if got := m.MappingHash(e); got != want {
+		t.Fatalf("MappingHash = %s, want %s", got, want)
+	}
+	const pinned = "254003a90ebeea5afc6f6f0f3fb77d904d56695eb5ccdca6844574446acfab29"
+	if got := m.MappingHash(e); got != pinned {
+		t.Fatalf("pinned hash = %s", got)
+	}
+}

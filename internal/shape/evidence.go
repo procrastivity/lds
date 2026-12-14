@@ -38,6 +38,10 @@ func (m *Manifest) MappingHash(e Entry) string {
 	for _, s := range e.From {
 		fmt.Fprintf(&b, "%q %s %s\n", s.File, s.Lines, m.Sources[s.File].SHA256)
 	}
+	if e.Header != nil {
+		h := e.Header
+		fmt.Fprintf(&b, "header %q %s %s\n", h.File, h.Lines, m.Sources[h.File].SHA256)
+	}
 	return Hash([]byte(b.String()))
 }
 

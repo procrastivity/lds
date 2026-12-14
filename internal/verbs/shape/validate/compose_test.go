@@ -198,3 +198,25 @@ func TestComposeHealed_WholeFileIntoOtherIsNotPromoted(t *testing.T) {
 		t.Fatalf("got %q, %v", got, err)
 	}
 }
+
+func TestCompose_Header(t *testing.T) {
+	files := map[string]*Text{"a.md": NewText([]byte("| a | b |\n| - | - |\n| 1 | 2 |\n\n| 3 | 4 |\n"))}
+	e := shape.Entry{ID: "e", To: "docs/e.md", From: []shape.Span{span("a.md", "5")}, Header: ptr(span("a.md", "1-2"))}
+	got, err := Compose(e, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "| a | b |\n| - | - |\n| 3 | 4 |\n"; string(got) != want {
+		t.Fatalf("Compose = %q, want %q", got, want)
+	}
+	e.Title = "T"
+	if got, err = Compose(e, files); err != nil || string(got) != "# T\n\n| a | b |\n| - | - |\n| 3 | 4 |\n" {
+		t.Fatalf("Compose with title = %q, %v", got, err)
+	}
+	e.Header = ptr(span("a.md", "1-9"))
+	if _, err := Compose(e, files); err == nil {
+		t.Fatal("a header past the end must fail")
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

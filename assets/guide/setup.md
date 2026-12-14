@@ -35,16 +35,22 @@ When the survey says nothing to do, write the requested pages with
      `<track root>/other/<slug>.md` in the shape manifest.
    - `move-other`: a last choice (ADR-0007). Read the whole file first.
      Use it only when the file holds no lasting fact, such as a
-     verification record. A file that code cites by name, by a rule
+     handoff note. A file that code cites by name, by a rule
      number or by an ID, or that holds a decision table, gets `shape`.
      Set `track` to `engineering` or `user`.
-   - `stay`: the file must stay where it is. This holds for the root
-     README, a runtime asset that code embeds, and a file that is
-     already in a layer or type folder. A `stay` file in the user track
-     root gets a generated link when `init` creates the track README.
-     For an existing README, use `lds template update <user root>/README.md`
-     to add or refresh those links. An override needs `{{stay}}`.
-     The update refuses hand edits without `--force`.
+   - `stay`: the file must stay where it is. These files stay:
+     - the root README
+     - a runtime asset that code embeds
+     - a file that is already in a layer or type folder
+     - a path that a tool, a harness or an outside contract fixes, such
+       as `AGENTS.md` or toolsmith `evidence/` records
+
+     When a file fits both `move-other` and `stay`, it stays.
+     A `stay` file in the user track root gets a generated link when
+     `init` creates the track README. For an existing README, use
+     `lds template update <user root>/README.md` to add or refresh those
+     links. An override needs `{{stay}}`. The update refuses hand edits
+     without `--force`.
    - `ignore`: the file is not documentation.
    When the survey marks a file `changed`, or says that its kind changed
    to `lds-page`, check its disposition. Then remove `changed: true`.

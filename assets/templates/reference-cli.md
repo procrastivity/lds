@@ -15,13 +15,12 @@
 
 | Option | Short | Description | Default |
 |--------|-------|-------------|---------|
-| `--config` | `-c` | Path to configuration file | <!-- lds: default path --> |
 | `--verbose` | `-v` | Enable verbose output | `false` |
 | `--help` | `-h` | Show help | - |
-| `--version` | | Show version | - |
 
-<!-- lds: In the --config row, write the default path of the
-configuration file. Add one row for each other global option. -->
+<!-- lds: The rows above are examples. Keep a row only when the tool has
+that option. Add one row for each other global option, for example a
+configuration file option with its default path or a version option. -->
 
 ---
 
@@ -56,9 +55,10 @@ tool reads. -->
 | `0` | Success |
 | `1` | General error |
 | `2` | Invalid arguments |
-| `3` | Configuration error |
 
-<!-- lds: Add one row for each other exit code of the tool. -->
+<!-- lds: The rows above are examples. Keep a row only when the tool
+returns that code with that meaning. Add one row for each other exit
+code of the tool, for example a code for a configuration error. -->
 
 ---
 

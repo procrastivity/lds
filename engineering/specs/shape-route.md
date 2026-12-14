@@ -113,6 +113,37 @@ When a range has a heading as shallow as its first heading, `extract`
 leaves all headings as they are. The skill then sets a `title`, or splits
 the entry.
 
+### A table header repeats for a split table
+
+A range that starts inside a Markdown table loses the header row of the
+table. A reader then shows the rows as text. The optional `header` field
+of an entry is one `{file, lines}` item, in the form of a `from` item
+([ADR-0004](../decisions/0004-reviewed-manifest-and-mechanical-extract.md),
+amendment of 2026-12-14).
+
+- `lds shape extract` writes the header lines as they are. They come
+  immediately before the first `from` range, with no blank line between.
+  A title comes before the header.
+- The header applies before the first range only. A split table must
+  start the first range of the entry.
+- The extract does not shift or heal the header lines. It adds them to
+  the line count of the page.
+- The extract does not promote a first heading when the entry has a
+  header.
+- The header lines stay in the entry that owns them.
+- The header is part of the mapping that the extract records. A new
+  header makes a new mapping.
+- An entry with no `header` composes as before.
+- `lds shape validate` refuses a header whose last line is not a table
+  delimiter row with the cell count of its first line. It refuses a
+  header that is in a code block. It refuses a header when the first line
+  of the first range is not a table row with a pipe outside code spans.
+  It also refuses a first line that is a header row with a delimiter row
+  after it (`shape.header-invalid`). A table row needs no leading pipe.
+
+`lds check` reports a run of pipe rows that no table header precedes
+(`content.split-table`, advisory).
+
 ### Confidence is a manifest field only
 
 There are no confidence folders.
@@ -244,6 +275,23 @@ the former IDs of its page in `aliases`.
   reference layer (`shape.aliases-skipped`). It also refuses a former ID
   that two entries give (`shape.alias-duplicate`), and an entry whose
   `to` is the former-ID page.
+- `lds shape validate` also warns when only some entries of a source
+  have aliases (`shape.alias-partial`). The finding has the severity
+  `advisory`, as in `lds check`. It never fails the run.
+- The ID pattern of a text starts with the trim of the Markdown markup
+  at its start: `#`, `|`, `-`, `*`, `>`, `[`, `_`, a backtick, `(`, spaces
+  and tabs. Then the
+  pattern is the match of `(?i)^([a-z]*)[ -]?([0-9]+([.-][0-9]+)*)`.
+  The pattern is the letters, in lower case, then the number. Each run of
+  digits in the number becomes `#`.
+- The space or hyphen between the letters and the number is not in the
+  pattern. The alias `D12` and the line `## D-13: Use Go` both give
+  `d#`. `ADR-0003` and `ADR 0003` both give `adr#`. A text with no match
+  has no pattern.
+- The finding looks at each fresh source. For each entry with no alias, it
+  reads the first non-blank line of the entry's first range in the source.
+  It names the entry when that line has the pattern of an alias in the
+  same source. The finding sits at the source in the manifest.
 - An alias is one line of text. It has no `|` and no backtick, so that it
   fits a table cell. The page writes each alias in a code span, so that
   Markdown does not read it as a link or as emphasis.
@@ -268,6 +316,7 @@ entries:
   - id: use-sqlite
     from:                       # ordered; one item is the normal case
       - {file: notes/decisions.md, lines: 12-48}
+    header: {file: notes/decisions.md, lines: 10-11}   # optional: a table header, see "A table header repeats for a split table"
     to: engineering/decisions/0001-use-sqlite.md
     title: Use SQLite for local storage   # optional; with none, a first heading becomes the H1
     confidence: high            # review aid only
@@ -287,13 +336,20 @@ excluded:
   several `from` items.
 - Hash freshness: a changed source needs a new `scan`.
 
-A blank source line needs no range. `lds shape validate` also checks
-these things:
+A blank source line needs no range. An entry can also have a `header`
+(see "A table header repeats for a split table"). The header repeats
+lines that another range owns, so it is no overlap and it needs no
+coverage. `lds shape validate` also checks these things:
 
 - a unique `id` for each entry
 - the target path of each page
 - the file name and the number of each ADR target
 - the headings that a `title` shifts
+- the `header` range: its file must be a source
+  (`shape.source-unknown`), and it must end inside that file
+  (`shape.range-invalid`)
+- the form of the header and the start of the first range
+  (`shape.header-invalid`)
 
 A target can be in the `other/` folder of a track
 ([ADR-0007](../decisions/0007-fallback-other-folders-in-both-tracks.md)).

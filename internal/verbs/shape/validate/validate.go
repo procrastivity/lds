@@ -54,9 +54,22 @@ lds shape validate checks that:
     shape.alias-duplicate);
   - with a title, the ranges hold no Setext heading, and the headings
     stay at H6 or above after the shift (shape.setext-heading,
-    shape.heading-depth).
+    shape.heading-depth);
+  - each header is a table header row and a delimiter row with the same
+    number of cells, outside code, and the first range of its entry
+    starts with a table row that has a pipe, and is not the header row of
+    a table with its own delimiter row (shape.header-invalid).
 
-Each finding prints as one line: path:line: error: code: message. A
+It also gives an advisory finding when some entries of a source have
+aliases and other entries of it have none (shape.alias-partial). It
+looks at the first non-blank line of the first range, in that source, of each
+entry without an alias. When that line starts with the ID pattern of an alias
+in the source, the finding names the entry. The ID pattern is a leading
+ID such as D12 or ADR-0003, in lower case, without a space or hyphen
+between the letters and the number. Each run of digits becomes #, so D12,
+D-7 and D 7 all give d#. An advisory finding never fails the run.
+
+Each finding prints as one line: path:line: severity: code: message. A
 whole-file finding omits the line number. The path is the shape
 manifest, at the line of the source, entry or
 exclusion; for a gap, it is the source file, at the first line of the
@@ -68,10 +81,10 @@ finding, or a source is not current). For a changed page, the baseline
 shows whether extract created or verified the original page. Without a
 matching baseline, lds shape close refuses to delete any source.
 
-A finding makes the run exit 1 with shape.findings-present. With --json,
-stdout is one JSON value: the root, the manifest, the findings, the
-sources (path, lines, placed, excluded, blank, status: fresh, stale or
-missing) and the targets (id, to, state, lines, baseline: created,
+An error finding makes the run exit 1 with shape.findings-present. With
+--json, stdout is one JSON value: the root, the manifest, the findings
+(severity: error or advisory), the sources (path, lines, placed,
+excluded, blank, status: fresh, stale or missing) and the targets (id, to, state, lines, baseline: created,
 verified or an empty string when no record matches).`
 }
 

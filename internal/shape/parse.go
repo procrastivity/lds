@@ -223,7 +223,7 @@ func (p parser) sources(v *yaml.Node, out map[string]Source) error {
 
 func (p parser) entry(v *yaml.Node, where string) (Entry, error) {
 	e := Entry{Line: v.Line}
-	known := []string{"id", "from", "to", "title", "confidence", "reason", "aliases"}
+	known := []string{"id", "from", "to", "title", "confidence", "reason", "aliases", "header"}
 	err := p.fields(v, where, known, func(key string, f *yaml.Node) error {
 		var err error
 		switch key {
@@ -231,6 +231,10 @@ func (p parser) entry(v *yaml.Node, where string) (Entry, error) {
 			e.ID, err = p.id(f, where+".id")
 		case "from":
 			err = p.from(f, where+".from", &e)
+		case "header":
+			var s Span
+			s, err = p.span(f, where+".header")
+			e.Header = &s
 		case "to":
 			e.To, err = p.str(f, where+".to")
 		case "title":
@@ -255,24 +259,29 @@ func (p parser) from(v *yaml.Node, where string, e *Entry) error {
 		return p.fail(v, "%s must be a list of at least one {file, lines}", where)
 	}
 	for i, n := range v.Content {
-		at := fmt.Sprintf("%s[%d]", where, i)
-		s := Span{Line: n.Line}
-		err := p.fields(n, at, []string{"file", "lines"}, func(key string, f *yaml.Node) error {
-			var err error
-			switch key {
-			case "file":
-				s.File, err = p.path(f, at+".file")
-			case "lines":
-				s.Lines, err = p.lines(f, at+".lines")
-			}
-			return err
-		}, "file", "lines")
+		s, err := p.span(n, fmt.Sprintf("%s[%d]", where, i))
 		if err != nil {
 			return err
 		}
 		e.From = append(e.From, s)
 	}
 	return nil
+}
+
+// span reads one {file, lines} mapping.
+func (p parser) span(n *yaml.Node, at string) (Span, error) {
+	s := Span{Line: n.Line}
+	err := p.fields(n, at, []string{"file", "lines"}, func(key string, f *yaml.Node) error {
+		var err error
+		switch key {
+		case "file":
+			s.File, err = p.path(f, at+".file")
+		case "lines":
+			s.Lines, err = p.lines(f, at+".lines")
+		}
+		return err
+	}, "file", "lines")
+	return s, err
 }
 
 func (p parser) exclusion(v *yaml.Node, where string) (Exclusion, error) {

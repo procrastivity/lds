@@ -109,6 +109,105 @@ func (p *Page) Tables() []Table {
 	return out
 }
 
+// OrphanRows returns the 1-based first line of each run of pipe rows that
+// is not part of a table. A pipe row starts with "|", after any
+// indentation and blockquote markers. A run is orphaned when no table
+// header and delimiter row come before it, as when a range cut the rows
+// from their header. A reader shows such rows as text. A header row and a
+// delimiter row with different cell counts are not a table, so a run that
+// starts with them is reported at the header row. Code and HTML comments
+// are never examined.
+func (p *Page) OrphanRows() []int {
+	inTable := make([]bool, len(p.Lines))
+	for _, t := range p.Tables() {
+		for l := t.Start; l <= t.Start+1+t.Rows && l <= len(p.Lines); l++ {
+			inTable[l-1] = true
+		}
+	}
+	comment := p.htmlComments()
+	pipeRow := func(i int) bool {
+		return !p.Code[i] && !comment[i] && strings.HasPrefix(strings.TrimSpace(StripQuote(p.Prose[i])), "|")
+	}
+	var out []int
+	for i := 0; i < len(p.Lines); i++ {
+		if inTable[i] || !pipeRow(i) {
+			continue
+		}
+		out = append(out, i+1)
+		for i+1 < len(p.Lines) && !inTable[i+1] && pipeRow(i+1) {
+			i++
+		}
+	}
+	return out
+}
+
+// htmlComments marks each line that is inside an HTML comment, including
+// the lines that open and close it. Code lines are not examined. A comment
+// runs over more than one line only when "<!--" starts the line, after
+// indentation and blockquote markers, as in a CommonMark HTML block. An
+// unclosed "<!--" in the middle of a line is prose. A comment that closes
+// on its line is skipped wherever it is. "<!-->" and "<!--->" are closed.
+func (p *Page) htmlComments() []bool {
+	out := make([]bool, len(p.Lines))
+	open := false
+	for i, line := range p.Prose {
+		if p.Code[i] {
+			continue
+		}
+		rest := line
+		blockStart := !open && strings.HasPrefix(strings.TrimLeft(StripQuote(line), " \t"), "<!--")
+		if open {
+			j := strings.Index(rest, "-->")
+			out[i] = true
+			if j < 0 {
+				continue
+			}
+			open, rest = false, rest[j+3:]
+		}
+		for first := true; ; first = false {
+			j := strings.Index(rest, "<!--")
+			if j < 0 {
+				break
+			}
+			after := rest[j+4:]
+			if n := commentEnd(after); n >= 0 {
+				out[i], rest = true, after[n:]
+				continue
+			}
+			if first && blockStart {
+				open, out[i] = true, true
+			}
+			break
+		}
+	}
+	return out
+}
+
+// commentEnd returns the offset in s, which follows "<!--", just after the
+// end of the comment, or -1 when the comment is not closed in s.
+func commentEnd(s string) int {
+	switch {
+	case strings.HasPrefix(s, ">"):
+		return 1
+	case strings.HasPrefix(s, "->"):
+		return 2
+	}
+	if j := strings.Index(s, "-->"); j >= 0 {
+		return j + 3
+	}
+	return -1
+}
+
+// IsDelimiterRow reports whether line is a table delimiter row, such as
+// "| --- | :-: |".
+func IsDelimiterRow(line string) bool {
+	line = StripQuote(line)
+	return strings.Contains(line, "|") && delimiterRow.MatchString(line)
+}
+
+// CellCount is the number of cells of a table row.
+func CellCount(row string) int { return cellCount(StripQuote(row)) }
+
 // cellCount counts the cells of a table row: the unescaped pipes between
 // cells, after any leading and trailing pipe.
 func cellCount(row string) int {

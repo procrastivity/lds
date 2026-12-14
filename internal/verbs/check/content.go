@@ -15,6 +15,7 @@ const (
 	codeContentPlaceholder   = "content.placeholder"
 	codeContentGuidance      = "content.guidance"
 	codeContentTODO          = "content.todo"
+	codeContentSplitTable    = "content.split-table"
 	codeSizeCodeBlock        = "size.code-block"
 	codeSizeTable            = "size.table"
 	codeSizeList             = "size.list"
@@ -54,6 +55,7 @@ func checkContent(r *Report, ps *pageSet, cfg *project.Config) error {
 			continue // history: no layer or template rule applies
 		}
 		checkMarkers(r, rel, p.parsed)
+		checkSplitTables(r, rel, p.parsed)
 		if !inAppendix(rel) {
 			checkSizes(r, rel, p.parsed, cfg.Thresholds)
 		}
@@ -78,6 +80,19 @@ func checkMarkers(r *Report, rel string, p *markdown.Page) {
 		if !p.Code[i] {
 			checkLine(r, rel, i+1, line, guidancePattern, "<!-- lds: … -->")
 		}
+	}
+}
+
+// checkSplitTables reports each run of pipe rows that has no table header
+// before it. A range that starts inside a table makes such rows. A reader
+// shows them as text. The finding is advisory because the pattern is a
+// sign, and the rows could be on purpose.
+func checkSplitTables(r *Report, rel string, p *markdown.Page) {
+	for _, line := range p.OrphanRows() {
+		r.Add(Finding{
+			Code: codeContentSplitTable, Severity: Advisory, Path: rel, Line: line,
+			Message: "pipe rows have no table header and delimiter row before them, so a reader shows them as text. Repeat the header and delimiter rows before them",
+		})
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/procrastivity/lds/internal/ldserr"
+	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/scaffold"
@@ -68,13 +69,21 @@ const (
 	// CodeSetextHeading is a titled entry with a Setext heading in its
 	// ranges.
 	CodeSetextHeading = "shape.setext-heading"
+	// CodeHeaderInvalid is an entry whose header is not a table header and
+	// delimiter row, or whose first range does not start with a table row.
+	CodeHeaderInvalid = "shape.header-invalid"
 	// CodeHeadingDepth is a titled entry whose headings would pass H6.
 	CodeHeadingDepth = "shape.heading-depth"
 )
 
-// SeverityError is the severity of every finding. An error finding fails
-// the run.
-const SeverityError = "error"
+// Severities of a finding. The values are the ones of lds check.
+const (
+	// SeverityError is the severity of a finding that fails the run.
+	SeverityError = "error"
+	// SeverityAdvisory is the severity of a finding that never fails the
+	// run.
+	SeverityAdvisory = "advisory"
+)
 
 // Status values of a source.
 const (
@@ -229,7 +238,7 @@ func Analyze(proj *project.Project, root *safefs.Root, m *shape.Manifest) (*Repo
 			Targets:       []Target{},
 		},
 	}
-	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.targets, a.titles, a.states, a.formerIDs}
+	steps := []func() error{a.sources, a.ranges, a.coverage, a.entries, a.aliases, a.partialAliases, a.targets, a.titles, a.headers, a.states, a.formerIDs}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return nil, err
@@ -269,8 +278,12 @@ func (a *analysis) add(code string, line int, format string, args ...any) {
 }
 
 func (a *analysis) addAt(file, code string, line int, format string, args ...any) {
+	a.addSeverity(SeverityError, file, code, line, format, args...)
+}
+
+func (a *analysis) addSeverity(severity, file, code string, line int, format string, args ...any) {
 	a.report.Findings = append(a.report.Findings, Finding{
-		Code: code, Severity: SeverityError, Path: file, Line: line, Message: fmt.Sprintf(format, args...),
+		Code: code, Severity: severity, Path: file, Line: line, Message: fmt.Sprintf(format, args...),
 	})
 }
 
@@ -363,6 +376,23 @@ func (a *analysis) ranges() error {
 			a.add(CodeRangeInvalid, r.line, "%s: the range ends past line %d, the last line of %s; end it at line %d or before", a.label(r), src.Lines, r.file, src.Lines)
 		}
 		byFile[r.file] = append(byFile[r.file], r)
+	}
+	// A header repeats lines that an entry owns, so it is no overlap and
+	// no coverage. Only its source and its bounds are checked.
+	for i, e := range a.m.Entries {
+		h := e.Header
+		if h == nil {
+			continue
+		}
+		src, known := a.m.Sources[h.File]
+		switch {
+		case !known:
+			a.bad[i] = true
+			a.add(CodeSourceUnknown, h.Line, "entry %s (header lines %s): %s is not a source in sources; fix the file path, or run lds shape scan %s", e.ID, h.Lines, h.File, h.File)
+		case h.Lines.End > src.Lines:
+			a.bad[i] = true
+			a.add(CodeRangeInvalid, h.Line, "entry %s (header lines %s): the range ends past line %d, the last line of %s; end it at line %d or before", e.ID, h.Lines, src.Lines, h.File, src.Lines)
+		}
 	}
 	for _, file := range slices.Sorted(maps.Keys(byFile)) {
 		rs := byFile[file]
@@ -675,9 +705,55 @@ func (a *analysis) titles() error {
 	return nil
 }
 
-// ready reports whether every range of e is in a fresh source and ends
+// headers reports each header that would break its page. The header must
+// end with a delimiter row that has the cell count of its first line, and
+// the first range of the entry must start with a pipe row that is not the
+// header row of a table with its own delimiter row. No header line may be
+// code.
+func (a *analysis) headers() error {
+	for i, e := range a.m.Entries {
+		h := e.Header
+		if h == nil || !a.ready(e) {
+			continue
+		}
+		ht := a.texts[h.File]
+		first := e.From[0]
+		ft := a.texts[first.File]
+		head := string(ht.Lines[h.Lines.Start-1])
+		delim := string(ht.Lines[h.Lines.End-1])
+		row := strings.TrimSpace(markdown.StripQuote(string(ft.Lines[first.Lines.Start-1])))
+		var next string
+		if first.Lines.Start < len(ft.Lines) {
+			next = string(ft.Lines[first.Lines.Start])
+		}
+		var why string
+		switch {
+		case slices.Contains(ht.Page.Code[h.Lines.Start-1:h.Lines.End], true):
+			why = fmt.Sprintf("header lines %s are in a code block, so they are not a table header; name the lines of the table", h.Lines)
+		case h.Lines.Len() < 2 || !strings.Contains(head, "|") || !markdown.IsDelimiterRow(delim) || markdown.CellCount(head) != markdown.CellCount(delim):
+			why = fmt.Sprintf("header lines %s are not a table header row and a delimiter row with the same number of cells; name the header row first and the delimiter row last", h.Lines)
+		case !strings.Contains(markdown.WithoutCodeSpans(row), "|") || strings.HasPrefix(row, "#") || ft.Page.Code[first.Lines.Start-1]:
+			why = fmt.Sprintf("the first range starts at line %d of %s, which is not a table row; a header goes before the first range only, so start that range at the first row of the split table", first.Lines.Start, first.File)
+		case markdown.IsDelimiterRow(next):
+			why = fmt.Sprintf("the first range starts at line %d of %s, which is the header row of a table that has its own header; a header goes before the rows of a split table, so remove it", first.Lines.Start, first.File)
+		}
+		if why != "" {
+			a.bad[i] = true
+			a.add(CodeHeaderInvalid, h.Line, "entry %s: %s", e.ID, why)
+		}
+	}
+	return nil
+}
+
+// ready reports whether the header and every range of e is in a fresh source and ends
 // in it.
 func (a *analysis) ready(e shape.Entry) bool {
+	if h := e.Header; h != nil {
+		t := a.texts[h.File]
+		if t == nil || h.Lines.End > len(t.Lines) {
+			return false
+		}
+	}
 	for _, s := range e.From {
 		t := a.texts[s.File]
 		if t == nil || s.Lines.End > len(t.Lines) {

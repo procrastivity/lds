@@ -35,7 +35,8 @@ func NewText(data []byte) *Text {
 
 // Compose returns the page that lds shape extract writes for e: the from
 // ranges in order, with one blank line between two ranges and a "\n" at
-// the end of a range that has none. With a title, the page starts with
+// the end of a range that has none. With a header, no heading is promoted, and its lines come before the
+// first range, with no blank line between. With a title, the page starts with
 // "# <title>" and a blank line, and every ATX heading in the ranges moves
 // by the same number of levels, so that the shallowest is H2. The bytes
 // are otherwise as in the sources (but see ComposeHealed): "\r" stays, and so do indentation,
@@ -60,6 +61,16 @@ func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, er
 		_, heal = wholeFile(e, texts)
 	}
 	want := len(e.From) - 1
+	if h := e.Header; h != nil {
+		t := texts[h.File]
+		if t == nil {
+			return nil, fmt.Errorf("compose %s: the source %s was not read", e.ID, h.File)
+		}
+		if h.Lines.End > len(t.Lines) {
+			return nil, fmt.Errorf("compose %s: header lines %s are past the end of %s (%d lines)", e.ID, h.Lines, h.File, len(t.Lines))
+		}
+		want += h.Lines.Len()
+	}
 	for _, s := range e.From {
 		t := texts[s.File]
 		if t == nil {
@@ -80,10 +91,22 @@ func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, er
 			delta = 2 - lo
 		}
 		out.WriteString("# " + e.Title + "\n\n")
-	} else if !heal {
-		// With no title, a first heading that is alone at the shallowest
+	} else if !heal && e.Header == nil {
+		// With no title and no header, a first heading that is alone at the shallowest
 		// level becomes the H1 of the page. No line is added.
 		delta = promoteDelta(e, texts)
+	}
+	if h := e.Header; h != nil {
+		// The header lines come as they are: no shift, no healing.
+		t := texts[h.File]
+		var line []byte
+		for n := h.Lines.Start; n <= h.Lines.End; n++ {
+			line = t.Lines[n-1]
+			out.Write(line)
+		}
+		if !bytes.HasSuffix(line, []byte{'\n'}) {
+			out.WriteByte('\n')
+		}
 	}
 	for i, s := range e.From {
 		if i > 0 {
@@ -121,7 +144,7 @@ func ComposeHealed(e shape.Entry, texts map[string]*Text, h *Healer) ([]byte, er
 // checkParity fails with CodeParity when data does not have want lines.
 func checkParity(id string, data []byte, want int) error {
 	if got := shape.CountLines(data); got != want {
-		return ldserr.New(CodeParity, fmt.Sprintf("entry %s: the page has %d lines, and the ranges, separators and title give %d; this is a bug in lds", id, got, want))
+		return ldserr.New(CodeParity, fmt.Sprintf("entry %s: the page has %d lines, and the ranges, header, separators and title give %d; this is a bug in lds", id, got, want))
 	}
 	return nil
 }

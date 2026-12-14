@@ -2,7 +2,7 @@
 // commit and the reshape commit, it deletes the sources of the shape
 // manifest and the shape workspace, .lds/shape/ (brief, decision 5;
 // shape plan, item F). It runs the analysis of lds shape validate first,
-// and deletes nothing when that has a finding or a page is not written.
+// and deletes nothing when that has an error finding or a page is not written.
 // The package is closeverb because close is a Go builtin.
 package closeverb
 
@@ -38,7 +38,7 @@ that holds .lds/. Use --project-root to name the root.
 
 lds shape close first checks the manifest as lds shape validate does. It
 refuses (refusal.shape-open) and deletes nothing when:
-  - the manifest has a finding. It prints the output of lds shape
+  - the manifest has an error finding. It prints the output of lds shape
     validate first. A source that changed after lds shape scan is a
     finding (shape.source-stale): its changes are in no page, and a
     deleted source would lose them;

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -31,6 +32,10 @@ const (
 	// CodeAliasDuplicate is a former ID that two entries, or one entry
 	// twice, give.
 	CodeAliasDuplicate = "shape.alias-duplicate"
+	// CodeAliasPartial is an advisory finding: some entries of a source
+	// have aliases, and other entries of it, whose heading has the same ID
+	// pattern, have none.
+	CodeAliasPartial = "shape.alias-partial"
 )
 
 // States of the former-ID page, compared with the disk.
@@ -250,4 +255,82 @@ func (a *analysis) aliases() error {
 		}
 	}
 	return nil
+}
+
+// idPattern returns the ID pattern of text, or "" when it has none. It
+// trims the Markdown markup at the start: "#", "|", "-", "*", ">", "[",
+// "_", a backtick, "(", spaces and tabs. Then it takes a leading ID: optional letters, one optional
+// space or hyphen, a number, and more numbers after "." or "-". The
+// pattern is the letters, in lower case, and the number with each run of
+// digits as "#". The alias D12 and the line "## D-13: Use Go" both give
+// "d#".
+func idPattern(text string) string {
+	m := idStart.FindStringSubmatch(strings.TrimLeft(text, "#|-*>[_`( \t"))
+	if m == nil {
+		return ""
+	}
+	return strings.ToLower(m[1]) + digitRun.ReplaceAllString(m[2], "#")
+}
+
+var (
+	digitRun = regexp.MustCompile(`[0-9]+`)
+	idStart  = regexp.MustCompile(`(?i)^([a-z]*)[ -]?([0-9]+(?:[.-][0-9]+)*)`)
+)
+
+// partialAliases warns, for each fresh source, about the entries that
+// have no alias when other entries of the source have aliases, and the
+// first non-blank line of the entry's first range in the source has the ID
+// pattern of one of those aliases. The finding is advisory.
+func (a *analysis) partialAliases() error {
+	for _, src := range slices.Sorted(maps.Keys(a.m.Sources)) {
+		text := a.texts[src]
+		if text == nil {
+			continue
+		}
+		patterns := map[string]bool{}
+		var bare []shape.Entry
+		for _, e := range a.m.Entries {
+			if !slices.ContainsFunc(e.From, func(s shape.Span) bool { return s.File == src }) {
+				continue
+			}
+			if len(e.Aliases) == 0 {
+				bare = append(bare, e)
+				continue
+			}
+			for _, alias := range e.Aliases {
+				if p := idPattern(alias); p != "" {
+					patterns[p] = true
+				}
+			}
+		}
+		var missing []string
+		for _, e := range bare {
+			if p := firstLinePattern(e, src, text); p != "" && patterns[p] {
+				missing = append(missing, e.ID)
+			}
+		}
+		if len(missing) > 0 {
+			a.addSeverity(SeverityAdvisory, shape.File, CodeAliasPartial, a.m.Sources[src].Line,
+				"source %s: %d entries have no alias, but other entries with the same ID pattern have one: %s. Give each entry that code or commits cite by this ID its former ID in aliases.",
+				src, len(missing), strings.Join(missing, ", "))
+		}
+	}
+	return nil
+}
+
+// firstLinePattern returns the ID pattern of the first non-blank line in the
+// first range of e that is in src, or "".
+func firstLinePattern(e shape.Entry, src string, text *Text) string {
+	for _, s := range e.From {
+		if s.File != src {
+			continue
+		}
+		for n := s.Lines.Start; n <= s.Lines.End && n <= len(text.Lines); n++ {
+			if line := strings.TrimSpace(string(text.Lines[n-1])); line != "" {
+				return idPattern(line)
+			}
+		}
+		return ""
+	}
+	return ""
 }

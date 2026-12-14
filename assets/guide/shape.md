@@ -38,8 +38,9 @@ Then add pages with `lds asset guide/create.md` instead.
      README or a conventions page before you exclude the intro.
    - Keep the case of a file name when you move a page that code cites
      by name, or fix those citations.
-3. Run `lds shape validate`. Fix each finding, and run it again until
-   it reports none.
+3. Run `lds shape validate`. Fix each error finding, and run it again
+   until none remain. Check each advisory finding: one can be a false
+   match. Give an alias only when code or commits cite the ID.
 4. Stop. The user reviews the manifest in the git diff and commits it.
    The commit is the approval. Do not extract before the user commits
    the manifest.
@@ -96,6 +97,10 @@ An entry has these fields:
   `title`, because the page would repeat the heading.
 - `confidence`: `high`, `medium` or `low`.
 - `reason`: why the range goes to this layer.
+- `header`: optional. One `{file, lines}` item, as in `from`. The header
+  row and the separator row of a table go before the first range in the
+  page. That range must start with the first row of the split table. The
+  lines stay in the entry that owns them, so the header is no overlap.
 - `aliases`: optional. The former IDs of the page, such as `D12`, when
   the source gave its decisions or rules IDs and code or commits cite
   them. Give every entry that has a former ID its alias, whatever its
@@ -106,6 +111,9 @@ An entry has these fields:
 
 Follow these rules:
 
+- `lds shape validate` warns (`shape.alias-partial`) when some entries of
+  a source have aliases and other entries with the same ID pattern have
+  none. Give the missing aliases.
 - When a `reason` or a `title` holds a comma or a colon, quote it. In a
   flow mapping `{…}`, a comma ends the value.
 - Every non-blank source line must be in exactly one range. A blank
@@ -125,12 +133,16 @@ Follow these rules:
 - `other/` is a last choice (ADR-0007). Read the whole file first. When
   it holds a lasting fact, give that fact its layer, and send only the
   session-only lines to `other/`. Move a file whole only when it has no
-  lasting fact, such as a verification record. Never move whole a file
+  lasting fact, such as a handoff note. Never move whole a file
   that code cites by name, by a rule number or by an ID, or that holds a
   decision table. A journal with no lasting fact can go whole.
 - A range must not cut a table from its header. Keep one table in one
-  entry. When the rows go to different pages, give each page a header
-  and separator line of its own, in the reshape commit.
+  entry. When the rows go to different entries, give each later entry a
+  `header` that names the header row and the separator row. Then
+  `lds shape extract` repeats them. `lds shape validate` refuses a
+  header that is not a header row and a delimiter row with the same
+  number of cells (`shape.header-invalid`). `lds check` reports pipe
+  rows that have no table header before them (`content.split-table`).
 - A numbered decision table: give each row the ADR test. A row that
   passes becomes an ADR. A row that fails goes to the page of its
   subject, not to a leftover log. When code cites the row IDs, use
