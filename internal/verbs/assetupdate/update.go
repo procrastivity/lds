@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -19,6 +20,7 @@ import (
 	"github.com/procrastivity/lds/internal/ldserr"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
+	"github.com/procrastivity/lds/internal/scaffold"
 	"github.com/procrastivity/lds/internal/surface"
 	"github.com/procrastivity/lds/internal/templates"
 	"github.com/procrastivity/lds/internal/textdiff"
@@ -42,7 +44,8 @@ Preflight checks every target before any writes. Edited exports show a diff
 and refuse without --force. Force never bypasses missing or corrupt bases.
 --dry-run uses the same checks without writing anything. Before application,
 save exact raw base, ours, theirs and entries in scope-local recovery bundles.
-No merge, restore or cleanup is performed. A failed application can be partial;
+In project scope, bundles are local: first add the line "updates/" to
+.lds/.gitignore, or create that file, and keep its other lines. No merge, restore or cleanup is performed. A failed application can be partial;
 inspect the reported file and entry states before retrying.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.MinimumNArgs(1)(cmd, args); err != nil {
@@ -110,15 +113,21 @@ type Target struct {
 
 // Result describes one scope's update batch.
 type Result struct {
-	SchemaVersion int      `json:"schemaVersion"`
-	Scope         string   `json:"scope"`
-	Root          string   `json:"root"`
-	DryRun        bool     `json:"dryRun"`
-	Targets       []Target `json:"targets"`
+	SchemaVersion int    `json:"schemaVersion"`
+	Scope         string `json:"scope"`
+	Root          string `json:"root"`
+	DryRun        bool   `json:"dryRun"`
+	// Ignore is "created" or "updated" when a project-scope run wrote
+	// .lds/.gitignore before it saved a recovery bundle.
+	Ignore  string   `json:"ignore,omitempty"`
+	Targets []Target `json:"targets"`
 }
 
 func (r *Result) text() string {
 	var b strings.Builder
+	if r.Ignore != "" {
+		fmt.Fprintf(&b, "%s %s\n", r.Ignore, project.IgnoreFile)
+	}
 	for _, t := range r.Targets {
 		fmt.Fprintf(&b, "%s (%s): %s\nbefore: %s %s\nafter: %s %s\n", t.Asset, t.Path, t.Status,
 			t.Before.Source, t.Before.Template, t.After.Source, t.After.Template)
@@ -212,6 +221,14 @@ func Run(cwd, override string, names []string, opts Options) (*Result, error) {
 	if code != "" {
 		return nil, ldserr.New(code, "batch refused; nothing changed\n"+r.text())
 	}
+	// A project-scope run that saves a bundle keeps .lds/updates/ out of
+	// git first. The user scope is not in a project.
+	var ignore scaffold.IgnorePlan
+	if opts.Scope == "project" && slices.ContainsFunc(r.Targets, func(t Target) bool { return t.Status != "current" }) {
+		if ignore, err = scaffold.PlanIgnore(s.root, "asset update"); err != nil {
+			return nil, err
+		}
+	}
 	if opts.DryRun {
 		return r, nil
 	}
@@ -222,6 +239,12 @@ func Run(cwd, override string, names []string, opts Options) (*Result, error) {
 		if err := s.checkFile(c); err != nil {
 			return nil, ldserr.New("refusal.update-conflict", err.Error())
 		}
+	}
+	if err := ignore.Apply(s.root, "asset update"); err != nil {
+		return nil, ldserr.New("internal.update-recovery", "no exports or entries changed; "+err.Error()+"\n"+r.text())
+	}
+	if ignore.Status != scaffold.StatusCurrent {
+		r.Ignore = ignore.Status
 	}
 	if err := s.retain(r, changes); err != nil {
 		return nil, ldserr.New("internal.update-recovery", "no exports or entries changed; "+err.Error()+"\n"+r.text())

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -51,7 +52,8 @@ All targets must pass preflight before any writes. Modified pages show a
 diff and refuse without --force. Force replaces edits, without merging.
 Missing or corrupt bases refuse even with --force. Before replacement,
 save base, ours, theirs and manifest entries under .lds/updates/<id>/.
-No clean Git worktree is required. Recovery bundles are never collected.
+Bundles are local: first add the line "updates/" to .lds/.gitignore, or
+create that file, and keep its other lines. No clean Git worktree is required. Recovery bundles are never collected.
 
 --dry-run shows proposed diffs and outcomes without writing anything.
 It can be combined with --force. No command prompts for confirmation.
@@ -126,12 +128,18 @@ type Result struct {
 	Root          string `json:"root"`
 	DryRun        bool   `json:"dryRun"`
 	Manifest      string `json:"manifest"`
-	Pages         []Page `json:"pages"`
+	// Ignore is "created" or "updated" when the run wrote
+	// .lds/.gitignore before it saved a recovery bundle.
+	Ignore string `json:"ignore,omitempty"`
+	Pages  []Page `json:"pages"`
 }
 
 func (r *Result) text() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "manifest: %s\n", r.Manifest)
+	if r.Ignore != "" {
+		fmt.Fprintf(&b, "%s %s\n", r.Ignore, project.IgnoreFile)
+	}
 	for _, p := range r.Pages {
 		fmt.Fprintf(&b, "%s: %s", p.Path, p.Status)
 		if p.Reason != "" {
@@ -246,6 +254,13 @@ func Run(cwd, override string, names []string, opts Options) (*Result, error) {
 	if refused {
 		return nil, ldserr.New("refusal.template-update", "batch refused; nothing changed\n"+r.text())
 	}
+	// A run that saves a bundle keeps .lds/updates/ out of git first.
+	var ignore scaffold.IgnorePlan
+	if slices.ContainsFunc(r.Pages, func(p Page) bool { return p.Status != "current" }) {
+		if ignore, err = scaffold.PlanIgnore(root, "template update"); err != nil {
+			return nil, err
+		}
+	}
 	if opts.DryRun {
 		return r, nil
 	}
@@ -256,6 +271,12 @@ func Run(cwd, override string, names []string, opts Options) (*Result, error) {
 		if err := unchanged(root, r.Pages[i].Path, c.ours); err != nil {
 			return nil, ldserr.New("refusal.update-conflict", err.Error())
 		}
+	}
+	if err := ignore.Apply(root, "template update"); err != nil {
+		return nil, ldserr.New("internal.update-recovery", "no pages or manifest entries changed; "+err.Error()+"\n"+r.text())
+	}
+	if ignore.Status != scaffold.StatusCurrent {
+		r.Ignore = ignore.Status
 	}
 	if err := retain(root, r, changes); err != nil {
 		return nil, ldserr.New("internal.update-recovery", "no pages or manifest entries changed; "+err.Error()+"\n"+r.text())
