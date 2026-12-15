@@ -378,26 +378,6 @@ links to it. Say that install detail stays in the README or goes to a user
 page, and that implementation takes only contributor build and release
 steps.
 
-## Fix the project-local assets section of the root README
-
-The section "Optional project-local runtime assets" in `README.md` is
-toolsmith chassis text. Parts of it are not true for lds:
-
-- It names a placeholder command that must call `asset.ResolveIn`.
-- It says that only a runtime reader that opts in uses the project root.
-- It writes the path as `<root>/.<tool>/assets/<name>`, not `.lds/assets/`.
-
-`lds --help` says that `--project-root` names the folder that `check`
-reads, `init` sets up and `new` writes into, and whose `.lds/assets/`
-overrides shipped assets. `asset.ResolveIn` has real callers in
-`internal/verbs/asset` and `internal/verbs/assetupdate`.
-
-Rewrite the section from the code. C5.5 requires no README text. C7.5
-asks only that the README says what the tool is, the install steps and
-where the design of record is. Its check tests only that the file exists.
-[ADR-0003](../decisions/0003-walk-up-project-root.md) records that lds
-already deviates from C5.5 for the walk-up of the project root.
-
 ## Add an implementation plan template and a rule on template sections
 
 `lds new implementation` has only the template `implementation-tech-stack`.
@@ -463,3 +443,22 @@ The toolsmith playbook `playbook/release-and-hygiene.md` lists the first
 guard in its backport audit list. Port both guards and their tests from
 the skeleton's `scripts/release_test.go`. Then change the "no tags" case
 in `scripts/release_version_test.go`, because it expects `v0.0.1`.
+
+## Use the new Nix forms in the release scripts
+
+The README and the user pages now use `nix profile add` and the GitHub
+path form, such as `github:procrastivity/lds/unstable`. Nix 2.35 calls
+`nix profile install` a deprecated alias of `add`. The release scripts
+still print the old forms:
+
+- `contrib/promote-stable` prints `nix profile install` in the generated
+  README and in its last message.
+- `contrib/publish-unstable` prints
+  `nix profile install 'github:${REPO_PATH}?ref=${BRANCH}'` in the
+  prerelease notes and in the generated README.
+
+Change both to `nix profile add` and the path form
+`github:${REPO_PATH}/${BRANCH}`. On 2026-12-15, no test read this hint
+text. The toolsmith backlog entry 01M9XND7PNFRVBZ2W9TAGTGJZ4 makes the same
+change to the skeleton's `publish-unstable`. Compare with it before the
+port.

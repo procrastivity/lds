@@ -13,6 +13,7 @@ another layer, then remove the page.
 - [Methodology sources](methodology-sources.md)
 - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
 - [Retire the old pieces](old-pieces.md)
+- [Releases](releases.md)
 - [LDS next steps: the shape route — plan](shape-plan.md)
 - [Toolsmith contract v1.10 reconciliation](toolsmith-contract-v1-10.md)
 - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)

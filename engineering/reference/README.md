@@ -8,5 +8,6 @@ that. Engineers and users read these pages to find one fact quickly.
 
 - [Asset export](asset-export.md)
 - [Asset update](asset-update.md)
+- [Project assets](project-assets.md)
 - [Survey](survey.md)
 - [Template update](template-update.md)

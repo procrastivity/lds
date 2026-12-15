@@ -1,3 +1,3 @@
 # Reference
 
-No pages yet.
+- [Project assets](project-assets.md)

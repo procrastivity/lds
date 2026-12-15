@@ -10,10 +10,14 @@ files:
       getting_started: |-
         - [All pages](getting-started/)
         - [Set up a new project](getting-started/set-up-a-new-project.md)
-      guides: No pages yet.
+      guides: |-
+        - [All pages](guides/)
+        - [Advanced install options](guides/install-advanced.md)
       other: ""
-      reference: No pages yet.
-    rendered: sha256:22356043f7721f8f5a9cd7439be4997895d317fb3fda9358556420e5ae9777ab
+      reference: |-
+        - [All pages](reference/)
+        - [Project assets](reference/project-assets.md)
+    rendered: sha256:7e746ce8e06cc226c986853fbef52314ef2a0e6af4e204669b2ab36f67021b9c
   - path: docs/explanation/README.md
     asset: templates/readme-user-type.md
     source: embedded
@@ -43,17 +47,33 @@ files:
     source: embedded
     template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
     vars:
-      index: No pages yet.
+      index: '- [Advanced install options](install-advanced.md)'
       title: Guides
-    rendered: sha256:a489136943efe42a359a9be5f8b430e050de813b544658006b6dcbacc4344438
+    rendered: sha256:d329f37b6c50b756579ae611e499573efe73c240ca1cba66ea03cebeaed5073d
+  - path: docs/guides/install-advanced.md
+    asset: templates/user-guide.md
+    source: embedded
+    template: sha256:b6c8dee8cebab347006a020cb2e69f68dc006f860d6ab058487b2fffcba235ba
+    vars:
+      date: "2026-12-15"
+      title: Advanced install options
+    rendered: sha256:f314d1442bc6236ed6f4f9305a80e26a19d5ea5946aac5757d0608e6eb3a28ff
   - path: docs/reference/README.md
     asset: templates/readme-user-type.md
     source: embedded
     template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
     vars:
-      index: No pages yet.
+      index: '- [Project assets](project-assets.md)'
       title: Reference
-    rendered: sha256:8514f0436ede5e3955587b9efd0635eaf6920551580c630070ac5a4a09039d3f
+    rendered: sha256:832f6c4c016fa2c29f5df3190a4bbadedf97ea5a43177559d3eb858c95a52a84
+  - path: docs/reference/project-assets.md
+    asset: templates/user-reference.md
+    source: embedded
+    template: sha256:6e5463e2725ef9778919ff8bcd62720fd3a192eb21871bbb5b8f3bc43730aa5f
+    vars:
+      date: "2026-12-15"
+      title: Project assets
+    rendered: sha256:b2dbf23f48b50323d330945ddcad5ddbb575b9e3686d1206683c7ef4108de0f6
   - path: engineering/README.md
     asset: templates/readme-engineering.md
     source: embedded
@@ -139,11 +159,20 @@ files:
         - [Methodology sources](methodology-sources.md)
         - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
         - [Retire the old pieces](old-pieces.md)
+        - [Releases](releases.md)
         - [LDS next steps: the shape route — plan](shape-plan.md)
         - [Toolsmith contract v1.10 reconciliation](toolsmith-contract-v1-10.md)
         - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:6ed5ee111357ffc6abce0187f5f181d4b3228c6c2c7383ac424c845360d693a8
+    rendered: sha256:25a78b28dfb0ecd1278f7644d2f8247a4f3011ed30dc6dce0fb157a6aac0e80e
+  - path: engineering/implementation/releases.md
+    asset: templates/implementation-tech-stack.md
+    source: embedded
+    template: sha256:3bd37e9113d6664a19b10ec95dd969e3a7f1e4f11c008483fd5b1e153ee570bd
+    vars:
+      date: "2026-12-15"
+      title: Releases
+    rendered: sha256:e815c2dbd938947f4c0bf0f17b574b082fbfe31db71362078c37a67c935c2a81
   - path: engineering/implementation/toolsmith-contract-v1-10.md
     asset: templates/implementation-tech-stack.md
     source: embedded
@@ -181,9 +210,10 @@ files:
       index: |-
         - [Asset export](asset-export.md)
         - [Asset update](asset-update.md)
+        - [Project assets](project-assets.md)
         - [Survey](survey.md)
         - [Template update](template-update.md)
-    rendered: sha256:8e8cf6d72fde1e6f71167f5f5d78f3c1a6368a1bdd3b0370e34cb70b42c9d251
+    rendered: sha256:07ac1a24087e713845a8a0dd4e4b84ab27c647123b51fcea0873da4a659a7dd4
   - path: engineering/reference/asset-export.md
     asset: templates/reference-cli.md
     source: embedded
@@ -200,6 +230,14 @@ files:
       date: "2026-12-12"
       title: Asset update
     rendered: sha256:33805e94ce1f8f00b08264adf2fbf8c2ec027b15b26a3aa637aae4bc96e145c0
+  - path: engineering/reference/project-assets.md
+    asset: templates/reference-cli.md
+    source: embedded
+    template: sha256:16c5bbd52ad9f7f1ed3db4fa56c90c69bf66489d08aba3fe33d45b2ad471b431
+    vars:
+      date: "2026-12-15"
+      title: Project assets
+    rendered: sha256:4f8a7a85423ab32334da60d96f3680d7aa9a7b5e3b7a524893908eb6e4b0a9bd
   - path: engineering/reference/survey.md
     asset: templates/reference-cli.md
     source: embedded
