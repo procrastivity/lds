@@ -11,6 +11,7 @@ import (
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/scaffold"
+	"github.com/procrastivity/lds/internal/templates"
 )
 
 // verb is init's name in the messages of package scaffold.
@@ -35,8 +36,13 @@ type Result struct {
 	Status string `json:"status"`
 	// Config is StatusCreated or StatusCurrent.
 	Config string `json:"config"`
+	// Ignore is the status of .lds/.gitignore: StatusCreated,
+	// StatusUpdated when the run appended the updates/ line, or
+	// StatusCurrent.
+	Ignore string `json:"ignore"`
 	// Created lists the files the run created, in the order it wrote
-	// them: the config, the READMEs sorted by path, then the manifest.
+	// them: the config, .lds/.gitignore, the READMEs sorted by path, then
+	// the manifest.
 	Created []scaffold.Created `json:"created"`
 	// Kept lists the README paths that existed already, sorted. init
 	// never changes them.
@@ -64,8 +70,9 @@ type Recorded struct {
 // (see FindRoot). It plans every write first: an invalid selection,
 // config or manifest, a config that disagrees with a flag, a template
 // problem, or an unsafe path stops the run before it writes anything.
-// Then it writes the config, each missing README and the manifest, in
-// that order. It records each README that exists with no manifest entry
+// Then it writes the config, .lds/.gitignore, each missing README and
+// the manifest, in that order. It creates .lds/.gitignore, or appends the
+// updates/ line to it, and keeps its other lines (scaffold.PlanIgnore). It records each README that exists with no manifest entry
 // (scaffold.AdoptReadme), and does not change the file.
 //
 // When a write fails partway, Run still records the READMEs it created in
@@ -110,6 +117,13 @@ func Run(rootPath string, opts Options) (*Result, error) {
 		}
 		res.Config = StatusCreated
 	}
+
+	// The ignore file: keep the recovery bundles out of git.
+	ignore, err := scaffold.PlanIgnore(root, verb)
+	if err != nil {
+		return nil, err
+	}
+	res.Ignore = StatusCurrent
 
 	// The manifest: load it when it exists.
 	manifest, manifestPresent, err := scaffold.LoadManifest(root, verb)
@@ -164,6 +178,13 @@ func Run(rootPath string, opts Options) (*Result, error) {
 			return fail(w, res, err)
 		}
 	}
+	if err := ignore.Apply(root, verb); err != nil {
+		return fail(w, res, err)
+	}
+	res.Ignore = ignore.Status
+	if ignore.Status == StatusCreated {
+		w.Created = append(w.Created, scaffold.Created{Path: project.IgnoreFile, SHA256: templates.Hash(ignore.Data)})
+	}
 	for _, p := range todo {
 		if err := w.CreateFile(p); err != nil {
 			return fail(w, res, err)
@@ -185,7 +206,7 @@ func Run(rootPath string, opts Options) (*Result, error) {
 	res.Created, res.Kept, res.Manifest = w.Created, w.Kept, w.ManifestStatus
 	slices.Sort(res.Kept)
 	res.Status = StatusCurrent
-	if len(res.Created) > 0 || res.Manifest != StatusCurrent {
+	if len(res.Created) > 0 || res.Manifest != StatusCurrent || res.Ignore != StatusCurrent {
 		res.Status = StatusCreated
 	}
 	slices.SortFunc(res.Recorded, func(a, b Recorded) int { return strings.Compare(a.Path, b.Path) })
@@ -201,7 +222,7 @@ func fail(w *scaffold.Writer, res *Result, cause error) (*Result, error) {
 	err := w.Fail(cause)
 	res.Created, res.Kept, res.Manifest = w.Created, w.Kept, w.ManifestStatus
 	res.Status = StatusCurrent
-	if len(res.Created) > 0 {
+	if len(res.Created) > 0 || res.Ignore != StatusCurrent {
 		res.Status = StatusCreated
 	}
 	return res, err

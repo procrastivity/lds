@@ -16,6 +16,7 @@ type initPayload struct {
 	Root          string `json:"root"`
 	Status        string `json:"status"`
 	Config        string `json:"config"`
+	Ignore        string `json:"ignore"`
 	Created       []struct {
 		Path   string `json:"path"`
 		SHA256 string `json:"sha256"`
@@ -49,6 +50,7 @@ func initWrite(t *testing.T, root, rel, data string) {
 
 var initFresh = []string{
 	".lds/config.yaml",
+	".lds/.gitignore",
 	"docs/README.md",
 	"docs/explanation/README.md",
 	"docs/getting-started/README.md",
@@ -90,7 +92,9 @@ func TestInit_CreatedThenCurrent(t *testing.T) {
 
 	v := runFrom(t, root, env, "init", "-v")
 	wantErr := "init: project root " + root + "\n"
-	for _, p := range initFresh[1 : len(initFresh)-1] {
+	// The kept READMEs: initFresh less the config, the ignore file and
+	// the manifest.
+	for _, p := range initFresh[2 : len(initFresh)-1] {
 		wantErr += "kept " + p + "\n"
 	}
 	if v.exitCode != 0 || v.stdout != "lds init: already current\n" || v.stderr != wantErr {
@@ -105,8 +109,8 @@ func TestInit_CreatedThenCurrent(t *testing.T) {
 	if err := json.Unmarshal([]byte(j.stdout), &p); err != nil {
 		t.Fatalf("stdout is not one JSON value: %v; %q", err, j.stdout)
 	}
-	if p.SchemaVersion != 1 || p.Root != root || p.Status != "current" || p.Config != "current" || p.Manifest != "current" ||
-		p.Created == nil || len(p.Created) != 0 || !slices.Equal(p.Kept, initFresh[1:len(initFresh)-1]) {
+	if p.SchemaVersion != 1 || p.Root != root || p.Status != "current" || p.Config != "current" || p.Ignore != "current" || p.Manifest != "current" ||
+		p.Created == nil || len(p.Created) != 0 || !slices.Equal(p.Kept, initFresh[2:len(initFresh)-1]) {
 		t.Fatalf("payload = %+v", p)
 	}
 }
@@ -266,7 +270,7 @@ func TestInit_PartialFailure(t *testing.T) {
 	}
 	env := parseErrorEnvelope(t, r.stderr)
 	if !strings.Contains(env.Error.Message, "permission denied") ||
-		!strings.HasSuffix(env.Error.Message, "created before the failure: .lds/config.yaml, docs/README.md, docs/explanation/README.md, docs/getting-started/README.md, docs/guides/README.md, docs/reference/README.md, engineering/README.md, engineering/architecture/README.md, engineering/decisions/README.md, engineering/implementation/README.md, .lds/manifest.yaml") {
+		!strings.HasSuffix(env.Error.Message, "created before the failure: .lds/config.yaml, .lds/.gitignore, docs/README.md, docs/explanation/README.md, docs/getting-started/README.md, docs/guides/README.md, docs/reference/README.md, engineering/README.md, engineering/architecture/README.md, engineering/decisions/README.md, engineering/implementation/README.md, .lds/manifest.yaml") {
 		t.Fatalf("error = %+v", env.Error)
 	}
 }

@@ -240,3 +240,15 @@ func (m *Manifest) Remove(path string) bool {
 	m.Files = slices.Delete(m.Files, i, i+1)
 	return true
 }
+
+// UpdatesDir holds the recovery bundles of template and asset updates. A
+// bundle is local: git history holds both sides once the update is
+// committed, so IgnoreFile keeps the folder out of git.
+const UpdatesDir = MarkerDir + "/updates"
+
+// IgnoreFile is the git ignore file in the marker folder. lds adds the
+// line IgnoreLine to it and keeps every other line.
+const IgnoreFile = MarkerDir + "/.gitignore"
+
+// IgnoreLine is the pattern that keeps UpdatesDir out of git.
+const IgnoreLine = "updates/"

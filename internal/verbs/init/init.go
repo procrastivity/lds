@@ -2,8 +2,9 @@
 // .lds/config.yaml from the selection flags, scaffolds a README in each
 // track root and each used layer folder, and records each file it renders
 // in .lds/manifest.yaml. It creates only missing files and never changes
-// an existing one. It records an existing README that has no manifest
-// entry. So a second run reports "already current".
+// an existing one, except .lds/.gitignore: when that file has no updates/
+// line, init appends the line. It records an existing README that has no
+// manifest entry. So a second run reports "already current".
 package initverb
 
 import (
@@ -17,6 +18,7 @@ import (
 
 	"github.com/procrastivity/lds/internal/cliflags"
 	"github.com/procrastivity/lds/internal/iostreams"
+	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/surface"
 	"github.com/procrastivity/lds/internal/templates"
 )
@@ -49,15 +51,19 @@ lds init does these steps:
      compares the config with each flag that you give. A flag that
      disagrees refuses (refusal.config-differs). lds init never changes
      the config.
-  2. It writes a README.md in the engineering track root, in each layer
+  2. It keeps the recovery bundles of lds template update and lds asset
+     update out of git. When .lds/.gitignore does not exist, it writes
+     the file with the line "updates/". When the file exists without
+     that line, it adds the line and keeps the other lines.
+  3. It writes a README.md in the engineering track root, in each layer
      folder that the config uses, in the user track root, and in its four
      type folders. Each README lists the pages in its folder. The user
      root also links populated type folders and survey stay files in
      that root. A template in
      .lds/assets/templates/ replaces the shipped template.
-  3. It records each README that it writes in .lds/manifest.yaml, with
+  4. It records each README that it writes in .lds/manifest.yaml, with
      the template and the values that rebuild the file.
-  4. It records each README that exists with no manifest entry. It
+  5. It records each README that exists with no manifest entry. It
      renders the README from the folders as they are now: first with the
      current template, then with each earlier version that lds shipped.
      A README that equals a render gets that entry. A
@@ -66,7 +72,8 @@ lds init does these steps:
      change its index.
 
 lds init writes only the files that do not exist. It never changes a
-file that exists, whatever its content. It records no page other than
+file that exists, whatever its content, except the "updates/" line in
+.lds/.gitignore. It records no page other than
 a README. It does not follow a symlink on
 a path that it writes (refusal.unsafe-path). When it wrote nothing, it
 prints "` + AlreadyCurrent + `" and exits 0.
@@ -75,11 +82,12 @@ Layers and templates (--layer <layer>=<template>, or <layer>=skip):
 
 ` + layers.String() + `
 Each run prints one "created <path>" line for each file that it
-creates, and one "recorded <path>" line for each README that it
-records. With -v, stderr also gets one "kept <path>" line for each
+creates, an "updated .lds/.gitignore" line when it adds the "updates/"
+line, and one "recorded <path>" line for each README that it records.
+With -v, stderr also gets one "kept <path>" line for each
 README that exists already. With --json, stdout is one JSON value:
 the root, the status (created or current), the config status, the
-created files with their sha256, the kept READMEs, the recorded READMEs
+ignore file status (created, updated or current), the created files with their sha256, the kept READMEs, the recorded READMEs
 with their match (current, history or edited), the manifest status
 (created, updated or current), and the warnings.
 
@@ -147,9 +155,10 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 	return cmd
 }
 
-// WriteText writes one "created <path>" line for each created file and
-// one "recorded <path>" line for each recorded README, or AlreadyCurrent
-// when the run wrote nothing.
+// WriteText writes one "created <path>" line for each created file, an
+// "updated .lds/.gitignore" line when init appended the updates/ line,
+// and one "recorded <path>" line for each recorded README, or
+// AlreadyCurrent when the run wrote nothing.
 func WriteText(w io.Writer, res *Result) error {
 	if res.Status == StatusCurrent {
 		_, err := fmt.Fprintln(w, AlreadyCurrent)
@@ -157,6 +166,11 @@ func WriteText(w io.Writer, res *Result) error {
 	}
 	for _, c := range res.Created {
 		if _, err := fmt.Fprintf(w, "created %s\n", c.Path); err != nil {
+			return err
+		}
+	}
+	if res.Ignore == StatusUpdated {
+		if _, err := fmt.Fprintf(w, "updated %s\n", project.IgnoreFile); err != nil {
 			return err
 		}
 	}

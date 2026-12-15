@@ -56,10 +56,12 @@ cd my-project
 lds init
 ```
 
-lds writes the config, a README index in each folder, and a manifest:
+lds writes the config, a git ignore file, a README index in each folder,
+and a manifest:
 
 ```text
 created .lds/config.yaml
+created .lds/.gitignore
 created docs/README.md
 created docs/explanation/README.md
 created docs/getting-started/README.md
@@ -79,6 +81,10 @@ The first run sets the config, and later runs never change it. When you
 want other templates or folders, give the flags on the first run. For
 example, `lds init --layer specs=spec-rfc` or `lds init --no-user-track`.
 `lds init --help` lists the flags and the templates.
+
+The file `.lds/.gitignore` keeps `.lds/updates/` out of git. That folder
+holds the recovery bundles of `lds template update` and `lds asset
+update`. Commit `.lds/.gitignore` with the other files in `.lds/`.
 
 When you run `lds init` again, it writes nothing:
 
