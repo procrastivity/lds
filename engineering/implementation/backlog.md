@@ -378,26 +378,6 @@ links to it. Say that install detail stays in the README or goes to a user
 page, and that implementation takes only contributor build and release
 steps.
 
-## Fix the project-local assets section of the root README
-
-The section "Optional project-local runtime assets" in `README.md` is
-toolsmith chassis text. Parts of it are not true for lds:
-
-- It names a placeholder command that must call `asset.ResolveIn`.
-- It says that only a runtime reader that opts in uses the project root.
-- It writes the path as `<root>/.<tool>/assets/<name>`, not `.lds/assets/`.
-
-`lds --help` says that `--project-root` names the folder that `check`
-reads, `init` sets up and `new` writes into, and whose `.lds/assets/`
-overrides shipped assets. `asset.ResolveIn` has real callers in
-`internal/verbs/asset` and `internal/verbs/assetupdate`.
-
-Rewrite the section from the code. C5.5 requires no README text. C7.5
-asks only that the README says what the tool is, the install steps and
-where the design of record is. Its check tests only that the file exists.
-[ADR-0003](../decisions/0003-walk-up-project-root.md) records that lds
-already deviates from C5.5 for the walk-up of the project root.
-
 ## Add an implementation plan template and a rule on template sections
 
 `lds new implementation` has only the template `implementation-tech-stack`.
