@@ -18,7 +18,8 @@ step by step.
 
 These pages are the how-to guides. Each one shows how to do one task.
 
-No pages yet.
+- [All pages](guides/)
+- [Advanced install options](guides/install-advanced.md)
 
 ## Reference
 
@@ -26,7 +27,8 @@ These pages are the reference: short summaries of the commands and the
 settings that users set. Each one links to the full engineering
 reference.
 
-No pages yet.
+- [All pages](reference/)
+- [Project assets](reference/project-assets.md)
 
 ## Explanation
 

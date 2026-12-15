@@ -30,11 +30,13 @@ curl -fsSL https://github.com/procrastivity/lds/releases/latest/download/lds-ins
 Or install it with Nix:
 
 ```sh
-nix profile install github:procrastivity/lds/stable
+nix profile add 'github:procrastivity/lds/stable'
 ```
 
 The installer puts `lds` in `~/.local/bin`. Make sure that this folder
-is on your `PATH`. You do this step one time on each machine.
+is on your `PATH`. You do this step one time on each machine. For a pinned
+release, a different folder or the newest build of `main`, see
+[Advanced install options](../guides/install-advanced.md).
 
 ### 2. Give your agent the lds skill
 

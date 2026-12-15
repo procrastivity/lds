@@ -1,3 +1,3 @@
 # Guides
 
-No pages yet.
+- [Advanced install options](install-advanced.md)
