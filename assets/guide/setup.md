@@ -66,6 +66,8 @@ When the survey says nothing to do, write the requested pages with
    - It warns about Markdown files in the user root. Ignore a warning
      only for a file that has a disposition in the survey state. For
      any other file, run `lds survey --untracked` again.
+   - It writes `.lds/.gitignore` with the line `updates/`. Commit that
+     file. Never commit `.lds/updates/`: its recovery bundles are local.
 7. Run `lds survey` again. Follow its next step. For the `shape` and
    `move-other` files, follow `lds asset guide/shape.md`.
    - Run `lds shape scan` with no path. The shape route has its own
@@ -83,6 +85,8 @@ When the survey says nothing to do, write the requested pages with
 9. Run `lds survey` and `lds check` again. Stop when the survey says
    "nothing to do" and `lds check` has no error. Commit
    `.lds/survey/manifest.yaml` when it changed.
+   - When `lds check` gives `state.updates-not-ignored` or
+     `state.updates-tracked`, do what its message says, and commit.
 
 ## The proposal message
 

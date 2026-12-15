@@ -44,6 +44,9 @@ Project recovery lives below `.lds/updates/`. User recovery lives below
 `<user-root>/updates/`, beside its manifest and bases. The user root is
 `$XDG_CONFIG_HOME/lds`, or `~/.config/lds`. This placement is accepted in
 the [asset update policy](asset-update.md#accepted-policy).
+Git does not take in project recovery, because `.lds/.gitignore` keeps
+`.lds/updates/` out of git. So cleanup removes data that only this clone
+holds.
 
 ## Behavior
 

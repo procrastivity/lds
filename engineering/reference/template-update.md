@@ -184,6 +184,19 @@ Raw non-embedded templates stay in `.lds/bases/`. Keep these bases with
 the recovery bundle. LDS never removes recovery bundles automatically.
 The Markdown file names describe their roles, even for a `.feature` page.
 
+Recovery bundles are local, and git does not take them in. Before the
+command saves a bundle, it adds the line `updates/` to `.lds/.gitignore`,
+or it creates that file. It keeps the other lines in the file. Commit
+`.lds/.gitignore` and `.lds/bases/`. After you commit the update, git
+history holds the page before and after the update. On a new clone, no
+bundle exists, so use git to recover a page there.
+
+`lds check` gives the
+advisory `state.updates-not-ignored` when no ignore rule covers
+`.lds/updates/`. It gives `state.updates-tracked` when git tracks files
+in that folder. To untrack them, run `git rm -r --cached .lds/updates`
+and commit.
+
 After an application failure, stop before retrying. The error reads back
 page bytes and manifest entries. It labels each as `matches-original`,
 `matches-proposed`, or unknown. Compare disk contents with the bundle

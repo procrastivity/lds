@@ -450,31 +450,6 @@ advisory for an ADR with an empty Decision section, or with only a
 `TODO:` stub under Consequences after the reshape. The check reads the
 sections of the configured ADR template.
 
-## Keep recovery bundles out of git
-
-`lds template update` and `lds asset update` save a recovery bundle in
-`.lds/updates/<id>/` before they replace a file. A bundle matters only
-until the user commits the result. After the commit, git history holds
-both sides. Nothing says to leave the bundles out of git, so an agent
-commits them with its pages. On a test project, the reshape step
-committed two bundles with 15 files. The survey then recorded nine of
-those files as `tool-state` entries.
-
-The [asset update policy](../specs/asset-update.md#accepted-policy)
-keeps recovery beside the manifest, and that stays. Have `lds init`
-write `.lds/.gitignore` with the line `updates/`.
-
-- `lds init` adds the file when it does not exist. When it exists, it
-  adds the line only when the line is missing, and it keeps the other
-  lines.
-- An update verb also adds the file before it saves a bundle, so a
-  project from an older lds gets it.
-- Then `git ls-files` does not list the bundles, and the survey does not
-  record them.
-- Say in the recovery specs that the bundles are local. A restore on a
-  new clone finds no bundle, and git is the recovery there.
-- Keep `.lds/bases/` in git. ADR-0006 requires it.
-
 ## Backport the release tag guards
 
 The toolsmith skeleton's `contrib/release` has two guards that this

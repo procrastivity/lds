@@ -35,6 +35,10 @@ saved intended page and entry, without resolving a template again.
 Replacement output is `theirs.md`. Merge output is `merged.md`.
 The original source bundle stays intact in both directions.
 
+Project bundles are local to the clone, because `.lds/.gitignore` keeps
+`.lds/updates/` out of git. A restore on a new clone finds no bundle.
+There, git history is the recovery for a committed update.
+
 ## Proposed command
 
 ```sh

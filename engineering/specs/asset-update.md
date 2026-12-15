@@ -94,6 +94,11 @@ Give each a distinct numbered directory, `kind: export` and its manifest
 entry rules and the same safe template or guide name. Recovery does not
 require that name to remain in today's shipped catalog.
 
+In project scope, bundles are local to the clone. Before the first
+bundle, the command adds the line `updates/` to `.lds/.gitignore`, or
+creates that file, and keeps the other lines. The user root is not in a
+project, so user scope writes no ignore file.
+
 | Payload in each directory | Contents and references |
 | --- | --- |
 | `base.md` | Exact raw bytes matching the original entry's `template` |
