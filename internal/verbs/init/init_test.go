@@ -199,7 +199,7 @@ var defaultReadmes = []string{
 }
 
 func withConfigAndManifest(readmes []string) []string {
-	out := append([]string{project.ConfigFile}, readmes...)
+	out := append([]string{project.ConfigFile, project.IgnoreFile}, readmes...)
 	return append(out, project.ManifestFile)
 }
 
@@ -343,8 +343,10 @@ thresholds:
 				t.Fatalf("authority order has incorrect ranks:\n%s", authority)
 			}
 			m := checkManifest(t, root)
-			if len(m.Files) != len(tt.created)-2 {
-				t.Fatalf("manifest has %d entries, want %d", len(m.Files), len(tt.created)-2)
+			// The manifest records the READMEs: not the config, the
+			// ignore file or itself.
+			if len(m.Files) != len(tt.created)-3 {
+				t.Fatalf("manifest has %d entries, want %d", len(m.Files), len(tt.created)-3)
 			}
 			checkClean(t, root)
 
@@ -353,10 +355,10 @@ thresholds:
 			if err != nil {
 				t.Fatal(err)
 			}
-			if again.Status != StatusCurrent || again.Config != StatusCurrent || again.Manifest != StatusCurrent || len(again.Created) != 0 {
+			if again.Status != StatusCurrent || again.Config != StatusCurrent || again.Ignore != StatusCurrent || again.Manifest != StatusCurrent || len(again.Created) != 0 {
 				t.Fatalf("rerun = %+v", again)
 			}
-			if !slices.Equal(again.Kept, tt.created[1:len(tt.created)-1]) {
+			if !slices.Equal(again.Kept, tt.created[2:len(tt.created)-1]) {
 				t.Fatalf("rerun kept %q", again.Kept)
 			}
 			if after := tree(t, root); !mapsEqual(after, files) {
@@ -565,6 +567,7 @@ func TestRun_ExistingConfig(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := []string{
+				project.IgnoreFile,
 				"docs/README.md",
 				"docs/explanation/README.md",
 				"docs/getting-started/README.md",
@@ -919,6 +922,7 @@ func TestRun_PartialFailure(t *testing.T) {
 	}
 	want := []string{
 		project.ConfigFile,
+		project.IgnoreFile,
 		"docs/README.md",
 		"docs/explanation/README.md",
 		"docs/getting-started/README.md",
@@ -1043,4 +1047,43 @@ func TestReadmeTemplatesAreKnown(t *testing.T) {
 
 func safefsRoot(dir string) (*safefs.Root, error) {
 	return safefs.New(dir)
+}
+
+// TestRun_IgnoreUpdated checks that init appends the updates/ line to a
+// .lds/.gitignore that lacks it, keeps the other lines, and reports the
+// run as a write.
+func TestRun_IgnoreUpdated(t *testing.T) {
+	isolate(t)
+	root := tempRoot(t, "")
+	if _, err := Run(root, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, project.IgnoreFile, "# mine\nscratch/\n")
+
+	res, err := Run(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != StatusCreated || res.Ignore != StatusUpdated || len(res.Created) != 0 || res.Manifest != StatusCurrent {
+		t.Fatalf("result = %+v", res)
+	}
+	got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(project.IgnoreFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "# mine\nscratch/\nupdates/\n" {
+		t.Fatalf("ignore file = %q", got)
+	}
+	var out strings.Builder
+	if err := WriteText(&out, res); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "updated .lds/.gitignore\n" {
+		t.Fatalf("text = %q", out.String())
+	}
+
+	again, err := Run(root, Options{})
+	if err != nil || again.Status != StatusCurrent || again.Ignore != StatusCurrent {
+		t.Fatalf("rerun = %+v, %v", again, err)
+	}
 }

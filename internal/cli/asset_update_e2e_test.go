@@ -371,6 +371,8 @@ func TestAssetUpdate_WriteFailures(t *testing.T) {
 			for _, raw := range []string{"New template\n", "New guide\n"} {
 				initWrite(t, root, ".lds/bases/"+templates.Hash([]byte(raw)), raw)
 			}
+			// The ignore file exists too, so the run does not write .lds/.
+			initWrite(t, root, ".lds/.gitignore", "updates/\n")
 			if err := os.MkdirAll(filepath.Join(root, ".lds/updates"), 0o755); err != nil {
 				t.Fatal(err)
 			}

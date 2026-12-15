@@ -43,6 +43,12 @@ A populated other/ folder in either track needs a README and a link
 from the track README. Both findings are advisory. Nested Markdown
 counts as content, but the other/ README itself does not.
 
+In a git work tree, two advisory findings keep the recovery bundles in
+.lds/updates/ out of git. state.updates-not-ignored says that no ignore
+rule covers the folder: run lds init, or add the line "updates/" to
+.lds/.gitignore. state.updates-tracked says that git tracks files in the
+folder: run git rm -r --cached .lds/updates and commit.
+
 Each finding prints as one line: path:line: severity: code: message,
 sorted by path, line and code. A whole-file finding omits the line
 number. An error finding makes the run exit 1;
@@ -126,6 +132,7 @@ func Run(proj *project.Project) (*Report, error) {
 	if err := checkShape(report, root); err != nil {
 		return nil, err
 	}
+	checkUpdatesState(report, root)
 	report.Finish()
 	return report, nil
 }

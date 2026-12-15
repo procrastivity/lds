@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -62,6 +63,14 @@ type result struct {
 func hermeticEnv(t *testing.T, env []string) []string {
 	t.Helper()
 	out := append(os.Environ(), env...)
+	// The check fixtures live in this repository's work tree. Stop git
+	// discovery at internal/, so git sees no work tree for them, in a
+	// checkout and in the nix build sandbox alike.
+	if internal, err := filepath.Abs(".."); err == nil && !slices.ContainsFunc(env, func(e string) bool {
+		return strings.HasPrefix(e, "GIT_CEILING_DIRECTORIES=")
+	}) {
+		out = append(out, "GIT_CEILING_DIRECTORIES="+internal)
+	}
 	for _, name := range []string{"LDS_CLAUDE_SKILLS_DIR"} {
 		set := false
 		for _, e := range env {

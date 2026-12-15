@@ -523,7 +523,7 @@ func TestRun_IndexAdopted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Created) != 2 || len(res.Warnings) != 0 {
+	if len(res.Created) != 3 || len(res.Warnings) != 0 {
 		t.Fatalf("init = %+v", res)
 	}
 	m := loadManifest(t, proj.Root)

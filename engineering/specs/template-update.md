@@ -156,6 +156,13 @@ The raw templates referenced by both entries remain recoverable through
 embedded history or `.lds/bases/`. Recovery bundles are immutable to the
 command and have no automatic cleanup policy.
 
+Bundles are local to the clone. Preflight plans `.lds/.gitignore` when
+the batch saves a bundle. Before the first bundle, the command adds the
+line `updates/` to the file, or creates it, and keeps the other lines.
+A symlink at that path refuses with `refusal.unsafe-path`. A dry run
+and a batch of current pages write no ignore file. The result reports
+`ignore: created` or `ignore: updated` when the command wrote the file.
+
 ## Error Handling
 
 Unreadable or malformed migration input returns `validation.template-migration`
