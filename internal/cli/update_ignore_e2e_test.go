@@ -3,7 +3,9 @@ package cli_test
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/procrastivity/lds/internal/project"
@@ -70,6 +72,33 @@ func TestAssetUpdate_IgnoreFile(t *testing.T) {
 		}
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(project.IgnoreFile))); !os.IsNotExist(err) {
 			t.Fatalf("user scope wrote %s in %s: %v", project.IgnoreFile, dir, err)
+		}
+	}
+}
+
+// TestCheck_UpdatesState checks that a project from lds init has no state
+// finding, and that check reports a missing ignore rule and tracked
+// bundles as advisory.
+func TestCheck_UpdatesState(t *testing.T) {
+	root := shapeProject(t, nil)
+	if r := runFrom(t, root, nil, "check"); r.exitCode != 0 || strings.Contains(r.stdout, "state.") {
+		t.Fatalf("check after init: %+v", r)
+	}
+
+	if err := os.Remove(filepath.Join(root, filepath.FromSlash(project.IgnoreFile))); err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, root, map[string]string{".lds/updates/1/1/ours.md": "x\n"})
+	if out, err := exec.Command("git", "-C", root, "add", "--", ".lds/updates").CombinedOutput(); err != nil {
+		t.Fatalf("git add: %v\n%s", err, out)
+	}
+	r := runFrom(t, root, nil, "check")
+	for _, want := range []string{
+		".lds/.gitignore: advisory: state.updates-not-ignored: git does not ignore .lds/updates/",
+		".lds/updates: advisory: state.updates-tracked: git tracks 1 file(s) in .lds/updates/; recovery bundles are local, so run git rm -r --cached .lds/updates and commit\n",
+	} {
+		if r.exitCode != 0 || !strings.Contains(r.stdout, want) {
+			t.Fatalf("check: %+v; want a line with %q", r, want)
 		}
 	}
 }
