@@ -39,7 +39,8 @@ surface.
 
 - `init`: write `.lds/config.yaml` (track roots, and each layer's template
   or `skip`), and scaffold the tracks with READMEs that explain what goes
-  where ([routes](../product/routes.md),
+  where. A user type folder gets its README only when it has a page. A
+  fresh `init` makes none, and `new` makes it with the first page ([routes](../product/routes.md),
   [ADR-0002](../decisions/0002-embedded-templates-and-manifest.md) and
   [layers](../product/layers.md)).
 - `new <kind> <title>`: render a page from the selected template, with ADR
@@ -50,7 +51,9 @@ surface.
 - `check`: links and anchors, structure (pages in the right layer, ADR
   numbering and status, appendix parents), pages missing from the index,
   unfilled guidance and placeholders, stale manifest entries, old
-  `maintenance/` copies, and advisory size thresholds
+  `maintenance/` copies, and advisory size thresholds. It also reports
+  an empty user type folder. Only `--fix` writes: it removes such a
+  folder when its README has no edits
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md),
   [ADR-0005](../decisions/0005-one-skill-no-project-copies.md) and
   [appendices](../specs/appendices.md)).

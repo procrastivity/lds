@@ -175,13 +175,13 @@ user pages. It proposes each missing page, and it reports each page that
 conflicts with a higher page. The user approves the proposal before the
 agent writes a page.
 
-## An advisory for an empty user type folder
+## Share the content-subfolder rule between scaffold and check
 
-A user type folder that holds only its README passes `lds check`. In one
-evaluation run, all four type folders stayed empty, and the check exited
-0. This repository has three empty type folders. Add an advisory finding,
-such as `layout.empty-type`, for a type folder with no page. The drift
-guide can start from it.
+`scaffold.HasContentSubfolder` decides when `lds init` lists a type README.
+The `listDir` classifier in `checkIndex`
+(`internal/verbs/check/structure.go`) decides which subfolder counts as
+content. The two must agree on which subfolder is content. Today only a
+comment keeps them in step. Make `checkIndex` call one shared rule.
 
 ## A user guide for a project that has docs
 
@@ -228,6 +228,18 @@ until `lds template update --force` replaces it. Init can also try a
 render that takes each label from the README's own link to that page.
 When that render matches, init records the README as clean, and
 `lds check` reports `index.label-stale` with the plain update as the fix.
+
+## Decide whether: lds check reports an empty layer folder
+
+`lds init` still creates a README in each used layer, also with no page.
+A layer README explains what goes in the folder, unlike a type README.
+These are the options:
+
+- (a) No change.
+- (b) An advisory, such as `layout.empty-layer`, with no fix.
+- (c) An advisory whose fix sets the layer to `skip` and removes its
+  README. `init` writes `.lds/config.yaml` only on the first run, so this
+  fix would be the first verb to change the config.
 
 ## Decide whether: a normalize verb for former IDs
 

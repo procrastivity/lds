@@ -5,7 +5,7 @@
 ## What you will build
 
 You will have a project with LDS documentation: an `engineering/` track,
-a `docs/` track, a README index in each folder, and a first page that
+a `docs/` track, a README index in each layer folder, and a first page that
 passes `lds check`. You will also have an agent that can add the next
 pages.
 
@@ -58,17 +58,14 @@ cd my-project
 lds init
 ```
 
-lds writes the config, a git ignore file, a README index in each folder,
-and a manifest:
+lds writes the config, a git ignore file, a README index in each track
+and layer folder, and a manifest. It makes no type folder in `docs/` yet.
+`lds new` makes a type folder and its README with the first page in it:
 
 ```text
 created .lds/config.yaml
 created .lds/.gitignore
 created docs/README.md
-created docs/explanation/README.md
-created docs/getting-started/README.md
-created docs/guides/README.md
-created docs/reference/README.md
 created engineering/README.md
 created engineering/architecture/README.md
 created engineering/decisions/README.md
