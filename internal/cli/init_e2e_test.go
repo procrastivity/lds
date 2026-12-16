@@ -309,3 +309,24 @@ func TestInit_NoTypeReadmeWithoutPages(t *testing.T) {
 		t.Fatalf("rerun: exit=%d stdout=%q", a.exitCode, a.stdout)
 	}
 }
+
+// A type folder with only a subfolder gets its README from init, because
+// lds check asks for one in that case (index.readme-missing).
+func TestInit_TypeReadmeForSubfolder(t *testing.T) {
+	env := initEnv(t)
+	root := initRoot(t)
+	initWrite(t, root, "docs/guides/images/a.png", "x")
+	if r := runFrom(t, root, env, "init"); r.exitCode != 0 {
+		t.Fatalf("init: exit=%d stderr=%q", r.exitCode, r.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "guides", "README.md")); err != nil {
+		t.Fatalf("guides README: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "reference", "README.md")); !os.IsNotExist(err) {
+		t.Fatalf("reference README: %v", err)
+	}
+	r := runFrom(t, root, env, "check")
+	if strings.Contains(r.stdout, "index.readme-missing") {
+		t.Fatalf("check: %q", r.stdout)
+	}
+}

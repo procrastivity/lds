@@ -1,6 +1,7 @@
 package scaffold
 
 import (
+	"errors"
 	"path"
 	"slices"
 	"strings"
@@ -166,54 +167,88 @@ func otherFolder(trackRoot, variable string, section func(pages bool) string) Fo
 // exists when the folder has pages, or when its README is there already,
 // so an index that lost its last page renders the empty index. ok is
 // false for a folder with no pages and no README. A verb that adds the
-// first page creates the README (Optional).
+// first page creates the README (Optional). When the listing fails, the
+// README is listed anyway, so that Values reports the error.
 func otherReadme(root *safefs.Root, track Folder) (Readme, bool) {
-	entries, err := PagesTree(root, track.Dir, "", track.Exts)
-	if err != nil {
-		return Readme{}, false
-	}
 	readme := path.Join(track.Dir, ReadmeName)
-	if len(entries) == 0 {
-		if info, err := root.Stat(readme); err != nil || !info.Mode().IsRegular() {
-			return Readme{}, false
-		}
-	}
 	folders := []Folder{{Dir: track.Dir, Var: templates.VarIndex, Exts: track.Exts, Tree: true}}
-	return Readme{
+	r := Readme{
 		Path:     readme,
 		Template: templates.OtherReadme(),
 		Folders:  folders,
 		Values:   indexValues(root, folders, nil),
 		Optional: true,
-	}, true
-}
-
-// typeReadme is the README of the user type folder name. It exists when
-// the folder has pages, or when its README is there already, so an index
-// that lost its last page renders the empty index. ok is false for a
-// folder with no pages and no README. A verb that adds the first page
-// creates the README (Optional).
-func typeReadme(root *safefs.Root, user, name string, folders []Folder) (Readme, bool) {
-	dir := path.Join(user, name)
-	exts := templates.PageExts(templates.PlaceUser, name)
-	entries, err := Pages(root, dir, "", exts, nil)
-	if err != nil {
-		return Readme{}, false
 	}
-	readme := path.Join(dir, ReadmeName)
+	entries, err := PagesTree(root, track.Dir, "", track.Exts)
+	if err != nil {
+		return r, true
+	}
 	if len(entries) == 0 {
 		if info, err := root.Stat(readme); err != nil || !info.Mode().IsRegular() {
 			return Readme{}, false
 		}
 	}
-	return Readme{
-		Path: readme, Template: templates.UserTypeReadme(),
+	return r, true
+}
+
+// typeReadme is the README of the user type folder name. It exists when
+// the folder has a page, a subfolder that counts as content, or its
+// README already, so an index that lost its last page renders the empty
+// index. ok is false for a folder with none of these. A verb that adds
+// the first page creates the README (Optional). When the listing of the
+// folder fails, the README is listed anyway, so that Values reports the
+// error.
+func typeReadme(root *safefs.Root, user, name string, folders []Folder) (Readme, bool) {
+	dir := path.Join(user, name)
+	exts := templates.PageExts(templates.PlaceUser, name)
+	r := Readme{
+		Path: path.Join(dir, ReadmeName), Template: templates.UserTypeReadme(),
 		Folders: folders,
 		Values: indexValues(root, folders, map[string]string{
 			templates.VarTitle: layerTitle(strings.ReplaceAll(name, "-", " ")),
 		}),
 		Optional: true,
-	}, true
+	}
+	entries, err := Pages(root, dir, "", exts, nil)
+	if err != nil {
+		return r, true
+	}
+	if len(entries) == 0 {
+		sub, err := HasContentSubfolder(root, dir)
+		if err != nil {
+			return r, true
+		}
+		if info, err := root.Stat(r.Path); !sub && (err != nil || !info.Mode().IsRegular()) {
+			return Readme{}, false
+		}
+	}
+	return r, true
+}
+
+// appendicesName is the folder of a page's appendices. It is not content
+// of the folder that holds it.
+const appendicesName = "appendices"
+
+// HasContentSubfolder reports whether the folder dir has a subfolder that
+// counts as content: any subfolder except appendices. A hidden entry and
+// a symlink do not count. lds check uses the same rule to ask for a README
+// in a type folder, so lds init creates the README in that case. A folder
+// that does not exist has none.
+func HasContentSubfolder(root *safefs.Root, dir string) (bool, error) {
+	des, err := root.ReadDir(dir)
+	switch {
+	case IsNotExist(err), errors.Is(err, safefs.ErrSymlink):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	for _, de := range des {
+		name := de.Name()
+		if de.IsDir() && !strings.HasPrefix(name, ".") && name != appendicesName {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // indexValues returns a Readme's Values: the index of each folder, and
