@@ -462,3 +462,31 @@ Change both to `nix profile add` and the path form
 text. The toolsmith backlog entry 01M9XND7PNFRVBZ2W9TAGTGJZ4 makes the same
 change to the skeleton's `publish-unstable`. Compare with it before the
 port.
+
+## Say where images and brand files go
+
+No lds guide tells an agent where a project keeps its images, logos and
+brand files. The tools already accept images:
+
+- `lds check` does not report an image under `docs/` as a stray.
+- `lds survey` counts a folder with images in it as a docs folder.
+- `lds shape extract` rewrites the relative image links of a page that it
+  moves.
+
+Add a short section to `assets/guide/create.md` or
+`assets/guide/shape.md` with these rules:
+
+- Keep logo and brand source files in a top-level `art/` folder, outside
+  the layers. A page links to the file in `art/` and does not copy it.
+- Put an image that a docs page shows in `docs/images/`. Decide whether
+  an image can also go next to its page.
+- Put a logo above the H1 of a README, on its own line, as an HTML `img`
+  with a `width`. Do not put the logo in the H1. The index title is the
+  text of the first H1 (`TitleOf` in `internal/scaffold/pages.go`), so the
+  H1 must stay plain text.
+
+An adoption tried the logo shape on 2026-12-15:
+`<img src="art/<name>-icon.svg" alt="<name> logo" width="96">`, then a
+blank line, then the H1. The toolsmith backlog entry
+01M9Y131E5KDFR1MP1M571T3VV adds the same shape to the skeleton README and
+the `art/` rule to the toolsmith playbook. Keep the two in step.
