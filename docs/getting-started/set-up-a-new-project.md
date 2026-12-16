@@ -59,8 +59,7 @@ lds init
 ```
 
 lds writes the config, a git ignore file, a README index in each track
-and layer folder, and a manifest. It makes no type folder in `docs/` yet.
-`lds new` makes a type folder and its README with the first page in it:
+and layer folder, and a manifest. It prints:
 
 ```text
 created .lds/config.yaml
@@ -75,6 +74,9 @@ created engineering/reference/README.md
 created engineering/specs/README.md
 created .lds/manifest.yaml
 ```
+
+It makes no type folder in `docs/` yet. `lds new` makes a type folder
+and its README with the first page in it.
 
 The first run sets the config, and later runs never change it. When you
 want other templates or folders, give the flags on the first run. For

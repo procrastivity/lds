@@ -37,11 +37,11 @@ this split.
 The verb names below are working names. Fix them when you decide the verb
 surface.
 
-- `init`: write `.lds/config.yaml` (track roots, and each layer's template
-  or `skip`), and scaffold the tracks with READMEs that explain what goes
-  where. A user type folder gets its README only when it has a page or a
-  subfolder, or already has a README. A fresh `init` makes none. `new` and
-  `shape extract` make it with the first page
+- `init`: write `.lds/config.yaml` (track roots, and each layer's
+  template or `skip`), and scaffold the tracks with READMEs that explain
+  what goes where. A user type folder gets its README only when it has a
+  page or a subfolder, or already has a README. A fresh `init` makes
+  none. `new` and `shape extract` make it with the first page
   ([routes](../product/routes.md),
   [ADR-0002](../decisions/0002-embedded-templates-and-manifest.md) and
   [layers](../product/layers.md)).
@@ -54,9 +54,9 @@ surface.
   numbering and status, appendix parents), pages missing from the index,
   unfilled guidance and placeholders, stale manifest entries, old
   `maintenance/` copies, and advisory size thresholds. It also reports
-  an empty user type folder. Only `--fix` writes: it removes such a
-  folder only when its README has a manifest entry, has no edits and has an
-  empty index
+  an empty user type folder. Only `--fix` writes. It removes such a
+  folder only when its README has a manifest entry. The README must
+  have no edits and an empty index
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md),
   [ADR-0005](../decisions/0005-one-skill-no-project-copies.md) and
   [appendices](../specs/appendices.md)).
