@@ -51,21 +51,25 @@ folder: run git rm -r --cached .lds/updates and commit.
 
 A user type folder that holds its README and nothing else gets the
 advisory finding layout.empty-type. A new project has no such folder, but
-an older lds init made one for each type. The finding says to run
+an older lds init made one for each type. A folder with any other file,
+including a hidden file, is not empty. The finding says to run
 lds check --fix when .lds/manifest.yaml lists the README, the README still
-matches its hash and it holds only "No pages yet.". Otherwise the README
-has edits, or the manifest does not list it. Then the finding says to
-move its text to a page or to remove the folder by hand.
+matches its hash and it holds only "No pages yet.". Otherwise the finding
+says why. The README has edits, or the manifest does not list it: move
+its text to a page or remove the folder by hand. Or the README index
+still lists a page: run lds template update on the README, then
+lds check --fix.
 
 A recorded type README that is missing from a folder with no page gets
 index.readme-missing with the same advice. Without --fix, check writes
-nothing. With --fix, check removes the README, its manifest entry and the
-empty folder for each fixable finding. For a missing README it drops the
-manifest entry and the empty folder. It prints one line for each removal, such as "removed docs/guides/README.md".
-It then checks again and reports the second run. The exit code follows
-the second run. With --json, the report gets a fixed list with the
-code, action, kind (file, folder or manifest-entry) and path of each change. The list is
-absent when --fix changed nothing.
+nothing. With --fix, check removes the README, its manifest entry and
+the empty folder for each fixable finding. For a missing README it drops
+the manifest entry and the empty folder. It prints one line for each
+removal, such as "removed docs/guides/README.md". It then checks again
+and reports the second run. The exit code follows the second run. With
+--json, the report gets a fixed list with the code, action, kind (file,
+folder or manifest-entry) and path of each change. The list is absent
+when --fix changed nothing.
 
 Each finding prints as one line: path:line: severity: code: message,
 sorted by path, line and code. A whole-file finding omits the line
@@ -106,8 +110,12 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 			if fix {
 				fixed, err = Fix(proj, report)
 				if err != nil {
-					if werr := WriteFixed(streams.Out, fixed); werr != nil {
-						return werr
+					// The error names the files that it deleted. With
+					// --json, stdout holds JSON only.
+					if !flags.JSON {
+						if werr := WriteFixed(streams.Out, fixed); werr != nil {
+							return werr
+						}
 					}
 					return err
 				}
@@ -137,7 +145,8 @@ func Command(streams *iostreams.Streams) *cobra.Command {
 			return findingsError(report)
 		},
 	}
-	cmd.Flags().BoolVar(&fix, "fix", false, "remove each empty user type folder that has an unedited README, then check again")
+	cmd.Flags().BoolVar(&fix, "fix", false, "remove each empty user type folder that has an unedited README, "+
+		"and drop the manifest entry of a missing type README, then check again")
 	surface.Annotate(cmd, surface.Plumbing)
 	return cmd
 }

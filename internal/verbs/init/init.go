@@ -36,7 +36,8 @@ func long() string {
 		fmt.Fprintf(&layers, "  %-15s %s (default: %s)\n", name, strings.Join(templates.Options(name), ", "), def)
 	}
 	return `Set up LDS in a project: write its config, and write a README in each
-track root, used layer folder and user type folder that has a page.
+track root, used layer folder, and user type folder that has a page or
+a subfolder.
 
 lds init works in the current folder, or in the folder that
 --project-root names. It does not look in the folders above. When that

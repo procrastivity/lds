@@ -21,10 +21,23 @@ const codeLayoutEmptyType = "layout.empty-type"
 type emptyType struct {
 	Dir    string
 	Readme string
-	// Fixable is true when the README is recorded in the manifest, still
-	// matches its recorded hash, and holds the empty index.
-	Fixable bool
+	// State says why --fix can or cannot remove the folder.
+	State readmeState
 }
+
+// Fixable is true when the README is recorded in the manifest, still
+// matches its recorded hash, and holds the empty index.
+func (e emptyType) Fixable() bool { return e.State == readmeFixable }
+
+// readmeState tells whether a type README can go with its folder.
+type readmeState int
+
+const (
+	readmeFixable    readmeState = iota // recorded, unedited, empty index
+	readmeEdited                        // its bytes differ from the recorded hash
+	readmeUnrecorded                    // the manifest has no entry for it
+	readmeStaleIndex                    // recorded and unedited, but the index lists a page
+)
 
 // findEmptyTypes lists the empty user type folders of the project, in
 // the order of templates.UserFolders. A project without a user track has
@@ -53,11 +66,11 @@ func findEmptyTypes(root *safefs.Root, cfg *project.Config) ([]emptyType, error)
 			}
 		}
 		readme := path.Join(dir, readmeName)
-		fixable, err := fixableReadme(root, manifest, readme)
+		state, err := classifyReadme(root, manifest, readme)
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, emptyType{Dir: dir, Readme: readme, Fixable: fixable})
+		found = append(found, emptyType{Dir: dir, Readme: readme, State: state})
 	}
 	return found, nil
 }
@@ -72,9 +85,9 @@ func loadManifestQuiet(root *safefs.Root) (*project.Manifest, error) {
 	return m, err
 }
 
-// fixableReadme reports whether the README at rel is recorded, unedited
-// and empty.
-func fixableReadme(root *safefs.Root, m *project.Manifest, rel string) (bool, error) {
+// classifyReadme tells whether the README at rel is recorded, unedited
+// and empty, and when it is not, why.
+func classifyReadme(root *safefs.Root, m *project.Manifest, rel string) (readmeState, error) {
 	for _, e := range m.Files {
 		if e.Path != rel {
 			continue
@@ -82,14 +95,19 @@ func fixableReadme(root *safefs.Root, m *project.Manifest, rel string) (bool, er
 		data, err := root.ReadFile(rel, scaffold.MaxReadmeBytes)
 		switch {
 		case errors.Is(err, safefs.ErrSymlink), errors.Is(err, safefs.ErrNotRegular), errors.Is(err, safefs.ErrTooLarge), isNotExist(err):
-			return false, nil
+			return readmeEdited, nil
 		case err != nil:
-			return false, err
+			return readmeEdited, err
 		}
-		return project.HashPrefix+templates.Hash(data) == e.Rendered &&
-			e.Vars[templates.VarIndex] == templates.EmptyIndex, nil
+		switch {
+		case project.HashPrefix+templates.Hash(data) != e.Rendered:
+			return readmeEdited, nil
+		case e.Vars[templates.VarIndex] != templates.EmptyIndex:
+			return readmeStaleIndex, nil
+		}
+		return readmeFixable, nil
 	}
-	return false, nil
+	return readmeUnrecorded, nil
 }
 
 // missingTypeReadme reports whether rel is the README of a user type
@@ -124,11 +142,18 @@ func checkEmptyTypes(r *Report, root *safefs.Root, cfg *project.Config) error {
 		return err
 	}
 	for _, e := range empty {
-		msg := "type folder has no page, and its README has edits or no manifest entry; move its text to a page or remove the folder"
-		if e.Fixable {
+		var msg string
+		switch e.State {
+		case readmeFixable:
 			msg = "type folder has no page; run lds check --fix to remove it"
+		case readmeUnrecorded:
+			msg = "type folder has no page, and its README has no manifest entry; move its text to a page or remove the folder"
+		case readmeStaleIndex:
+			msg = "type folder has no page, but its README index still lists a page; run lds template update " + e.Readme + ", then lds check --fix"
+		default:
+			msg = "type folder has no page, and its README has edits; move its text to a page or remove the folder"
 		}
-		r.Add(Finding{Code: codeLayoutEmptyType, Severity: Advisory, Path: e.Dir, Message: msg, fixable: e.Fixable})
+		r.Add(Finding{Code: codeLayoutEmptyType, Severity: Advisory, Path: e.Dir, Message: msg, fixable: e.Fixable()})
 	}
 	return nil
 }
@@ -195,17 +220,9 @@ func fixEmptyTypes(w *scaffold.Writer, root *safefs.Root, cfg *project.Config) (
 	if err != nil {
 		return nil, err
 	}
-	var fixed, dirs []Fixed
-	for _, e := range empty {
-		if !e.Fixable {
-			continue
-		}
-		if err := w.Remove(e.Readme); err != nil {
-			return fixed, err
-		}
-		w.RemoveEntry(e.Readme)
-		fixed = append(fixed, Fixed{Code: codeLayoutEmptyType, Action: "removed", Kind: "file", Path: e.Readme})
-		dirs = append(dirs, Fixed{Code: codeLayoutEmptyType, Action: "removed", Kind: "folder", Path: e.Dir})
+	fixed, dirs, err := removeEmptyTypes(w, root, empty)
+	if err != nil {
+		return fixed, err
 	}
 	// A recorded README that is missing from an empty type folder.
 	for _, e := range slices.Clone(w.Manifest.Files) {
@@ -239,6 +256,30 @@ func fixEmptyTypes(w *scaffold.Writer, root *safefs.Root, cfg *project.Config) (
 		}
 	}
 	return fixed, nil
+}
+
+// removeEmptyTypes removes the README and the manifest entry of each
+// fixable folder in empty. Just before each removal it reads the README
+// again, and it skips one that no longer qualifies: the next run
+// reports it. It returns the README changes and the folders to remove.
+func removeEmptyTypes(w *scaffold.Writer, root *safefs.Root, empty []emptyType) (fixed, dirs []Fixed, err error) {
+	for _, e := range empty {
+		if !e.Fixable() {
+			continue
+		}
+		if state, err := classifyReadme(root, w.Manifest, e.Readme); err != nil {
+			return fixed, dirs, err
+		} else if state != readmeFixable {
+			continue
+		}
+		if err := w.Remove(e.Readme); err != nil {
+			return fixed, dirs, err
+		}
+		w.RemoveEntry(e.Readme)
+		fixed = append(fixed, Fixed{Code: codeLayoutEmptyType, Action: "removed", Kind: "file", Path: e.Readme})
+		dirs = append(dirs, Fixed{Code: codeLayoutEmptyType, Action: "removed", Kind: "folder", Path: e.Dir})
+	}
+	return fixed, dirs, nil
 }
 
 // WriteFixed writes one "removed path" line for each change. A folder
