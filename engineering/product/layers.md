@@ -24,9 +24,10 @@ named for readers: `getting-started/` (Diátaxis tutorials), `guides/`
 (how-to), `reference/` and `explanation/`. The track README gives the
 Diátaxis term once. Everywhere else, LDS uses the folder name.
 
-A type folder and its README exist only when the folder has a page. `lds
-new` makes them with the first page, and `lds check --fix` removes an
-empty one.
+A type README exists only when its folder has a page or a subfolder, or
+already has a README. `lds new` and `lds shape extract` create it with
+the first page. `lds check --fix` removes an empty type folder only when
+its README has a manifest entry, has no edits and has an empty index.
 
 Each track can also have an `other/` folder. It is for files that fit no
 layer and no user type and hold no lasting fact, such as a verification record

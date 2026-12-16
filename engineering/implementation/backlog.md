@@ -229,6 +229,14 @@ render that takes each label from the README's own link to that page.
 When that render matches, init records the README as clean, and
 `lds check` reports `index.label-stale` with the plain update as the fix.
 
+## Ignore .DS_Store in the empty type folder rule
+
+The rule `layout.empty-type` counts every file other than the README as
+content. macOS can add a `.DS_Store` file to a folder. Such a file stops
+the finding, and it stops `lds check --fix` from removing the folder.
+Make the rule ignore a known list of system files, such as `.DS_Store`
+and `Thumbs.db`. `--fix` would then delete them with the folder.
+
 ## Decide whether: lds check reports an empty layer folder
 
 `lds init` still creates a README in each used layer, also with no page.
