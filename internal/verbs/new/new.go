@@ -127,8 +127,8 @@ lds new does not change other text in the parent page, keeps its file
 mode, and does not change its manifest entry.
 
 The run prints "created <path>", and "updated <readme>" when it updated
-the README index, or "created <readme>" when it created one. For an appendix, it prints "created <appendix>" and
-"updated <parent page>".
+the README index, or "created <readme>" when it created one. For an
+appendix, it prints "created <appendix>" and "updated <parent page>".
 
 With --json, stdout is one JSON value. It holds
 the root, the kind, the template and its source, the created page with
