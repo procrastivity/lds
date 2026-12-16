@@ -50,15 +50,15 @@ rule covers the folder: run lds init, or add the line "updates/" to
 folder: run git rm -r --cached .lds/updates and commit.
 
 A user type folder that holds its README and nothing else gets the
-advisory finding layout.empty-type. A new project has no such folder, but
-an older lds init made one for each type. A folder with any other file,
-including a hidden file, is not empty. The finding says to run
-lds check --fix when .lds/manifest.yaml lists the README, the README still
-matches its hash and it holds only "No pages yet.". Otherwise the finding
-says why. The README has edits, or the manifest does not list it: move
-its text to a page or remove the folder by hand. Or the README index
-still lists a page: run lds template update on the README, then
-lds check --fix.
+advisory finding layout.empty-type. A new project has no such folder,
+but an older lds init made one for each type. A folder with any other
+file, including a hidden file, is not empty. The finding says to run
+lds check --fix when .lds/manifest.yaml lists the README, the README
+still matches its hash and it holds only "No pages yet.". Otherwise
+the finding says why. The README has edits, or the manifest does not
+list it: move its text to a page or remove the folder by hand. Or the
+README index still lists a page: run lds template update on the type
+README and on the user track README, then lds check --fix.
 
 A recorded type README that is missing from a folder with no page gets
 index.readme-missing with the same advice. Without --fix, check writes

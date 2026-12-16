@@ -280,7 +280,7 @@ func TestCheckEmptyTypes_Messages(t *testing.T) {
 			map[string]string{readme: emptyReadme},
 			map[string]string{readme: emptyReadme},
 			"- [A](a.md)",
-			"type folder has no page, but its README index still lists a page; run lds template update " + readme + ", then lds check --fix",
+			"type folder has no page, but its README index still lists a page; run lds template update " + readme + " docs/README.md, then lds check --fix",
 		},
 	}
 	for _, tt := range tests {

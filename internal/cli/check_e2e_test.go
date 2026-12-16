@@ -519,15 +519,25 @@ func TestCheck_FixStaleIndexAfterTemplateUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := runFrom(t, root, env, "check")
-	wantMsg := "docs/guides: advisory: layout.empty-type: type folder has no page, but its README index still lists a page; run lds template update docs/guides/README.md, then lds check --fix\n"
+	wantMsg := "docs/guides: advisory: layout.empty-type: type folder has no page, but its README index still lists a page; run lds template update docs/guides/README.md docs/README.md, then lds check --fix\n"
 	if !strings.Contains(r.stdout, wantMsg) {
 		t.Fatalf("check: stdout=%q", r.stdout)
 	}
-	if r := runFrom(t, root, env, "template", "update", "docs/guides/README.md"); r.exitCode != 0 {
+	if r := runFrom(t, root, env, "template", "update", "docs/guides/README.md", "docs/README.md"); r.exitCode != 0 {
 		t.Fatalf("template update: %s", r.stderr)
 	}
 	r = runFrom(t, root, env, "check", "--fix")
 	if !strings.Contains(r.stdout, "removed docs/guides/README.md\nremoved docs/guides/\n") {
 		t.Fatalf("check --fix: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if strings.Contains(r.stdout, ": error: ") || r.exitCode != 0 {
+		t.Fatalf("check --fix leaves an error: exit=%d stdout=%q", r.exitCode, r.stdout)
+	}
+	if c := runFrom(t, root, env, "check"); c.exitCode != 0 || strings.Contains(c.stdout, ": error: ") ||
+		strings.Contains(c.stdout, "link.broken") || strings.Contains(c.stdout, "index.") {
+		t.Fatalf("final check: exit=%d stdout=%q", c.exitCode, c.stdout)
+	}
+	if i := runFrom(t, root, env, "init"); i.exitCode != 0 || i.stdout != "lds init: already current\n" {
+		t.Fatalf("init: exit=%d stdout=%q stderr=%q", i.exitCode, i.stdout, i.stderr)
 	}
 }

@@ -149,7 +149,7 @@ func checkEmptyTypes(r *Report, root *safefs.Root, cfg *project.Config) error {
 		case readmeUnrecorded:
 			msg = "type folder has no page, and its README has no manifest entry; move its text to a page or remove the folder"
 		case readmeStaleIndex:
-			msg = "type folder has no page, but its README index still lists a page; run lds template update " + e.Readme + ", then lds check --fix"
+			msg = "type folder has no page, but its README index still lists a page; run lds template update " + e.Readme + " " + path.Join(cfg.Tracks.User, "README.md") + ", then lds check --fix"
 		default:
 			msg = "type folder has no page, and its README has edits; move its text to a page or remove the folder"
 		}
