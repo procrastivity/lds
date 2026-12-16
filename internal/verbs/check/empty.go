@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
@@ -91,6 +92,31 @@ func fixableReadme(root *safefs.Root, m *project.Manifest, rel string) (bool, er
 	return false, nil
 }
 
+// missingTypeReadme reports whether rel is the README of a user type
+// folder whose folder has no entry at all, or is gone. The caller knows
+// that the README itself is missing.
+func missingTypeReadme(root *safefs.Root, cfg *project.Config, rel string) (bool, error) {
+	if cfg.Tracks.User == "" || path.Base(rel) != readmeName {
+		return false, nil
+	}
+	dir := path.Dir(rel)
+	if path.Dir(dir) != cfg.Tracks.User || !slices.ContainsFunc(templates.UserFolders, func(f struct{ Folder, Var string }) bool {
+		return f.Folder == path.Base(dir)
+	}) {
+		return false, nil
+	}
+	des, err := root.ReadDir(dir)
+	switch {
+	case isNotExist(err):
+		return true, nil
+	case errors.Is(err, safefs.ErrSymlink):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return len(des) == 0, nil
+}
+
 // checkEmptyTypes reports each empty user type folder.
 func checkEmptyTypes(r *Report, root *safefs.Root, cfg *project.Config) error {
 	empty, err := findEmptyTypes(root, cfg)
@@ -118,12 +144,12 @@ type Fixed struct {
 // fixer repairs the fixable findings of one code. A later fix for another
 // code adds a row to fixers.
 type fixer struct {
-	code string
-	fix  func(w *scaffold.Writer, root *safefs.Root, cfg *project.Config) ([]Fixed, error)
+	codes []string
+	fix   func(w *scaffold.Writer, root *safefs.Root, cfg *project.Config) ([]Fixed, error)
 }
 
 var fixers = []fixer{
-	{code: codeLayoutEmptyType, fix: fixEmptyTypes},
+	{codes: []string{codeLayoutEmptyType, codeIndexReadmeMissing}, fix: fixEmptyTypes},
 }
 
 // Fix applies each fixer to proj, for the findings that rep holds. It
@@ -136,7 +162,7 @@ func Fix(proj *project.Project, rep *Report) ([]Fixed, error) {
 	var todo []fixer
 	for _, fx := range fixers {
 		for _, f := range rep.Findings {
-			if f.Code == fx.code && f.fixable {
+			if f.fixable && slices.Contains(fx.codes, f.Code) {
 				todo = append(todo, fx)
 				break
 			}
@@ -170,20 +196,32 @@ func fixEmptyTypes(w *scaffold.Writer, root *safefs.Root, cfg *project.Config) (
 		return nil, err
 	}
 	var fixed, dirs []Fixed
-	var failure error
 	for _, e := range empty {
 		if !e.Fixable {
 			continue
 		}
-		if failure = w.Remove(e.Readme); failure != nil {
-			break
+		if err := w.Remove(e.Readme); err != nil {
+			return fixed, err
 		}
 		w.RemoveEntry(e.Readme)
 		fixed = append(fixed, Fixed{Code: codeLayoutEmptyType, Action: "removed", Kind: "file", Path: e.Readme})
 		dirs = append(dirs, Fixed{Code: codeLayoutEmptyType, Action: "removed", Kind: "folder", Path: e.Dir})
 	}
-	if failure != nil {
-		return fixed, failure
+	// A recorded README that is missing from an empty type folder.
+	for _, e := range slices.Clone(w.Manifest.Files) {
+		if _, err := root.Stat(e.Path); !isNotExist(err) {
+			continue
+		}
+		if ok, err := missingTypeReadme(root, cfg, e.Path); err != nil {
+			return fixed, err
+		} else if !ok {
+			continue
+		}
+		w.RemoveEntry(e.Path)
+		fixed = append(fixed, Fixed{Code: codeIndexReadmeMissing, Action: "removed", Kind: "manifest-entry", Path: e.Path})
+		if _, err := root.Stat(path.Dir(e.Path)); err == nil {
+			dirs = append(dirs, Fixed{Code: codeIndexReadmeMissing, Action: "removed", Kind: "folder", Path: path.Dir(e.Path)})
+		}
 	}
 	// The manifest no longer lists the READMEs, so write it first.
 	w.ManifestStatus = scaffold.StatusCurrent
@@ -208,8 +246,11 @@ func fixEmptyTypes(w *scaffold.Writer, root *safefs.Root, cfg *project.Config) (
 func WriteFixed(w io.Writer, fixed []Fixed) error {
 	for _, f := range fixed {
 		p := f.Path
-		if f.Kind == "folder" {
+		switch f.Kind {
+		case "folder":
 			p += "/"
+		case "manifest-entry":
+			p = "manifest entry of " + p
 		}
 		if _, err := fmt.Fprintf(w, "%s %s\n", f.Action, p); err != nil {
 			return err

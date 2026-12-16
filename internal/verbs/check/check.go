@@ -57,12 +57,14 @@ matches its hash and it holds only "No pages yet.". Otherwise the README
 has edits, or the manifest does not list it. Then the finding says to
 move its text to a page or to remove the folder by hand.
 
-Without --fix, check writes nothing. With --fix, check removes the README,
-its manifest entry and the empty folder for each fixable finding. It
-prints one line for each removal, such as "removed docs/guides/README.md".
+A recorded type README that is missing from a folder with no page gets
+index.readme-missing with the same advice. Without --fix, check writes
+nothing. With --fix, check removes the README, its manifest entry and the
+empty folder for each fixable finding. For a missing README it drops the
+manifest entry and the empty folder. It prints one line for each removal, such as "removed docs/guides/README.md".
 It then checks again and reports the second run. The exit code follows
 the second run. With --json, the report gets a fixed list with the
-code, action, kind (file or folder) and path of each change. The list is
+code, action, kind (file, folder or manifest-entry) and path of each change. The list is
 absent when --fix changed nothing.
 
 Each finding prints as one line: path:line: severity: code: message,

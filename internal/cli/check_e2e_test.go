@@ -429,3 +429,42 @@ func TestCheck_FixJSON(t *testing.T) {
 		t.Fatalf("fixed = %+v, findings = %s", p.Fixed, p.Findings)
 	}
 }
+
+func TestCheck_FixMissingTypeReadme(t *testing.T) {
+	env := initEnv(t)
+	root := emptyTypeProject(t, env)
+	// The user deletes the recorded README by hand. The folder is empty.
+	if err := os.Remove(filepath.Join(root, "docs", "guides", "README.md")); err != nil {
+		t.Fatal(err)
+	}
+	r := runFrom(t, root, env, "check")
+	want := "docs/guides/README.md: advisory: index.readme-missing: recorded README is missing and its type folder has no page; run lds check --fix to drop its entry in .lds/manifest.yaml\n"
+	if r.exitCode != 0 || r.stdout != want {
+		t.Fatalf("check: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	r = runFrom(t, root, env, "check", "--fix")
+	if r.exitCode != 0 || r.stdout != "removed manifest entry of docs/guides/README.md\nremoved docs/guides/\n" {
+		t.Fatalf("check --fix: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if r := runFrom(t, root, env, "check"); r.exitCode != 0 || r.stdout != "" {
+		t.Fatalf("second check: exit=%d stdout=%q", r.exitCode, r.stdout)
+	}
+	if r := runFrom(t, root, env, "init"); r.exitCode != 0 || !strings.Contains(r.stdout, "already current") {
+		t.Fatalf("init: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+}
+
+func TestCheck_MissingReadmeWithPageStaysPlain(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	if r := runFrom(t, root, env, "new", "guide", "Save logs", "--slug", "save-logs"); r.exitCode != 0 {
+		t.Fatal(r.stderr)
+	}
+	if err := os.Remove(filepath.Join(root, "docs", "guides", "README.md")); err != nil {
+		t.Fatal(err)
+	}
+	r := runFrom(t, root, env, "check")
+	if !strings.Contains(r.stdout, "index.readme-missing: folder has no README.md to index its pages") || strings.Contains(r.stdout, "--fix") {
+		t.Fatalf("check: stdout=%q", r.stdout)
+	}
+}

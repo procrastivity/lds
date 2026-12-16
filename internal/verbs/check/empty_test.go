@@ -163,3 +163,83 @@ func TestFix_EmptyTypes(t *testing.T) {
 		t.Fatalf("second fix = %+v, %v", again, err)
 	}
 }
+
+func TestFix_MissingTypeReadme(t *testing.T) {
+	const readme = "docs/guides/README.md"
+	const other = "docs/reference/README.md"
+	tests := []struct {
+		name  string
+		files map[string]string
+		fix   bool
+	}{
+		{"folder gone", nil, true},
+		{"empty folder", map[string]string{"docs/guides/.keep": ""}, false}, // hidden file is content
+		{"folder with a page", map[string]string{"docs/guides/a.md": "# A\n"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root, cfg := emptyTypeProject(t, tt.files, map[string]string{readme: emptyReadme, other: emptyReadme}, templates.EmptyIndex)
+			// The reference README is missing too, but its folder has a page.
+			if err := os.MkdirAll(filepath.Join(root.Path(), "docs", "reference"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root.Path(), "docs", "reference", "x.md"), []byte("# X\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			proj := &project.Project{Root: root.Path(), Config: cfg}
+			rep, err := Run(proj)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range rep.Findings {
+				if f.Code == codeIndexReadmeMissing && f.Path == readme && f.fixable != tt.fix {
+					t.Fatalf("finding %+v fixable = %v, want %v", f, f.fixable, tt.fix)
+				}
+				if f.Path == other && f.Code == codeIndexReadmeMissing && f.fixable {
+					t.Fatalf("finding for a folder with a page is fixable: %+v", f)
+				}
+			}
+			fixed, err := Fix(proj, rep)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, _ := os.ReadFile(filepath.Join(root.Path(), project.ManifestFile))
+			if tt.fix {
+				if len(fixed) != 1 || fixed[0].Kind != "manifest-entry" || fixed[0].Path != readme {
+					t.Fatalf("fixed = %+v", fixed)
+				}
+				if strings.Contains(string(m), readme) {
+					t.Fatalf("manifest still lists %s", readme)
+				}
+			} else if len(fixed) != 0 || !strings.Contains(string(m), readme) {
+				t.Fatalf("fixed = %+v, manifest %s", fixed, m)
+			}
+			if !strings.Contains(string(m), other) {
+				t.Fatalf("manifest lost %s", other)
+			}
+		})
+	}
+}
+
+func TestFix_MissingTypeReadmeRemovesEmptyFolder(t *testing.T) {
+	const readme = "docs/guides/README.md"
+	root, cfg := emptyTypeProject(t, nil, map[string]string{readme: emptyReadme}, templates.EmptyIndex)
+	if err := os.MkdirAll(filepath.Join(root.Path(), "docs", "guides"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	proj := &project.Project{Root: root.Path(), Config: cfg}
+	rep, err := Run(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixed, err := Fix(proj, rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fixed) != 2 || fixed[1].Kind != "folder" {
+		t.Fatalf("fixed = %+v", fixed)
+	}
+	if _, err := os.Stat(filepath.Join(root.Path(), "docs", "guides")); !os.IsNotExist(err) {
+		t.Fatalf("folder remains: %v", err)
+	}
+}
