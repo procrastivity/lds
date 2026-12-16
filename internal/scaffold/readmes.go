@@ -61,7 +61,8 @@ func (f Folder) Index(root *safefs.Root) (string, error) {
 
 // Readmes lists the READMEs of the config's tracks and used layers, sorted
 // by path: the engineering README, one for each used layer, and the user
-// root and type READMEs when it has a user track. Each one's Values builds its
+// root README when it has a user track, and a type README for each type
+// folder that has pages or a README. Each one's Values builds its
 // variables from the files below root: init renders a README with them,
 // and new rebuilds one index variable with Folders.
 func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
@@ -115,13 +116,9 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 				Dir: path.Join(user, f.Folder), Var: templates.VarIndex,
 				Exts: templates.PageExts(templates.PlaceUser, f.Folder),
 			}}
-			out = append(out, Readme{
-				Path: path.Join(user, f.Folder, ReadmeName), Template: templates.UserTypeReadme(),
-				Folders: typeFolders,
-				Values: indexValues(root, typeFolders, map[string]string{
-					templates.VarTitle: layerTitle(strings.ReplaceAll(f.Folder, "-", " ")),
-				}),
-			})
+			if r, ok := typeReadme(root, user, f.Folder, typeFolders); ok {
+				out = append(out, r)
+			}
 		}
 		userOther := otherFolder(user, templates.VarOther, templates.OtherSentence)
 		folders = append(folders, userOther)
@@ -187,6 +184,34 @@ func otherReadme(root *safefs.Root, track Folder) (Readme, bool) {
 		Template: templates.OtherReadme(),
 		Folders:  folders,
 		Values:   indexValues(root, folders, nil),
+		Optional: true,
+	}, true
+}
+
+// typeReadme is the README of the user type folder name. It exists when
+// the folder has pages, or when its README is there already, so an index
+// that lost its last page renders the empty index. ok is false for a
+// folder with no pages and no README. A verb that adds the first page
+// creates the README (Optional).
+func typeReadme(root *safefs.Root, user, name string, folders []Folder) (Readme, bool) {
+	dir := path.Join(user, name)
+	exts := templates.PageExts(templates.PlaceUser, name)
+	entries, err := Pages(root, dir, "", exts, nil)
+	if err != nil {
+		return Readme{}, false
+	}
+	readme := path.Join(dir, ReadmeName)
+	if len(entries) == 0 {
+		if info, err := root.Stat(readme); err != nil || !info.Mode().IsRegular() {
+			return Readme{}, false
+		}
+	}
+	return Readme{
+		Path: readme, Template: templates.UserTypeReadme(),
+		Folders: folders,
+		Values: indexValues(root, folders, map[string]string{
+			templates.VarTitle: layerTitle(strings.ReplaceAll(name, "-", " ")),
+		}),
 		Optional: true,
 	}, true
 }

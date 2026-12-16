@@ -52,10 +52,6 @@ var initFresh = []string{
 	".lds/config.yaml",
 	".lds/.gitignore",
 	"docs/README.md",
-	"docs/explanation/README.md",
-	"docs/getting-started/README.md",
-	"docs/guides/README.md",
-	"docs/reference/README.md",
 	"engineering/README.md",
 	"engineering/architecture/README.md",
 	"engineering/decisions/README.md",
@@ -270,7 +266,46 @@ func TestInit_PartialFailure(t *testing.T) {
 	}
 	env := parseErrorEnvelope(t, r.stderr)
 	if !strings.Contains(env.Error.Message, "permission denied") ||
-		!strings.HasSuffix(env.Error.Message, "created before the failure: .lds/config.yaml, .lds/.gitignore, docs/README.md, docs/explanation/README.md, docs/getting-started/README.md, docs/guides/README.md, docs/reference/README.md, engineering/README.md, engineering/architecture/README.md, engineering/decisions/README.md, engineering/implementation/README.md, .lds/manifest.yaml") {
+		!strings.HasSuffix(env.Error.Message, "created before the failure: .lds/config.yaml, .lds/.gitignore, docs/README.md, engineering/README.md, engineering/architecture/README.md, engineering/decisions/README.md, engineering/implementation/README.md, .lds/manifest.yaml") {
 		t.Fatalf("error = %+v", env.Error)
+	}
+}
+
+// TestInit_NoTypeReadmeWithoutPages checks that a fresh init creates no
+// README in an empty user type folder, and that new creates the type
+// README with the first page and updates the user root README.
+func TestInit_NoTypeReadmeWithoutPages(t *testing.T) {
+	root := initRoot(t)
+	env := initEnv(t)
+	if r := runFrom(t, root, env, "init"); r.exitCode != 0 {
+		t.Fatalf("init: %s", r.stderr)
+	}
+	for _, f := range []string{"getting-started", "guides", "reference", "explanation"} {
+		if _, err := os.Stat(filepath.Join(root, "docs", f, "README.md")); !os.IsNotExist(err) {
+			t.Fatalf("docs/%s/README.md after a fresh init: err=%v", f, err)
+		}
+	}
+	root1, err := os.ReadFile(filepath.Join(root, "docs", "README.md"))
+	if err != nil || !strings.Contains(string(root1), "No pages yet.") {
+		t.Fatalf("docs/README.md: err=%v\n%s", err, root1)
+	}
+
+	r := runFrom(t, root, env, "new", "guide", "Save logs")
+	if r.exitCode != 0 || r.stdout != "created docs/guides/save-logs.md\nupdated docs/README.md\ncreated docs/guides/README.md\n" {
+		t.Fatalf("new: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	typeIdx, err := os.ReadFile(filepath.Join(root, "docs", "guides", "README.md"))
+	if err != nil || !strings.Contains(string(typeIdx), "(save-logs.md)") {
+		t.Fatalf("docs/guides/README.md: err=%v\n%s", err, typeIdx)
+	}
+	rootIdx, err := os.ReadFile(filepath.Join(root, "docs", "README.md"))
+	if err != nil || !strings.Contains(string(rootIdx), "guides/save-logs.md") {
+		t.Fatalf("docs/README.md: err=%v\n%s", err, rootIdx)
+	}
+	if c := runFrom(t, root, env, "check"); strings.Contains(c.stdout, "index.") {
+		t.Fatalf("check reports an index finding: %q", c.stdout)
+	}
+	if a := runFrom(t, root, env, "init"); a.stdout != "lds init: already current\n" {
+		t.Fatalf("rerun: exit=%d stdout=%q", a.exitCode, a.stdout)
 	}
 }

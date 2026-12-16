@@ -392,8 +392,8 @@ func TestRun_IndexUserFolders(t *testing.T) {
 	res := run(t, proj)
 	want := []Readme{
 		{Path: "docs/README.md", Status: ReadmeUpdated, Pages: []string{"docs/guides/guide.md", "docs/reference/ref.md"}},
-		{Path: "docs/guides/README.md", Status: ReadmeUpdated, Pages: []string{"docs/guides/guide.md"}},
-		{Path: "docs/reference/README.md", Status: ReadmeUpdated, Pages: []string{"docs/reference/ref.md"}},
+		{Path: "docs/guides/README.md", Status: ReadmeCreated, Pages: []string{"docs/guides/guide.md"}},
+		{Path: "docs/reference/README.md", Status: ReadmeCreated, Pages: []string{"docs/reference/ref.md"}},
 	}
 	if !slices.EqualFunc(res.Readmes, want, readmeEqual) {
 		t.Fatalf("readmes = %+v", res.Readmes)
@@ -519,6 +519,8 @@ func TestRun_OtherFoldersHealLinks(t *testing.T) {
 		entry("b", "docs/other/handoffs/b.md", "", "docs/handoffs/b.md:1-3"),
 	))
 	write(t, proj.Root, "README.md", "# Project\n")
+	// init no longer creates the type README that a.md links to.
+	write(t, proj.Root, "docs/getting-started/README.md", "# Getting started\n\n## Getting started\n")
 	write(t, proj.Root, "docs/handoffs/shot.png", "png")
 	rep, _, err := Run(proj)
 	if err != nil {
