@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -372,7 +373,7 @@ func TestCheck_FixEmptyType(t *testing.T) {
 
 	r := runFrom(t, root, env, "check", "--fix")
 	want := "removed docs/guides/README.md\nremoved docs/guides/\n" +
-		"docs/reference: advisory: layout.empty-type: type folder has no page, and its README has edits or no manifest entry; move its text to a page or remove the folder\n"
+		"docs/reference: advisory: layout.empty-type: type folder has no page, and its README has no manifest entry; move its text to a page or remove the folder\n"
 	if r.exitCode != 0 || r.stdout != want {
 		t.Fatalf("check --fix: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
 	}
@@ -481,5 +482,52 @@ func TestCheck_MissingReadmeWithPageStaysPlain(t *testing.T) {
 	r := runFrom(t, root, env, "check")
 	if !strings.Contains(r.stdout, "index.readme-missing: folder has no README.md to index its pages") || strings.Contains(r.stdout, "--fix") {
 		t.Fatalf("check: stdout=%q", r.stdout)
+	}
+}
+
+func TestCheck_FixJSONError(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("a file mode does not stop this user from writing")
+	}
+	env := initEnv(t)
+	root := emptyTypeProject(t, env)
+	lds := filepath.Join(root, ".lds")
+	if err := os.Chmod(lds, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(lds, 0o755) })
+
+	r := runFrom(t, root, env, "check", "--fix", "--json")
+	if r.exitCode != 4 {
+		t.Fatalf("check --fix --json: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if strings.Contains(r.stdout, "removed") {
+		t.Fatalf("stdout holds text: %q", r.stdout)
+	}
+	if r.stdout != "" && !json.Valid([]byte(r.stdout)) {
+		t.Fatalf("stdout is not JSON: %q", r.stdout)
+	}
+}
+
+func TestCheck_FixStaleIndexAfterTemplateUpdate(t *testing.T) {
+	env := initEnv(t)
+	root := newProject(t, env)
+	if r := runFrom(t, root, env, "new", "guide", "Save logs", "--slug", "save-logs"); r.exitCode != 0 {
+		t.Fatalf("new: %s", r.stderr)
+	}
+	if err := os.Remove(filepath.Join(root, "docs", "guides", "save-logs.md")); err != nil {
+		t.Fatal(err)
+	}
+	r := runFrom(t, root, env, "check")
+	wantMsg := "docs/guides: advisory: layout.empty-type: type folder has no page, but its README index still lists a page; run lds template update docs/guides/README.md, then lds check --fix\n"
+	if !strings.Contains(r.stdout, wantMsg) {
+		t.Fatalf("check: stdout=%q", r.stdout)
+	}
+	if r := runFrom(t, root, env, "template", "update", "docs/guides/README.md"); r.exitCode != 0 {
+		t.Fatalf("template update: %s", r.stderr)
+	}
+	r = runFrom(t, root, env, "check", "--fix")
+	if !strings.Contains(r.stdout, "removed docs/guides/README.md\nremoved docs/guides/\n") {
+		t.Fatalf("check --fix: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
 	}
 }
