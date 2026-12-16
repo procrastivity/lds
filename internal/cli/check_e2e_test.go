@@ -73,12 +73,25 @@ func TestCheck_IndexGaps(t *testing.T) {
 			{"engineering/specs", "index.folder-unlinked", "error"},
 		})
 	})
-	for _, folder := range []string{"getting-started", "guides", "reference", "explanation"} {
+	for _, tc := range []struct{ folder, kind string }{
+		{"getting-started", "getting-started"},
+		{"guides", "guide"},
+		{"reference", "user-reference"},
+		{"explanation", "explanation"},
+	} {
+		folder := tc.folder
 		t.Run(folder, func(t *testing.T) {
 			env := initEnv(t)
 			root := newProject(t, env)
 			dir := "docs/" + folder
-			// init creates no README in an empty type folder.
+			// init creates no README in an empty type folder, so lds new
+			// creates and records it. Then the test removes it.
+			if r := runFrom(t, root, env, "new", tc.kind, "Usage", "--slug", "usage"); r.exitCode != 0 {
+				t.Fatalf("new: %s", r.stderr)
+			}
+			if err := os.Remove(filepath.Join(root, filepath.FromSlash(dir), "README.md")); err != nil {
+				t.Fatal(err)
+			}
 			// A page link in the root does not replace a type-folder index.
 			initWrite(t, root, dir+"/usage.md", "# Usage\n\n[Full detail](../../engineering/reference/)\n")
 			initWrite(t, root, "docs/README.md", "# Docs\n\n[Usage]("+folder+"/usage.md)\n")
@@ -91,6 +104,7 @@ func TestCheck_IndexGaps(t *testing.T) {
 			initWrite(t, root, "docs/README.md", "# Docs\n\n[Type]("+folder+"/README.md)\n")
 			check(t, root, env, 1, []finding{
 				{"docs/README.md", "index.readme-drift", "advisory"},
+				{dir + "/README.md", "index.readme-drift", "advisory"},
 				{dir + "/usage.md", "index.page-unlinked", "error"},
 			})
 			initWrite(t, root, dir+"/README.md", "# Index\n\n[Usage](usage.md)\n")
@@ -98,6 +112,7 @@ func TestCheck_IndexGaps(t *testing.T) {
 			initWrite(t, root, "docs/README.md", "# Docs\n\n[Type]("+folder+"/)\n")
 			check(t, root, env, 0, []finding{
 				{"docs/README.md", "index.readme-drift", "advisory"},
+				{dir + "/README.md", "index.readme-drift", "advisory"},
 			})
 		})
 	}
