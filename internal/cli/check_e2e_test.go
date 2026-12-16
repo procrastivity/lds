@@ -311,3 +311,121 @@ func TestCheck_FeaturePage(t *testing.T) {
 		t.Fatalf("guidance lines = %v, want %v", got, want)
 	}
 }
+
+// emptyTypeProject returns a project whose docs/guides/ folder holds only
+// a recorded, unedited README with the empty index. It is the state that
+// an older lds init made for each type folder. The setup adds a guide with
+// lds new, deletes the page, and refreshes both indexes with
+// lds template update.
+func emptyTypeProject(t *testing.T, env []string) string {
+	t.Helper()
+	root := newProject(t, env)
+	if r := runFrom(t, root, env, "new", "guide", "Save logs", "--slug", "save-logs"); r.exitCode != 0 {
+		t.Fatalf("new: %s", r.stderr)
+	}
+	if err := os.Remove(filepath.Join(root, "docs", "guides", "save-logs.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"docs/guides/README.md", "docs/README.md"} {
+		if r := runFrom(t, root, env, "template", "update", rel); r.exitCode != 0 {
+			t.Fatalf("template update %s: exit=%d %s", rel, r.exitCode, r.stderr)
+		}
+	}
+	return root
+}
+
+func TestCheck_EmptyTypeAdvisory(t *testing.T) {
+	env := initEnv(t)
+	root := emptyTypeProject(t, env)
+	r := runFrom(t, root, env, "check")
+	want := "docs/guides: advisory: layout.empty-type: type folder has no page; run lds check --fix to remove it\n"
+	if r.exitCode != 0 || r.stdout != want {
+		t.Fatalf("check: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	// Without --fix, check writes nothing.
+	if _, err := os.Stat(filepath.Join(root, "docs", "guides", "README.md")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheck_FixEmptyType(t *testing.T) {
+	env := initEnv(t)
+	root := emptyTypeProject(t, env)
+	// An edited README of another type folder stays, with a finding that
+	// is not fixable.
+	initWrite(t, root, "docs/reference/README.md", "# Reference\n\nMy notes.\n")
+
+	r := runFrom(t, root, env, "check", "--fix")
+	want := "removed docs/guides/README.md\nremoved docs/guides/\n" +
+		"docs/reference: advisory: layout.empty-type: type folder has no page, and its README has edits or no manifest entry; move its text to a page or remove the folder\n"
+	if r.exitCode != 0 || r.stdout != want {
+		t.Fatalf("check --fix: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "guides")); !os.IsNotExist(err) {
+		t.Fatalf("docs/guides remains: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "reference", "README.md")); err != nil {
+		t.Fatalf("edited README: %v", err)
+	}
+	m, err := os.ReadFile(filepath.Join(root, ".lds", "manifest.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(m), "docs/guides/README.md") {
+		t.Fatalf("manifest still records the README:\n%s", m)
+	}
+
+	// A fixed project has nothing more to fix.
+	if r := runFrom(t, root, env, "check", "--fix"); r.exitCode != 0 || strings.Contains(r.stdout, "removed") || strings.Contains(r.stdout, "docs/guides") {
+		t.Fatalf("second check --fix: exit=%d stdout=%q", r.exitCode, r.stdout)
+	}
+}
+
+func TestCheck_FixEmptyTypeClean(t *testing.T) {
+	env := initEnv(t)
+	root := emptyTypeProject(t, env)
+	if r := runFrom(t, root, env, "check", "--fix"); r.exitCode != 0 || r.stdout != "removed docs/guides/README.md\nremoved docs/guides/\n" {
+		t.Fatalf("check --fix: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if r := runFrom(t, root, env, "check"); r.exitCode != 0 || r.stdout != "" {
+		t.Fatalf("check: exit=%d stdout=%q", r.exitCode, r.stdout)
+	}
+	// The README is optional, so init does not make it again.
+	if r := runFrom(t, root, env, "init"); r.exitCode != 0 || !strings.Contains(r.stdout, "already current") {
+		t.Fatalf("init: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "guides")); !os.IsNotExist(err) {
+		t.Fatalf("init made docs/guides again: %v", err)
+	}
+}
+
+func TestCheck_FixJSON(t *testing.T) {
+	env := initEnv(t)
+	root := emptyTypeProject(t, env)
+
+	// Without --fix, the report has no fixed list.
+	r := runFrom(t, root, env, "check", "--json")
+	if r.exitCode != 0 || strings.Contains(r.stdout, `"fixed"`) {
+		t.Fatalf("check --json: exit=%d stdout=%q", r.exitCode, r.stdout)
+	}
+
+	r = runFrom(t, root, env, "check", "--fix", "--json")
+	if r.exitCode != 0 || strings.Count(strings.TrimSpace(r.stdout), "\n") != 0 {
+		t.Fatalf("check --fix --json: exit=%d stdout=%q stderr=%q", r.exitCode, r.stdout, r.stderr)
+	}
+	var p struct {
+		Findings []json.RawMessage
+		Fixed    []struct{ Code, Action, Kind, Path string }
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &p); err != nil {
+		t.Fatal(err)
+	}
+	type fx = struct{ Code, Action, Kind, Path string }
+	want := []fx{
+		{"layout.empty-type", "removed", "file", "docs/guides/README.md"},
+		{"layout.empty-type", "removed", "folder", "docs/guides"},
+	}
+	if !reflect.DeepEqual(p.Fixed, want) || len(p.Findings) != 0 {
+		t.Fatalf("fixed = %+v, findings = %s", p.Fixed, p.Findings)
+	}
+}

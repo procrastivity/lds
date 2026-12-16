@@ -193,8 +193,11 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 			index = append(index, templates.Entry{File: f.Folder + "/", Title: "All pages"})
 			typeIndex = append(typeIndex, templates.Entry{File: file, Title: sampleVars[templates.VarTitle]})
 		}
-		write(t, root, path.Join("docs", f.Folder, "README.md"), render(t, templates.UserTypeReadme(),
-			map[string]string{templates.VarTitle: f.Folder, templates.VarIndex: templates.Index(typeIndex)}))
+		// A type folder gets its README with its first page.
+		if len(typeIndex) > 0 {
+			write(t, root, path.Join("docs", f.Folder, "README.md"), render(t, templates.UserTypeReadme(),
+				map[string]string{templates.VarTitle: f.Folder, templates.VarIndex: templates.Index(typeIndex)}))
+		}
 		userVars[f.Var] = templates.Index(index)
 	}
 	write(t, root, "docs/README.md", render(t, templates.UserReadme(), userVars))

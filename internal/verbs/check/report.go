@@ -29,6 +29,9 @@ type Finding struct {
 	Path     string   `json:"path"`
 	Line     int      `json:"line"`
 	Message  string   `json:"message"`
+
+	// fixable is true when lds check --fix can repair the finding.
+	fixable bool
 }
 
 // Skipped is a construct that check did not examine, with the reason.
@@ -52,6 +55,9 @@ type Report struct {
 	Findings      []Finding `json:"findings"`
 	Skipped       []Skipped `json:"skipped"`
 	Summary       Summary   `json:"summary"`
+	// Fixed lists the changes that --fix made. It is omitted when no fix
+	// ran or --fix changed nothing.
+	Fixed []Fixed `json:"fixed,omitempty"`
 }
 
 // NewReport returns an empty report for root.

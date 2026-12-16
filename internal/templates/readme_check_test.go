@@ -129,6 +129,9 @@ func TestReadmes_PassCheck(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, f := range report.Findings {
+				if f.Code == "layout.empty-type" {
+					continue // the test renders the README of an empty type folder on purpose
+				}
 				t.Errorf("%s:%d: %s: %s: %s", f.Path, f.Line, f.Severity, f.Code, f.Message)
 			}
 			if len(report.Skipped) != 0 {
