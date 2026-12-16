@@ -18,14 +18,6 @@ files:
         - [All pages](reference/)
         - [Project assets](reference/project-assets.md)
     rendered: sha256:7e746ce8e06cc226c986853fbef52314ef2a0e6af4e204669b2ab36f67021b9c
-  - path: docs/explanation/README.md
-    asset: templates/readme-user-type.md
-    source: embedded
-    template: sha256:ae12f654b78bf6c2bb7d1c1ed82a15f506d364ec7e80a54c66e9efc7d0480942
-    vars:
-      index: No pages yet.
-      title: Explanation
-    rendered: sha256:2ab7e67f6c4ea3202a87b24c38222239d7d988352bdbebfda2c190aef276abc4
   - path: docs/getting-started/README.md
     asset: templates/readme-user-type.md
     source: embedded
