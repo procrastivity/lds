@@ -2,20 +2,20 @@
   # Generated from contrib/binary-flake.nix.in on main by
   # contrib/promote-stable (stable, bin-vX.Y.Z; once per release) and
   # contrib/publish-unstable (unstable; once per build). Do not edit.
-  description = "lds v0.0.6, prebuilt binaries";
+  description = "lds v0.0.7, prebuilt binaries";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/ac62194c3917d5f474c1a844b6fd6da2db95077d";
 
   outputs = { self, nixpkgs }:
     let
-      version = "0.0.6";
+      version = "0.0.7";
 
       # Each build publishes these binaries and no others, so other
       # systems get no package here. To build from source, use the flake
       # on main or at a release tag instead of this branch.
       assets = {
-        x86_64-linux = { name = "lds-linux-amd64"; hash = "sha256-d7GWQK4AIpxICToSRf4/QAvYPijeFynUiHAGQdqkUn0="; };
-        aarch64-darwin = { name = "lds-darwin-arm64"; hash = "sha256-yD786PqfrPga1XN8NJpdxVEEkhXrrRudoIvme8DvJ5o="; };
+        x86_64-linux = { name = "lds-linux-amd64"; hash = "sha256-6nvZGJ7OrUl958icH3hWJ7Rgkkprsd7kor2ka8mlgUs="; };
+        aarch64-darwin = { name = "lds-darwin-arm64"; hash = "sha256-iFeSlsD8AhL1ioa9l35tFB9DtyxkHgcTsWD+YfBgqpM="; };
       };
 
       forEachSystem = nixpkgs.lib.genAttrs (builtins.attrNames assets);
@@ -31,7 +31,7 @@
             pname = "lds";
             inherit version;
             src = pkgs.fetchurl {
-              url = "https://github.com/procrastivity/lds/releases/download/v0.0.6/${asset.name}";
+              url = "https://github.com/procrastivity/lds/releases/download/v0.0.7/${asset.name}";
               inherit (asset) hash;
             };
             dontUnpack = true;
