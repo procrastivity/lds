@@ -36,7 +36,8 @@ func long() string {
 		fmt.Fprintf(&layers, "  %-15s %s (default: %s)\n", name, strings.Join(templates.Options(name), ", "), def)
 	}
 	return `Set up LDS in a project: write its config, and write a README in each
-track root, used layer folder and user type folder.
+track root, used layer folder, and user type folder that has a page or
+a subfolder.
 
 lds init works in the current folder, or in the folder that
 --project-root names. It does not look in the folders above. When that
@@ -56,11 +57,14 @@ lds init does these steps:
      the file with the line "updates/". When the file exists without
      that line, it adds the line and keeps the other lines.
   3. It writes a README.md in the engineering track root, in each layer
-     folder that the config uses, in the user track root, and in its four
-     type folders. Each README lists the pages in its folder. The user
-     root also links populated type folders and survey stay files in
-     that root. A template in
-     .lds/assets/templates/ replaces the shipped template.
+     folder that the config uses, in the user track root, and in each of
+     its four type folders that have a page or a subfolder. A type folder
+     with neither gets no README. lds new and lds shape extract create it
+     with the first page. A type README that exists in a folder with no
+     page stays, and init records it. Each README lists the pages in its
+     folder. The user root also links populated type folders and survey
+     stay files in that root. A template in .lds/assets/templates/
+     replaces the shipped template.
   4. It records each README that it writes in .lds/manifest.yaml, with
      the template and the values that rebuild the file.
   5. It records each README that exists with no manifest entry. It

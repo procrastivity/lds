@@ -85,7 +85,7 @@ func TestNew_Created(t *testing.T) {
 
 	// -v names the root on stderr.
 	v := runFrom(t, root, env, "new", "guide", "Send logs to a file", "-v")
-	if v.exitCode != 0 || v.stdout != "created docs/guides/send-logs-to-a-file.md\nupdated docs/README.md\nupdated docs/guides/README.md\n" || v.stderr != "new: project root "+root+"\n" {
+	if v.exitCode != 0 || v.stdout != "created docs/guides/send-logs-to-a-file.md\nupdated docs/README.md\ncreated docs/guides/README.md\n" || v.stderr != "new: project root "+root+"\n" {
 		t.Fatalf("new -v: exit=%d stdout=%q stderr=%q", v.exitCode, v.stdout, v.stderr)
 	}
 
@@ -108,6 +108,11 @@ func TestNew_UserIndexProtection(t *testing.T) {
 			initWrite(t, root, ".lds/assets/templates/readme-user-type.md", "# Our index\n\n{{index}}\n")
 			if r := runFrom(t, root, env, "init"); r.exitCode != 0 {
 				t.Fatalf("init: %s", r.stderr)
+			}
+			// The first guide creates docs/guides/README.md, so that it has
+			// a manifest entry before the test edits it.
+			if r := runFrom(t, root, env, "new", "guide", "Seed"); r.exitCode != 0 {
+				t.Fatalf("seed: %s", r.stderr)
 			}
 			for _, rel := range edited {
 				initWrite(t, root, rel, "# Kept\n\nA local note.\n")

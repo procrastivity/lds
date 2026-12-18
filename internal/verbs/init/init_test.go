@@ -185,10 +185,6 @@ func checkManifest(t *testing.T, root string, edited ...string) *project.Manifes
 
 var defaultReadmes = []string{
 	"docs/README.md",
-	"docs/explanation/README.md",
-	"docs/getting-started/README.md",
-	"docs/guides/README.md",
-	"docs/reference/README.md",
 	"engineering/README.md",
 	"engineering/architecture/README.md",
 	"engineering/decisions/README.md",
@@ -252,10 +248,6 @@ thresholds:
 				"eng/product/README.md",
 				"eng/specs/README.md",
 				"site/user docs/README.md",
-				"site/user docs/explanation/README.md",
-				"site/user docs/getting-started/README.md",
-				"site/user docs/guides/README.md",
-				"site/user docs/reference/README.md",
 			}),
 			absent: []string{"eng/reference", "docs", "engineering"},
 		},
@@ -569,10 +561,6 @@ func TestRun_ExistingConfig(t *testing.T) {
 			want := []string{
 				project.IgnoreFile,
 				"docs/README.md",
-				"docs/explanation/README.md",
-				"docs/getting-started/README.md",
-				"docs/guides/README.md",
-				"docs/reference/README.md",
 				"engineering/README.md",
 				"engineering/product/README.md",
 				"engineering/reference/README.md",
@@ -924,10 +912,6 @@ func TestRun_PartialFailure(t *testing.T) {
 		project.ConfigFile,
 		project.IgnoreFile,
 		"docs/README.md",
-		"docs/explanation/README.md",
-		"docs/getting-started/README.md",
-		"docs/guides/README.md",
-		"docs/reference/README.md",
 		"engineering/README.md",
 		"engineering/architecture/README.md",
 		"engineering/decisions/README.md",
@@ -942,8 +926,8 @@ func TestRun_PartialFailure(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	m := checkManifest(t, root)
-	if len(m.Files) != 9 {
-		t.Fatalf("manifest has %d entries, want the 9 created READMEs", len(m.Files))
+	if len(m.Files) != 5 {
+		t.Fatalf("manifest has %d entries, want the 5 created READMEs", len(m.Files))
 	}
 }
 

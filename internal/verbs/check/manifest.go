@@ -47,10 +47,17 @@ func checkReadmeManifest(r *Report, root *safefs.Root, cfg *project.Config) erro
 			if missing[e.Path] {
 				continue // the folder's index check already reported it
 			}
-			r.Add(Finding{
+			f := Finding{
 				Code: codeIndexReadmeMissing, Severity: Advisory, Path: e.Path,
 				Message: "recorded README is missing; its entry remains in " + project.ManifestFile,
-			})
+			}
+			if ok, err := missingTypeReadme(root, cfg, e.Path); err != nil {
+				return err
+			} else if ok {
+				f.Message = "recorded README is missing and its type folder has no page; run lds check --fix to drop its entry in " + project.ManifestFile
+				f.fixable = true
+			}
+			r.Add(f)
 		case errors.Is(err, safefs.ErrSymlink), errors.Is(err, safefs.ErrNotRegular), errors.Is(err, safefs.ErrTooLarge):
 			r.Skip(Skipped{Path: e.Path, Code: skipStructureUnread, Reason: "README drift not checked: " + scaffold.UnwrapPath(err).Error()})
 		case err != nil:

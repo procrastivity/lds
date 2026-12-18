@@ -93,7 +93,8 @@ not follow a symlink on a path that it reads or writes
 lds new adds the page to its folder's README index: the layer folder's
 README for a layer kind, and both the type folder README and the user
 track root README for a user kind. The root keeps its direct page links
-and links the populated type folder too.
+and links the populated type folder too. When the type folder has no
+README, lds new creates it with the first page.
 It does this only when the README still matches its manifest entry, and
 it renders the README with the template version that the entry records,
 so a template change never reaches the README through lds new. When the
@@ -126,13 +127,13 @@ lds new does not change other text in the parent page, keeps its file
 mode, and does not change its manifest entry.
 
 The run prints "created <path>", and "updated <readme>" when it updated
-the README index. For an appendix, it prints "created <appendix>" and
-"updated <parent page>".
+the README index, or "created <readme>" when it created one. For an
+appendix, it prints "created <appendix>" and "updated <parent page>".
 
 With --json, stdout is one JSON value. It holds
 the root, the kind, the template and its source, the created page with
 its sha256, and the manifest status (created or updated). It also holds
-the README: its path, its status (updated, current, kept-modified,
+the README: its path, its status (created, updated, current, kept-modified,
 kept-unmanaged, kept-base-unknown, missing or none), and a warning when
 lds new kept it or it is missing. A user page also has a readmes array
 with both index results and their pages. The singular readme still
@@ -211,7 +212,8 @@ func args(cmd *cobra.Command, args []string) error {
 }
 
 // WriteText writes the "created <path>" line, and an "updated <readme>"
-// line when the run updated the README index, or an "updated <parent>"
+// or "created <readme>" line when the run updated or created the README
+// index, or an "updated <parent>"
 // line for an appendix.
 func WriteText(w io.Writer, res *Result) error {
 	if _, err := fmt.Fprintf(w, "created %s\n", res.Created.Path); err != nil {
@@ -223,16 +225,16 @@ func WriteText(w io.Writer, res *Result) error {
 	}
 	if len(res.Readmes) > 0 {
 		for _, r := range res.Readmes {
-			if r.Status == ReadmeUpdated {
-				if _, err := fmt.Fprintf(w, "updated %s\n", r.Path); err != nil {
+			if r.Status == ReadmeUpdated || r.Status == ReadmeCreated {
+				if _, err := fmt.Fprintf(w, "%s %s\n", r.Status, r.Path); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	if res.Readme.Status == ReadmeUpdated {
-		_, err := fmt.Fprintf(w, "updated %s\n", res.Readme.Path)
+	if res.Readme.Status == ReadmeUpdated || res.Readme.Status == ReadmeCreated {
+		_, err := fmt.Fprintf(w, "%s %s\n", res.Readme.Status, res.Readme.Path)
 		return err
 	}
 	return nil

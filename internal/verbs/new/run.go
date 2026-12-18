@@ -57,6 +57,7 @@ const SchemaVersion = 1
 // page in a folder that has no README index: the root README.
 const (
 	ReadmeNone            = "none"
+	ReadmeCreated         = scaffold.IndexCreated
 	ReadmeUpdated         = scaffold.IndexUpdated
 	ReadmeCurrent         = scaffold.IndexCurrent
 	ReadmeKeptModified    = scaffold.IndexKeptModified
