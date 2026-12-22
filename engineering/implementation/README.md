@@ -6,7 +6,6 @@ phases. Engineers read them while they build. These pages have a short
 life: when the code exists, move what stays true into the code or into
 another layer, then remove the page.
 
-- [Backlog](backlog.md)
 - [lds documents itself](dogfood.md)
 - [LDS first steps: plan](first-steps-plan.md)
 - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)

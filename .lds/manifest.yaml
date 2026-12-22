@@ -144,7 +144,6 @@ files:
     template: sha256:7c653a9fe32a865b2bb09c15bb1456d3d126c79363db5f7d7ae0dd94fe1af1df
     vars:
       index: |-
-        - [Backlog](backlog.md)
         - [lds documents itself](dogfood.md)
         - [LDS first steps: plan](first-steps-plan.md)
         - [LDS next steps: templates, `asset` and `init` — plan](init-plan.md)
@@ -156,7 +155,7 @@ files:
         - [Toolsmith contract v1.12 reconciliation](toolsmith-contract-v1-12-decisions.md)
         - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:21762db826fa36d5850a7f0e1651c75a972046126a959faf6a2ec5e911a492a6
+    rendered: sha256:b9326c690eec7785441f6f79281e9c0c7d0942ba41a7db218c4de9c7632876e4
   - path: engineering/implementation/toolsmith-contract-v1-10.md
     asset: templates/implementation-tech-stack.md
     source: embedded

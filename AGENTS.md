@@ -11,8 +11,7 @@ file gives the rules for the work.
    split: the skill does judgment, and the CLI does mechanics.
 2. [`engineering/product/vision.md`](engineering/product/vision.md) and
    [`engineering/architecture/skill-and-cli.md`](engineering/architecture/skill-and-cli.md).
-3. [`engineering/implementation/backlog.md`](engineering/implementation/backlog.md)
-   for deferred work, and
+3. The wip backlog (`wip plumbing backlog list`) for deferred work, and
    [`engineering/product/roadmap.md`](engineering/product/roadmap.md) for
    the order of work.
 
@@ -22,10 +21,13 @@ except to remove a name that the privacy rule below does not allow.
 
 ## Find the work
 
-The ready work is in wip. Each matter has a workplan and follows a
-backlog item. Start with `wip plumbing next`, and follow the wip skill.
-When your harness has no wip skill, run `wip install <harness>`. When
-`wip` is not on the machine, use the backlog page.
+The work is in wip: the matters and the backlog. Each matter has a
+workplan, and most matters start from a backlog entry. Start with
+`wip plumbing next`, and follow the wip skill. When your harness has no
+wip skill, run `wip install <harness>`. When `wip` is not on the
+machine, ask the user. Do not keep a list of lds work in a file in this
+repository. The notes in `.toolsmith/` are not lds work: they record the
+fixes that pass between lds and toolsmith.
 
 ## Shell and tools
 
@@ -80,15 +82,21 @@ All four must pass before you open a pull request:
   - what each commit does
   - the output of the gates
   - a section "Choices made without the user", with each choice that
-    no ADR, plan or backlog item settles
+    no ADR, plan or wip backlog entry settles
   - the follow-ups
-- When a backlog item says "Decide whether", the user makes that
+- When a wip backlog entry says "Decide whether", the user makes that
   decision. Ask before you build it.
-- Add a backlog item for each piece of work that you defer. Remove an
-  item when its work merges, when the user declines it, or when it no
-  longer applies. Give the reason in the commit message.
+- Add a wip backlog entry for each piece of work that you defer, with
+  `wip plumbing backlog add`. Before you start the work of an entry,
+  promote it into a matter with `wip plumbing backlog plan`. When the user
+  declines an entry, or it no longer applies, run
+  `wip plumbing backlog decline <entry-id> --reason "…"`.
+- After you change the wip backlog or a matter, run
+  `wip plumbing sync run`.
 - Ask the user before an action outside this repository, such as a
-  change to another repository, a tracker, or a release tag.
+  change to another repository, a tracker, or a release tag. A write to
+  the wip backlog or the matters of this repository is not such an
+  action.
 
 ## Docs
 
