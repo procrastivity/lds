@@ -152,6 +152,16 @@ entries of READMEs (`internal/verbs/check/manifest.go`). Add a finding
 for a recorded page that is missing, and a fix-up that drops or moves
 its entry.
 
+## Keep a hand edit of a former-ID row
+
+`lds shape extract` replaces the rows of
+`engineering/reference/former-ids.md` whose Source is a source of the
+shape manifest. The page has no manifest entry and no recorded hash. So
+extract replaces a row that a person edited by hand, and it says nothing.
+The amendment of 2026-12-22 to ADR-0002 calls the merge a mechanical
+edit, and it names this gap. Detect such an edit, for example with a
+recorded hash for each row, and refuse it without `--force`.
+
 ## Leave fixtures out of the base-name count
 
 Markdown in a fixture folder still counts in `distinctBase` and
