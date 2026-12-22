@@ -419,6 +419,85 @@ func TestRun_MovedLayer(t *testing.T) {
 	checkClean(t, root)
 }
 
+// TestRun_AuthorityLink checks the authority order's link to the decisions
+// README for each place and state of that README. check fails on a dead
+// link, so checkClean proves each one.
+func TestRun_AuthorityLink(t *testing.T) {
+	const linked = "1. Decisions: the accepted ADRs and their amendments. To change one,\n   follow [Change an accepted ADR]("
+	const plain = "1. Decisions: the accepted ADRs and their amendments. To change one, add\n   an amendment or write a new ADR that supersedes it.\n"
+	const layer = "decisions:      {template: adr-madr-minimal}"
+	moved := func(to string) string {
+		return "decisions:      {template: adr-madr-minimal, path: " + to + "}"
+	}
+	tests := []struct {
+		name  string
+		layer string
+		// readme is the text of a decisions README that exists before init.
+		readme string
+		want   string
+	}{
+		{name: "default", want: linked + "decisions/README.md#change-an-accepted-adr).\n"},
+		{name: "moved", layer: moved("adr"), want: linked + "../adr/README.md#change-an-accepted-adr).\n"},
+		{name: "moved with a space", layer: moved(`"the adr"`), want: linked + "<../the adr/README.md#change-an-accepted-adr>).\n"},
+		{name: "moved with a parenthesis", layer: moved(`"adr(1)"`), want: linked + "../adr%281%29/README.md#change-an-accepted-adr).\n"},
+		{name: "skip", layer: "decisions:      skip", want: plain},
+		{name: "own README without the heading", readme: "# Decisions\n\n## Rules\n", want: plain},
+		{name: "own README with the heading", readme: "# Decisions\n\n## Change an accepted ADR\n", want: linked + "decisions/README.md#change-an-accepted-adr).\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			root := tempRoot(t, "")
+			config := ldsConfig(t)
+			if !strings.Contains(config, layer) {
+				t.Fatalf("config has no line %q", layer)
+			}
+			if tt.layer != "" {
+				config = strings.Replace(config, layer, tt.layer, 1)
+			}
+			write(t, root, project.ConfigFile, config)
+			if tt.readme != "" {
+				write(t, root, "engineering/decisions/README.md", tt.readme)
+			}
+			if _, err := Run(root, Options{}); err != nil {
+				t.Fatal(err)
+			}
+			if got := read(t, root, "engineering/README.md"); !strings.Contains(got, tt.want) {
+				t.Fatalf("engineering README lacks %q:\n%s", tt.want, got)
+			}
+			checkClean(t, root)
+		})
+	}
+}
+
+// TestRun_FreshNoFindings checks that a fresh project has no finding of
+// any severity, and that its decisions README keeps the headings that
+// projects link to.
+func TestRun_FreshNoFindings(t *testing.T) {
+	isolate(t)
+	root := tempRoot(t, "")
+	if _, err := Run(root, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := project.LoadConfig(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := check.Run(&project.Project{Root: root, Config: cfg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Findings) != 0 {
+		t.Errorf("findings: %+v", report.Findings)
+	}
+	readme := read(t, root, "engineering/decisions/README.md")
+	for _, h := range []string{"Change an accepted ADR", "Write an amendment", "Administrative changes"} {
+		if !strings.Contains(readme, "\n## "+h+"\n") {
+			t.Errorf("decisions README has no heading %q", h)
+		}
+	}
+}
+
 func TestRun_Index(t *testing.T) {
 	isolate(t)
 	root := tempRoot(t, "pages")

@@ -70,6 +70,7 @@ lds init does these steps:
   5. It records each README that exists with no manifest entry. It
      renders the README from the folders as they are now: first with the
      current template, then with each earlier version that lds shipped.
+     For the authority order, it also tries each text that lds shipped.
      A README that equals a render gets that entry. A
      README that equals no render gets the entry of the current render,
      and a warning: lds treats it as hand-edited, so lds new does not

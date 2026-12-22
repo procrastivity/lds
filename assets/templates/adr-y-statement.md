@@ -4,7 +4,8 @@
 
 **Date**: {{date}}
 
-<!-- lds: Keep the status current: `proposed`, `accepted`, `rejected`,
+<!-- lds: Add a **Decision-Makers**: line that names the people who make
+this decision. Keep the status current: `proposed`, `accepted`, `rejected`,
 `deprecated`, or `superseded by` and a link to the new ADR. -->
 
 ## Decision
@@ -24,7 +25,11 @@ notes, remove this section. -->
 
 ## Amendments
 
-<!-- lds: Add an amendment when new information comes after the decision
-and the core decision stays valid. For each amendment, add an H3 heading
-with the date and a short title, for example "2027-03-15 - Edge cases".
-Under it, tell what changed and why. Until then, keep this section empty. -->
+<!-- lds: To choose between an amendment and a new ADR, use the test in
+"Change an accepted ADR" in README.md#change-an-accepted-adr. For each
+amendment, add an H3 heading "YYYY-MM-DD - Short title", for example
+"2027-03-15 - Edge cases". Under it, add the line "**Author**: ... ·
+**Approved by**: ...". The approver is a person on the Decision-Makers
+line. Then tell what changed and why. When the amendment replaces text of
+the body, quote that text. When it reverses an earlier amendment, name
+that amendment. Keep this section empty until the first amendment. -->

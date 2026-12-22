@@ -207,3 +207,13 @@ func TestDest(t *testing.T) {
 		}
 	}
 }
+
+// TestShippedAuthorityOrders pins the retired text: a README that v0.0.7
+// rendered holds these bytes, so it must not change.
+func TestShippedAuthorityOrders(t *testing.T) {
+	const retired = "1. Decisions: the accepted ADRs. To change one, write a new ADR that\n   supersedes it.\n2. Product\n"
+	got := ShippedAuthorityOrders("decisions/README.md", false)
+	if len(got) != 3 || !strings.HasPrefix(got[0], retired) || got[2] != AuthorityOrder("decisions/README.md", false) {
+		t.Fatalf("shipped values: %q", got)
+	}
+}
