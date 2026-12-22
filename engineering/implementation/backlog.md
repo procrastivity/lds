@@ -119,6 +119,59 @@ let the drift guide run the behaviors and report each failed scenario.
 The authority order already ranks behaviors above the product layer only
 when they run in CI and pass.
 
+## A guide for the refine mode
+
+[ADR-0005](../decisions/0005-one-skill-no-project-copies.md) gives
+lds-old's `refine.md` to the skill mode refine: placement, duplication,
+ADR coverage and clarity. The
+[skill and CLI](../architecture/skill-and-cli.md) page names the mode,
+but it has no guide and no route in the skill.
+
+Some parts exist:
+
+- `lds check` reports the size thresholds (`size.*`) and an appendix
+  that its parent does not link (`appendix.unlinked`).
+- `lds new appendix` moves long material to an appendix.
+- The create guide has the layer table and the ADR test.
+- The [appendices](../specs/appendices.md) spec gives the "always
+  appendix" patterns to the refine mode: complete files, error catalogs
+  and shell scripts.
+
+Write `assets/guide/refine.md`, and add a route to the skill router. The
+guide checks these, in a scope that the user chooses (the tracks, one
+layer or one page):
+
+- Placement: each fact in its layer.
+- Duplication: one canonical place for each fact, and links elsewhere.
+- The links between layers, such as a spec to its ADRs.
+- ADR coverage: a choice in a spec that passes the ADR test.
+- The "always appendix" patterns.
+- Clarity.
+
+Like the drift guide, it sends one proposal and edits no page before the
+user approves. Reuse the create guide for the layer table, the ADR test
+and the authority order. ADR-0005 also gives the required template
+headings to `lds check`. That check does not exist, and it is separate
+work.
+
+## A guide for the accuracy mode
+
+ADR-0001 and ADR-0005 name the skill mode accuracy. It comes from
+phases 6 to 8 of lds-old's `migrate-to-two-track.md`: read each user page
+again against the real behavior of the product. The mode has no guide
+and no route in the skill.
+
+Write `assets/guide/accuracy.md`. The guide runs the commands and steps
+of each user page in a copy of the project in a temporary folder, and
+compares the result with the page. The user track is last in the
+authority order, so a conflict means that the user page is wrong. The
+guide fixes the page, or writes a `TODO:` stub for a fact that it cannot
+confirm. It sends one proposal before it edits a page.
+
+Decide whether accuracy stays its own mode, or becomes a step of a drift
+sweep. ADR-0005 keeps it separate. The drift guide already compares the
+user pages with the code surface, but it does not run their steps.
+
 ## Share the content-subfolder rule between scaffold and check
 
 `scaffold.HasContentSubfolder` decides when `lds init` lists a type README.
