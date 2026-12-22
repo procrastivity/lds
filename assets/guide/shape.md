@@ -160,9 +160,9 @@ Follow these rules:
     that meets it: the cost to reverse, the rule and the parts that obey
     it, the norm that it breaks, or the option that it rejects.
   - When a row that fails amends a row that passes, keep a note for
-    the ADR. The row goes to its subject page. At the reshape, add a
-    dated note under `## Amendments` of the ADR, with a link to that
-    page.
+    the ADR. The row goes to its subject page. At the reshape, record
+    the change on the ADR, by the ADR change policy of
+    `lds asset guide/create.md`. In an amendment, link that page.
 
 ## Reshape
 
@@ -187,8 +187,10 @@ separate. Never replace the extracted page with an unrelated file.
   only when both give none. Write a `TODO:` for the decision makers.
 - Keep the choice and its reasons in the ADR. A long entry with field
   tables, flows or option lists moves those parts to a spec or a
-  reference page. Link it from the ADR. Put a dated change under
-  `## Amendments`.
+  reference page. Link it from the ADR. Record a later, dated change by
+  the ADR change policy of `lds asset guide/create.md`. It selects an
+  amendment or a new ADR. Write `TODO:` for an author or an approver that
+  the source does not name.
 - Fix the links that point to a source or to an old heading. A link to
   `<source>#<anchor>` breaks at close: point it to the page that holds
   the heading.

@@ -48,7 +48,8 @@ The authority order covers all seven layers. Behaviors rank by a
 condition, and the user track comes last. When two documents conflict,
 the higher one wins, and the lower one is updated.
 
-1. Decisions (accepted ADRs). A change needs a superseding ADR.
+1. Decisions (accepted ADRs and their amendments). To change one, follow
+   [Change an accepted ADR](../decisions/README.md#change-an-accepted-adr).
 2. Behaviors, only when they run in CI and pass. When they do not run,
    they rank with Specifications.
 3. Product
