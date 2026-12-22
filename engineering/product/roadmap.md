@@ -9,8 +9,10 @@ LDS supports.
 
 ## Current Status
 
-**Status**: `lds init`, `lds check` and `lds new` exist. `lds install`
-projects the skill into Claude Code only.
+**Status**: the verbs in `lds --help` exist. They include `init`,
+`check`, `new`, `survey`, the `shape` verbs, the `asset` verbs and
+`template update`. `lds install` projects the skill into Claude Code
+only.
 
 ---
 

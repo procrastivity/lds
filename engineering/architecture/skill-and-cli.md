@@ -35,9 +35,6 @@ this split.
 
 ### CLI verbs
 
-The verb names below are working names. Fix them when you decide the verb
-surface.
-
 - `init`: write `.lds/config.yaml` (track roots, and each layer's
   template or `skip`), and scaffold the tracks with READMEs that explain
   what goes where. A user type folder gets its README only when it has a
@@ -53,11 +50,12 @@ surface.
   ([appendices](../specs/appendices.md)).
 - `check`: links and anchors, structure (pages in the right layer, ADR
   numbering and status, appendix parents), pages missing from the index,
-  unfilled guidance and placeholders, stale manifest entries, old
-  `maintenance/` copies, and advisory size thresholds. It also reports
-  an empty user type folder. Only `--fix` writes. It removes such a
-  folder only when its README has a manifest entry. The README must
-  have no edits and an empty index
+  unfilled guidance and placeholders, recorded READMEs that are missing,
+  edited or hold a stale index label, old `maintenance/` copies, and
+  advisory size thresholds. It does not report a stale page entry in the
+  manifest. It also reports an empty user type folder. Only `--fix`
+  writes. It removes such a folder only when its README has a manifest
+  entry. The README must have no edits and an empty index
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md),
   [ADR-0005](../decisions/0005-one-skill-no-project-copies.md) and
   [appendices](../specs/appendices.md)).
@@ -90,9 +88,10 @@ surface.
 
 These verbs now exist with fixed names (`lds --help` and
 `lds shape --help`): `init`, `new` (also `new appendix`), `check`,
-`asset` (also `asset export` and `asset update`), `shape scan`, `shape validate`,
-`shape extract`, `shape close`, `install`, `uninstall`, `doctor`,
-`manifest`, `version` and `template update`.
+`asset` (also `asset export` and `asset update`), `survey`,
+`shape scan`, `shape validate`, `shape extract`, `shape close`,
+`install`, `uninstall`, `doctor`, `manifest`, `version` and
+`template update`.
 
 ---
 

@@ -139,15 +139,15 @@ example:
 > Write a getting-started page for the install, and an ADR for our
 > choice of SQLite.
 
-The lds skill starts because the project has a `.lds/` folder. The agent
-reads the lds create guide first. Then it chooses the layer for each
-fact, runs `lds new`, fills the page and runs `lds check`. You review
-the pages.
+The lds skill starts because you ask for docs. The agent reads the lds
+create guide first. Then it chooses the layer for each fact, runs
+`lds new`, fills the page and runs `lds check`. You review the pages.
 
-You can also give step 3 to the agent. Before the project has a `.lds/`
-folder, name lds in the request, for example "Set up lds in this
-project". Tell the agent about other templates or folders in the same
-request, because the first run sets the config.
+You can also give step 3 to the agent. Ask it to set up the docs, for
+example "Set up docs for this project". The skill starts on this request
+also before the project has a `.lds/` folder. Tell the agent about other
+templates or folders in the same request, because the first run sets the
+config.
 
 ## What you learned
 

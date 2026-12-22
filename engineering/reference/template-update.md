@@ -207,8 +207,14 @@ current page with the proposed rendering in one unified hunk.
 
 JSON success has `schemaVersion: 1`, `root`, `dryRun`, `manifest` and
 `pages`. Each page has `path` and `status`. It can also have `diff` and
-`recovery`. Normal statuses are `current`, `would-update` and `updated`.
-The manifest state is `unchanged` or `updated`.
+`recovery`. A refused page has `reason`. Normal statuses are `current`,
+`would-update` and `updated`. The manifest state is `unchanged` or
+`updated`.
+
+Before a run saves its first recovery bundle, it adds the line
+`updates/` to `.lds/.gitignore`. JSON then has `ignore` with the value
+`created` or `updated`. Text output gives a line such as
+`created .lds/.gitignore`.
 
 Switching or migration adds optional `before` and `after` page entries
 to JSON output and prints them as JSON lines in text output. Each entry

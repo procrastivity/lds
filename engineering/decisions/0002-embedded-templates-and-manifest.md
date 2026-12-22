@@ -88,3 +88,22 @@ three-way updates possible.
 
 - A three-way merge is a stretch goal, not a requirement. The design
   keeps it possible.
+
+## Amendments
+
+### 2026-12-22 - check reports only stale README entries
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+This amendment replaces one part of "Manifest upkeep": "`check` reports
+it, and a mechanical fix-up updates it."
+
+`lds check` reads only the manifest entries of READMEs. It reports a
+recorded README that is missing (`index.readme-missing`), that differs
+from its rendered hash (`index.readme-drift`), or that holds a stale
+index label (`index.label-stale`). `lds check --fix` drops the entry of
+a missing type README when its folder has no page.
+
+A moved or deleted page keeps its entry. No command reports that entry
+or updates it yet. The backlog item "Report a stale page entry in the
+manifest" holds that work.

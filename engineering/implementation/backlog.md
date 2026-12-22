@@ -134,7 +134,7 @@ The tutorial
 is for a project with no docs. Two of its parts skip the survey:
 
 - Step 7 gives step 3, `lds init`, to the agent with the request "Set up
-  lds in this project". The setup mode runs `lds survey` first, and it
+  docs for this project". The setup mode runs `lds survey` first, and it
   sends a proposal before `lds init`.
 - "Next steps" sends a project with Markdown docs to `lds shape`.
 
@@ -142,6 +142,15 @@ No user page tells how to set up docs in a project that has Markdown
 files. Add a guide in `docs/guides/` for the mixed route: the survey, the
 proposal, init, the shape route and the first pages. Then fix the two
 parts of the tutorial and link them to the guide.
+
+## Report a stale page entry in the manifest
+
+ADR-0002 planned that `lds check` reports the manifest entry of a moved
+or deleted page, and that a mechanical fix-up updates it. Its amendment
+of 2026-12-22 records that neither exists. `lds check` reads only the
+entries of READMEs (`internal/verbs/check/manifest.go`). Add a finding
+for a recorded page that is missing, and a fix-up that drops or moves
+its entry.
 
 ## Leave fixtures out of the base-name count
 
