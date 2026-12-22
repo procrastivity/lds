@@ -81,7 +81,7 @@ make hooks        # pre-commit, both stages
 
 [AGENTS.md](AGENTS.md) gives the rules for changes to this repository:
 the gates, branches and pull requests, and the writing style.
-[Releases](engineering/implementation/releases.md) tells how a release
+[Releases](engineering/reference/releases.md) tells how a release
 and the unstable track work.
 
 ## Documentation
