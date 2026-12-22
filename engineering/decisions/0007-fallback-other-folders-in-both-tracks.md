@@ -151,7 +151,11 @@ projects: one small and two medium. They found these things:
 
 ## Amendments
 
-2026-12-11: The status is `accepted`, after the evaluation runs on a small
+### 2026-12-11 - Accepted with four new rules
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+The status is `accepted`, after the evaluation runs on a small
 test project and two medium ones. The Decision section has four new rules:
 
 - The last choice binds `move-other`.
