@@ -175,6 +175,14 @@ base store keep their existing contracts. [Restore](recovery-restore.md)
 uses saved output rather than re-merging. [Bundle cleanup](recovery-cleanup.md)
 and [base cleanup](base-cleanup.md) remain independent explicit commands.
 
+## Later work: edited exports
+
+This draft covers rendered pages only. `lds asset update` also does not
+merge an edited export: it refuses, or `--force` replaces the file after
+it saves the recovery data. A later version can use the same merge rules
+there. Its inputs are the retained base in `.lds/bases/`, the file and the
+new shipped default.
+
 ## Open questions
 
 No product policy is unresolved. The algorithm and output additions are

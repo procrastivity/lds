@@ -233,9 +233,9 @@ that the skill makes after the close.
 
 `lds check` does not report them. After the close, the manifest that names
 the deleted sources is gone. So `check` cannot tell a mention of a deleted
-source from a path that was never a source. A check of code-span
-paths that do not exist is a possible later work (see the
-[backlog](../implementation/backlog.md)).
+source from a path that was never a source. We do not check for code-span
+paths that do not exist. A page often names an example path, or a path
+that is relative to another folder.
 
 ### Former IDs
 
@@ -305,8 +305,7 @@ the former IDs of its page in `aliases`.
   fits a table cell. The page writes each alias in a code span, so that
   Markdown does not read it as a link or as emphasis.
 - The old citations stay as they are. The table maps each one to its new
-  page. A later verb can rewrite the citations and then remove the table
-  (see the [backlog](../implementation/backlog.md)).
+  page. No lds verb rewrites the citations or removes the table.
 
 ---
 

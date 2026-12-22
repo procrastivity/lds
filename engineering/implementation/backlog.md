@@ -2,23 +2,8 @@
 
 This page lists deferred work. Each item gives enough detail that a later
 session can pick it up alone, without the other items. An item leaves this
-page when its work merges.
-
-## Template-update follow-ups
-
-Automatic three-way merging remains ADR-0002's stretch goal. Recovery
-bundles retain its inputs. The following draft specifications record
-accepted user policies and proposed engineering details:
-
-- [Opt-in template merge](../specs/template-merge.md), BDS-332.
-- [Recovery restore](../specs/recovery-restore.md), BDS-333.
-- [Explicit bundle cleanup](../specs/recovery-cleanup.md), BDS-334.
-- [Unreferenced base cleanup](../specs/base-cleanup.md), BDS-335.
-
-Implementation remains deferred. [ADR-0008](../decisions/0008-restore-saved-recovery-states.md)
-accepts the page-write boundary extension for saved-state restore.
-Recovery formats and scope coordination need review before destructive
-cleanup. No automatic deletion is authorized.
+page when its work merges, when the user declines it, or when it no longer
+applies. The commit message that removes it gives the reason.
 
 ## Limit the other/ index
 
@@ -29,39 +14,35 @@ subfolder. The evaluation runs show how large the folders grow.
 ## Follow a changed survey entry
 
 `lds shape scan` writes the whole-file entry of a `move-other` file once.
-The survey state can change later. The user can change the `track` of the
-file, or the source can grow, so that the `lines: 1-N` of the entry goes
-stale. Then the entry keeps its old target and range, and the scan does not
-change them. Decide how the scan finds such an entry, for example with the
-`reason` that it writes. Then it updates the entry or reports the
-difference.
+Two later changes make the entry stale:
 
-## Shorten a long former-ID table
+- The user changes the `track` of the file. The entry keeps its old
+  target, and no command reports it.
+- The source grows, so the `lines: 1-N` of the entry is too short. The scan
+  keeps the range, and `lds shape validate` reports `shape.gap`.
 
-The former-ID table has one row for each alias. A project with many
-aliases gets the advisory finding `size.table` from `lds check` on
-`engineering/reference/former-ids.md`. Choose a way to keep the page short,
-for example one table for each source file.
+Find such an entry, for example with the `reason` that the scan writes.
+Then update the entry or report the difference.
 
-## A verb to set a survey disposition
+## Add a verb to set a survey disposition
 
-The setup mode tells the agent to edit `disposition`, `track` and `note` in
-`.lds/survey/manifest.yaml` by hand. A verb, such as
-`lds survey set <path> <disposition>`, would check the values and keep the
-file format. The evaluation runs showed one failure of hand edits: a note with an
-unquoted colon broke the YAML. The guide now says to quote it.
+The setup guide tells the agent to edit `disposition`, `track` and `note`
+in `.lds/survey/manifest.yaml` by hand. The evaluation runs showed two
+problems:
 
-Another run set 121 of its 178 dispositions with a script, because they followed a
-path pattern. A later run on lds itself set all 96 of its dispositions to
-`stay` with a script. A verb that takes a glob would cover that case. Decide
-whether to add a verb.
+- A note with an unquoted colon broke the YAML. The guide now says to
+  quote it.
+- Two runs set many dispositions with a script, because the files followed
+  a path pattern: 121 of 178 in one run, and all 96 in a run on lds itself.
 
-## Keep the root README at shape close
+The user decided on 2026-12-22 to add a verb, such as
+`lds survey set <path or glob> <disposition>`. It checks the values, keeps
+the file format and takes a glob.
 
-The setup mode sets the root README to `stay`, and the agent writes its
-layer facts into the first pages by hand. Let `shape` on the root README
-keep the file at `lds shape close`. Then the facts can move verbatim.
-The agent trims the file and does not delete it.
+The verb also covers the drop of a source after a scan. Today that takes
+two steps: set the disposition to `stay` or `ignore`, then run
+`lds shape scan --remove`. A plain `lds shape scan` adds the source again
+while the disposition is `shape`. Let one command do both.
 
 ## Evaluation runs on the large test projects
 
@@ -83,22 +64,21 @@ projected skill and the prompt "set up docs for this project".
   project, a log of 29 rows gave 29 ADRs before the stricter ADR test.
   About half of those rows fail the test. Check that a cold run now sends
   the failed rows to their subject pages.
+- Look for former IDs that come from another repository. One test project
+  cites such decision IDs in its code comments. After the runs, ask the
+  user whether an alias records the table or the repository of its ID.
 
 ## Rewrite the anchors when extract splits a file
 
 In-file anchors, `(#anchor)`, become dead anchors in another page when the
-heading goes to another entry. A link to `<source>#<anchor>` breaks at
-close. `lds shape extract` knows which entry holds each source heading.
-Rewrite such links to `page.md#anchor`, or warn for each one. Or write a
-map from source ranges to pages that `lds shape close` keeps, so that a
-lint can resolve former step and section numbers.
+heading goes to another entry. `lds check` reports them as
+`link.anchor-missing` after the extract, and the agent fixes each one by
+hand. A link to `<source>#<anchor>` breaks at close.
 
-## Drop a source in one step
-
-To drop a source after a scan, the guide asks for two steps: set the survey
-disposition to `stay` or `ignore`, then run `lds shape scan --remove`. A
-plain `lds shape scan` adds the source again while the disposition is
-`shape`. Choose one verb or one flag that does both.
+`lds shape extract` knows which entry holds each source heading. Rewrite
+such links to `page.md#anchor`. Or write a map from source ranges to pages
+that `lds shape close` keeps, so that a lint can resolve former step and
+section numbers.
 
 ## An advisory for a page with no H1
 
@@ -110,53 +90,11 @@ advisory finding, such as `title.missing`.
 `lds shape close` deletes the sources and keeps their folders, also when a
 folder is then empty. Remove each empty parent folder.
 
-## Default an embed-only citation to stay
-
-A single `//go:embed` line cites dozens of assets, and each one waits for a
-disposition. Suggest `stay` for a file that only an embed directive cites,
-or group these files in the output.
-
-## Check the paths in code spans
-
-`lds shape close` lists each mention of a deleted source path, but only at
-close. A later `lds check` cannot tell a stale path from another path.
-Add an advisory finding, such as `link.stale-path`, for a code-span path
-in a page that does not exist in the project.
-
-## Wrap an ADR target at extract
-
-An entry for a decisions target gets bare source lines, so `lds check`
-reports the ADR status until the reshape. Let `lds shape extract` wrap such
-a page in the ADR template, with the date from the entry text or a
-`TODO:`.
-
-## Report an untrimmed README
-
-A run can stop after part of the README facts are in pages and before the
-trim. The README and the pages then hold the same facts twice. Have
-`lds survey` or `lds check` report the README as "facts not yet in pages"
-until the agent trims it.
-
 ## Print the survey next step after approval
 
 After the dispositions, `lds survey` prints "next: run lds init". That
 comes before the user approves the proposal. Print "send the proposal",
 and then "after approval, run lds init".
-
-## Make the survey folder match faster
-
-The folder citations make `lds survey` slower on a large tree. A tree
-with 6000 code files and 1000 docs takes about 1.7 s, and the old survey
-took 0.2 s. The time goes to the folder match on each line that holds a
-`/`. Make the seen-maps in `candidates` only on the first match. Test the
-first segment of each folder before the full search.
-
-A page that lds manages also cites a file by path and by link. The scan
-of these pages costs lines times targets for each page. The survey builds
-the needles once for each folder, and this helped little. A synthetic tree
-of 400 pages and 2000 notes took about 1.1 s, against about 55 ms before
-the change. The run on this repository went from about 61 ms to 75 ms.
-Index the targets, so that a line does not test every needle.
 
 ## A guide for the drift mode
 
@@ -206,12 +144,15 @@ Markdown in a fixture folder still counts in `distinctBase` and
 name of the doc not distinctive. Then the base-name and stem citations of
 the doc stop. Leave the fixture files out of both counts.
 
-## Decide whether: a new survey kind bumps the state version
+## Point to an upgrade for an unknown survey kind
 
-An older lds binary refuses a survey state that holds the kind `fixture`
-with `refusal.survey-invalid`. Its message tells the user to fix the line by
-hand. The state version stays 1. Decide whether a new kind bumps the state
-version, or whether the message points the user to an upgrade.
+An lds binary refuses a survey state that holds a kind that it does not
+know, with `refusal.survey-invalid`. The message tells the user to fix
+that line by hand. But a newer lds can have written the kind.
+
+The user decided on 2026-12-22 that a new kind does not bump the state
+version. Instead, let the message say that a newer lds can have written
+the file, and tell the user to upgrade lds.
 
 ## Find shortcut references and multi-line links
 
@@ -237,49 +178,6 @@ the finding, and it stops `lds check --fix` from removing the folder.
 Make the rule ignore a known list of system files, such as `.DS_Store`
 and `Thumbs.db`. `--fix` would then delete them with the folder.
 
-## Decide whether: lds check reports an empty layer folder
-
-`lds init` still creates a README in each used layer, also with no page.
-A layer README explains what goes in the folder, unlike a type README.
-These are the options:
-
-- (a) No change.
-- (b) An advisory, such as `layout.empty-layer`, with no fix.
-- (c) An advisory whose fix sets the layer to `skip` and removes its
-  README. `init` writes `.lds/config.yaml` only on the first run, so this
-  fix would be the first verb to change the config.
-
-## Decide whether: a normalize verb for former IDs
-
-Decide whether, and in which release, a verb rewrites the citations of
-former IDs in code and config, and then removes
-`engineering/reference/former-ids.md`.
-
-## Decide whether: a dry run on a dirty work tree
-
-Decide whether the verbs that write files run as a dry run by default
-when the git work tree has changes. Today the survey only warns.
-
-## Decide whether: the source of a former ID
-
-Decide whether an alias records the table or the repository that the ID
-comes from. One test project cites the decision IDs of another
-repository in its code comments, as provenance. Wait for the evaluation
-runs before you decide.
-
-## Decide whether: embed patterns for other languages
-
-Decide whether `lds survey` finds the embed patterns of languages other
-than Go. Today the citation search finds a plain-text path and the
-`//go:embed` patterns of Go. A runtime asset that another language loads
-by a pattern has no citation.
-
-## Keep the comments of the survey state
-
-`lds survey` rewrites `.lds/survey/manifest.yaml` with a YAML encoder.
-A comment that a person writes in the file is lost on the next run.
-Keep the comments, as `lds shape scan` does for the shape manifest.
-
 ## Report fewer false orphan rows
 
 `content.split-table` (`OrphanRows` in `internal/markdown/blocks.go`)
@@ -292,12 +190,6 @@ reports some rows that are not orphans:
   run, and the check reports the run twice.
 
 Make `Tables()` agree with GFM, and mask only the comment span.
-
-## Repeat a header before a later range
-
-The `header:` field of a shape entry applies only before the first range
-of the entry. A split table inside a later `from` item has no fix. Let
-the field repeat a header before a later range.
 
 ## Echo validate advisories in extract
 
@@ -323,8 +215,8 @@ pending kind that becomes `lds-page` at init. Or let step 3 of the setup
 guide say to leave these files with no disposition, and have the survey
 accept it.
 
-A new pending kind depends on the open item "Decide whether: a new survey
-kind bumps the state version". Before init, the default roots are only a
+A new pending kind does not bump the state version (see "Point to an
+upgrade for an unknown survey kind"). Before init, the default roots are only a
 guess, because the user can choose other roots at `lds init`.
 
 ## Give a disposition no effect on an lds-page
@@ -375,9 +267,8 @@ are the same text.
 
 ## Set the rules for the README trim
 
-Until 2026-12-22, step 8 of the setup guide said: "Install and setup stay
-in it. Build, release and config facts go to implementation or
-reference." The runs showed three gaps:
+Step 8 of the setup guide tells the agent to trim the root README. The
+runs showed three gaps:
 
 - The step does not tell the agent to check a README fact against the code
   and `lds <verb> --help` before it moves the fact into a page. In one run,
@@ -388,16 +279,16 @@ reference." The runs showed three gaps:
   it in the README and copied it into a page, so the facts are in two
   places.
 - Install detail for users, such as version pins and the unstable channel,
-  went to an implementation page. The implementation layer marks its pages
-  as short-lived.
+  went to an implementation page, in the layer for short-lived pages.
 
 In step 8, say to check each fact against the code first. When the fact
 conflicts with the code, write a `TODO:` and tell the user. Say that a fact
 lives in one place: the README keeps it, or a page keeps it and the README
 links to it. Say that install detail stays in the README or goes to a user
-page. The user decided on 2026-12-22 that lasting build and release facts,
-with the variables and platforms of an install script, go to `reference`.
-Step 8 now says so.
+page.
+
+Step 8 already sends lasting build, release and config facts to
+`reference`, as the user decided on 2026-12-22.
 
 ## Add an implementation plan template and a rule on template sections
 
@@ -442,15 +333,6 @@ The survey lists files with `git ls-files`. So a survey on a dirty work tree war
 `--untracked`. Say in the setup guide to commit the pages and the trim
 first.
 
-## Report a thin ADR
-
-The ADR test says that a thin ADR is a sign that the choice fails. An
-example is an ADR whose decision fits in one line, with no rejected
-option. Only the agent sees the sign today. Have `lds check` give an
-advisory for an ADR with an empty Decision section, or with only a
-`TODO:` stub under Consequences after the reshape. The check reads the
-sections of the configured ADR template.
-
 ## Backport the release tag guards
 
 The toolsmith skeleton's `contrib/release` has two guards that this
@@ -480,8 +362,8 @@ Add a short section to `assets/guide/create.md` or
 
 - Keep logo and brand source files in a top-level `art/` folder, outside
   the layers. A page links to the file in `art/` and does not copy it.
-- Put an image that a docs page shows in `docs/images/`. Decide whether
-  an image can also go next to its page.
+- Put an image that a docs page shows in `docs/images/`, not next to its
+  page. The user decided this on 2026-12-22.
 - Put a logo above the H1 of a README, on its own line, as an HTML `img`
   with a `width`. Do not put the logo in the H1. The index title is the
   text of the first H1 (`TitleOf` in `internal/scaffold/pages.go`), so the
@@ -510,14 +392,6 @@ edit: delete the file below `.lds/assets/`, and delete its entry in
 `.lds/manifest.yaml`. Add a verb that does both. Keep the recovery rules
 of the other verbs for an edited override.
 
-## Merge an edited export at asset update
-
-`lds asset update` does not merge an edited export. It refuses, or
-`--force` replaces the file after it saves the recovery data. A three-way
-merge can use the retained base in `.lds/bases/`, the file and the new
-shipped default. The [template merge](../specs/template-merge.md) draft
-covers rendered pages only. Use its merge rules here too.
-
 ## Refuse a file path at asset update clearly
 
 `lds asset update` takes asset names. With a file path, such as
@@ -536,10 +410,14 @@ diff as part of its refusal. An override that a person made by hand has no
 entry, so that command refuses it. Add a way to see the diff for each
 override.
 
-## Decide whether: the amendment rules or the ADR templates change names
+## Make the amendment rules fit each ADR template
 
 The decisions README names the "Decision section", the "Notes" and
 "Rejected:" items. The template `adr-madr-full` has "Considered Options",
 "Decision Outcome" and "Related ADRs" sections, and no "Notes". No lds
-template asks for "Rejected:" items. Decide whether the README text or the
-templates change.
+template asks for "Rejected:" items.
+
+The user decided on 2026-12-22 that the README text changes, and the ADR
+templates stay. Change `assets/templates/readme-decisions.md` so that its
+rules fit the sections of each ADR template. Copy the old bytes to the
+template history first, as `AGENTS.md` says.
