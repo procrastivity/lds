@@ -1,13 +1,25 @@
-Reach for lds in two cases. The first is a task that creates, moves or
-checks documentation in a project that has a `.lds/` folder. The second
-is a request to set up or write docs, such as "set up docs" or "write
-docs", in any project. The project does not need a `.lds/` folder for
-the second case. lds does the mechanics. Decide where a fact belongs
-before you write it.
+## Route the request
 
-Load a mode's guide before you do that work.
+Load one entry guide:
 
-- To set up docs in a project, or when the request is "set up docs" or
-  "write docs", run `lds asset guide/setup.md`.
-- To add a page, run `lds asset guide/create.md`.
-- To sort existing docs into the layers, run `lds asset guide/shape.md`.
+- “Set up docs for this project” or broad “write docs”: `lds asset guide/setup.md`.
+- Add a named page: `lds asset guide/create.md`.
+- Sort existing Markdown into LDS layers: `lds asset guide/shape.md`.
+
+Before create or shape, use setup if `.lds/config.yaml` is absent. When it exists, setup follows its existing-project branch.
+
+For check-only work, run `lds check` without loading these guides. Reading docs for unrelated code work does not itself call for LDS.
+
+For unclear requests such as “improve the docs,” inspect context without writing. Ask one focused question if the task remains unclear. Do not use survey or scan to resolve ambiguity: both write state.
+
+Load another guide only when the current guide needs its rules or reaches that stage.
+
+## Preserve the boundaries
+
+Follow the live guide's detailed steps:
+
+- Setup: survey writes `.lds/survey/manifest.yaml`. Wait for proposal approval before init or documentation changes.
+- Create: perform the requested page work without adding a setup approval step to a configured project.
+- Shape: scan writes the manifest. Wait for the user's manifest commit before extraction. Keep extraction and reshape commits separate, and complete the guide's checks before close deletes sources.
+
+Loading this skill or a guide does not approve later writes.
