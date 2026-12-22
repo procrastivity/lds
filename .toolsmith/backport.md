@@ -40,3 +40,24 @@ To adopt it, with the paths of the toolsmith repository on the left:
 3. Add the "Home Manager" section of `assets/_skeleton/docs/install.md`
    to `docs/guides/install-advanced.md`.
 4. Run `make check` and `nix flake check`.
+
+**3. Port the release tag guards (`playbook/release-and-hygiene.md`).**
+Status: open
+
+The toolsmith skeleton's `contrib/release` has two guards that this
+repository's copy does not have:
+
+- `--major`, `--minor` and `--patch` refuse when no release tag exists.
+  The first release must use the explicit form, `contrib/release v0.0.0`.
+- The bump flags refuse a latest release tag that is not `vX.Y.Z`.
+
+The playbook lists the first guard in its backport audit list. Port both
+guards and their tests from the skeleton's `scripts/release_test.go`.
+Then change the "no tags" case in `scripts/release_version_test.go`,
+because it expects `v0.0.1`.
+
+Both guards matter less in lds now. lds has release tags up to `v0.0.9`,
+so the first guard cannot fire. `contrib/release` finds the latest tag
+with `--match 'v[0-9]*.[0-9]*.[0-9]*' --exclude 'v*[!0-9.]*'`, so a tag
+that is not `vX.Y.Z` never counts. The port keeps lds in step with the
+skeleton. This item moved here from the lds backlog on 2026-12-22.

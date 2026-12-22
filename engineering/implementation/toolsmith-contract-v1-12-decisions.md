@@ -18,7 +18,7 @@ the commands and their output.
 | --- | --- | --- | --- |
 | C7.1 (v1.11) | holds with a note: the review records are in `engineering/implementation/`. The earlier records do not have the `-decisions.md` suffix. | E3: no `docs/<matter>/` record exists | This record has the suffix. The earlier records stay unchanged. |
 | C7.2 (v1.11) | not applicable: lds is not a port, and it has no port spec | E3 | None. |
-| C8.1 (v1.12) | possible divergence: lds ships no flow asset and no `llm` verb, but the skill guides can be an LLM-shaped workflow. `guide/shape.md` has steps, plumbing calls and decision points. | E2 | Owner decision: see the [backlog](backlog.md). |
+| C8.1 (v1.12) | possible divergence: lds ships no flow asset and no `llm` verb, but the skill guides can be an LLM-shaped workflow. `guide/shape.md` has steps, plumbing calls and decision points. | E2 | Owner decision: the wip backlog entry `01MAFZJ9TCY9YYCX0MES0ZA37A`. |
 | C8.4 (v1.12) | not applicable while lds ships no flow. The C8.1 decision can change this. | E2: `assets/flows/` does not exist | With C8.1. |
 | C8.6 (v1.12) | not applicable while lds ships no flow and has no `plumbing` namespace. No verb uses the `toolsmith` token. The C8.1 decision can change this: C8.6 point 4 requires the grouped layout for a first shape. | E2 | With C8.1. |
 | C3.10 | holds: the manifest records minor 12 after this review and its evidence | E4 | None. |

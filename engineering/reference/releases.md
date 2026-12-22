@@ -97,4 +97,3 @@ The tests are in `scripts/release_install_test.go`.
 
 - [Advanced install options](../../docs/guides/install-advanced.md)
 - [Set up a new project](../../docs/getting-started/set-up-a-new-project.md)
-- [Backlog](../implementation/backlog.md)

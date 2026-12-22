@@ -143,8 +143,8 @@ func Ported(name string) bool {
 
 // Unported returns the page template names that have no template file
 // yet. The order is the layer templates in catalog order, then the fixed
-// templates. The `new` plan ports them all; see
-// engineering/implementation/backlog.md, "Port the page templates".
+// templates. Step 4 of the `new` plan ported them all, so the list is
+// empty.
 func Unported() []string {
 	var out []string
 	for _, p := range pages {
