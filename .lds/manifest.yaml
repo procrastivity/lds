@@ -151,21 +151,12 @@ files:
         - [Methodology sources](methodology-sources.md)
         - [LDS next steps: the page templates and `lds new` — plan](new-plan.md)
         - [Retire the old pieces](old-pieces.md)
-        - [Releases](releases.md)
         - [LDS next steps: the shape route — plan](shape-plan.md)
         - [Toolsmith contract v1.10 reconciliation](toolsmith-contract-v1-10.md)
         - [Toolsmith contract v1.12 reconciliation](toolsmith-contract-v1-12-decisions.md)
         - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:5b0e287433c9a5c6f3cba1d0dc7cd66766840addc60c79c9b48e407974ab8ce1
-  - path: engineering/implementation/releases.md
-    asset: templates/implementation-tech-stack.md
-    source: embedded
-    template: sha256:3bd37e9113d6664a19b10ec95dd969e3a7f1e4f11c008483fd5b1e153ee570bd
-    vars:
-      date: "2026-12-15"
-      title: Releases
-    rendered: sha256:e815c2dbd938947f4c0bf0f17b574b082fbfe31db71362078c37a67c935c2a81
+    rendered: sha256:21762db826fa36d5850a7f0e1651c75a972046126a959faf6a2ec5e911a492a6
   - path: engineering/implementation/toolsmith-contract-v1-10.md
     asset: templates/implementation-tech-stack.md
     source: embedded
@@ -212,9 +203,10 @@ files:
         - [Asset export](asset-export.md)
         - [Asset update](asset-update.md)
         - [Project assets](project-assets.md)
+        - [Releases](releases.md)
         - [Survey](survey.md)
         - [Template update](template-update.md)
-    rendered: sha256:07ac1a24087e713845a8a0dd4e4b84ab27c647123b51fcea0873da4a659a7dd4
+    rendered: sha256:2d483ae5f1163e37bf9b9a24ee5680e2317f402924181d7f0f00a8ea7637d969
   - path: engineering/reference/asset-export.md
     asset: templates/reference-cli.md
     source: embedded
@@ -239,6 +231,14 @@ files:
       date: "2026-12-15"
       title: Project assets
     rendered: sha256:4f8a7a85423ab32334da60d96f3680d7aa9a7b5e3b7a524893908eb6e4b0a9bd
+  - path: engineering/reference/releases.md
+    asset: templates/implementation-tech-stack.md
+    source: embedded
+    template: sha256:3bd37e9113d6664a19b10ec95dd969e3a7f1e4f11c008483fd5b1e153ee570bd
+    vars:
+      date: "2026-12-15"
+      title: Releases
+    rendered: sha256:e815c2dbd938947f4c0bf0f17b574b082fbfe31db71362078c37a67c935c2a81
   - path: engineering/reference/survey.md
     asset: templates/reference-cli.md
     source: embedded

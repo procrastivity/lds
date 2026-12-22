@@ -48,9 +48,9 @@ what the page says.
 | `product` | The goals, the users, the concepts and the scope |
 | `architecture` | The parts of the system and how they connect |
 | `specs` | How a feature works: states, flows, schemas, edge cases |
-| `reference` | Current lookup material: commands, options, config keys, error codes |
+| `reference` | Current lookup material: commands, options, config keys, error codes, and how the project builds and releases |
 | `behaviors` | Scenarios that a test tool can run, as `.feature` files |
-| `implementation` | Build setup, the tech stack, plans and work notes |
+| `implementation` | Short-lived pages: the tech stack, the first build setup, plans and work notes |
 
 The user track is for the readers of the product. Its folders are
 `getting-started` (tutorials), `guides` (how-to), `reference` and
@@ -199,6 +199,36 @@ ADR numbers are permanent. `lds new decision` gives the next number
 after the highest one. Never use a number again, and never renumber an
 ADR. A gap in the numbers stays a gap.
 
+## Does the project need a release page?
+
+lds does not check for a release page. You decide, in two steps.
+
+First, look for signs that the project publishes something:
+
+- version tags, such as `v1.2.0`
+- a CI workflow or a script that makes a release
+- a release tool config, such as `.goreleaser.yaml`
+- an install script that downloads a published build
+- published packages, images or binaries
+
+A sign alone is not enough. Next, look for release facts that no
+document holds in full, or that fill a section of the root README:
+
+- the steps to make a release, and who or what does each one
+- the tags, branches or channels, and what each one gives
+- the variables and the platforms of an install script
+- what stays available, and what a later release deletes
+
+When you find a sign and such facts, propose a release page to the user.
+Name the sign and the facts. The user can accept it, refuse it or name
+another place. When one line in the root README tells it all, do not
+propose a page.
+
+The page goes to `reference`, not to `implementation`, because its facts
+last. Remove each template section that does not apply, and add a section
+for each group of release facts, such as the release steps. The install
+commands for users stay in the root README or on a user page.
+
 ## Usual page names
 
 Some pages have a usual file name. Pass that name with `--slug`. The
@@ -213,4 +243,5 @@ paths are in the engineering track.
 | `reference/cli.md` | `lds new reference "<Name> CLI" --slug cli --template reference-cli` |
 | `reference/configuration.md` | `lds new reference "<Name> configuration" --slug configuration --template reference-config` |
 | `reference/appendices/cli/errors.md` | `lds new appendix engineering/reference/cli.md "Error catalog" --slug errors` |
+| `reference/releases.md` | `lds new reference "Releases" --slug releases` |
 | `implementation/tech-stack.md` | `lds new implementation "Tech stack" --slug tech-stack` |

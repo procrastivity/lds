@@ -79,9 +79,12 @@ When the survey says nothing to do, write the requested pages with
 8. Write the first pages that no source holds. Follow
    `lds asset guide/create.md`. Write the facts of the root README that
    belong in a layer into these pages by hand. Then trim the README.
-   Install and setup stay in it. Build, release and config facts go to
-   implementation or reference. When you stop before the trim, list each
-   remaining README section and its target page in the final message.
+   Install and setup stay in it. Build, release and config facts that
+   last go to `reference`. Release facts stay in the README when the
+   release page test calls for no page, or when the user refuses the page.
+
+   When you stop before the trim, list each remaining README section and
+   its target page in the final message.
 9. Run `lds survey` and `lds check` again. Stop when the survey says
    "nothing to do" and `lds check` has no error. Commit
    `.lds/survey/manifest.yaml` when it changed.
@@ -105,7 +108,10 @@ enough to approve in one reply. Group files that share a disposition.
    off only with a reason that the user can check. When you are not
    sure, ask.
 4. **First pages**: the pages that no source holds, and that you write
-   from the code. At most five lines.
+   from the code. At most five lines. When the project publishes
+   something, such as a release, a package or an image, apply the release
+   page test in `lds asset guide/create.md`. When the test calls for a
+   page, list the page here with its sign and its facts.
 5. **Questions**: only real ones, numbered (see below).
 6. **Approval**: one line. Tell the user that you run `lds init` and the
    shape route only after the user approves.
