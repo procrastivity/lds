@@ -375,9 +375,9 @@ are the same text.
 
 ## Set the rules for the README trim
 
-Step 8 of the setup guide says: "Install and setup stay in it. Build,
-release and config facts go to implementation or reference." The runs
-showed three gaps:
+Until 2026-12-22, step 8 of the setup guide said: "Install and setup stay
+in it. Build, release and config facts go to implementation or
+reference." The runs showed three gaps:
 
 - The step does not tell the agent to check a README fact against the code
   and `lds <verb> --help` before it moves the fact into a page. In one run,
@@ -395,8 +395,9 @@ In step 8, say to check each fact against the code first. When the fact
 conflicts with the code, write a `TODO:` and tell the user. Say that a fact
 lives in one place: the README keeps it, or a page keeps it and the README
 links to it. Say that install detail stays in the README or goes to a user
-page, and that implementation takes only contributor build and release
-steps.
+page. The user decided on 2026-12-22 that lasting build and release facts,
+with the variables and platforms of an install script, go to `reference`.
+Step 8 now says so.
 
 ## Add an implementation plan template and a rule on template sections
 
