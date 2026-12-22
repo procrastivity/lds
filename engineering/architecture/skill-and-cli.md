@@ -24,8 +24,9 @@ this split.
   ([ADR-0005](../decisions/0005-one-skill-no-project-copies.md)). It has
   one router and these modes: setup, shape, create, drift, refine and
   accuracy. Each mode's guide is loaded with `lds asset guide/<mode>.md`.
-  The setup mode starts with `lds survey`, and proposes the init choices
-  before it runs `lds init` ([routes](../product/routes.md)).
+  The setup, shape, create and drift modes have guides. The refine and
+  accuracy modes have none yet. The setup mode starts with `lds survey`,
+  and proposes the init choices before it runs `lds init` ([routes](../product/routes.md)).
 - **The CLI does mechanics.** Its verbs are the key components below.
 
 ---

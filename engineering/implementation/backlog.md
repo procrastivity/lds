@@ -96,22 +96,28 @@ After the dispositions, `lds survey` prints "next: run lds init". That
 comes before the user approves the proposal. Print "send the proposal",
 and then "after approval, run lds init".
 
-## A guide for the drift mode
+## An evaluation run of the drift guide
 
-Nothing in lds finds a topic that the docs leave out:
+`assets/guide/drift.md` has had no cold agent run. Run it on a copy of a
+test project in two ways:
 
-- `lds survey` sorts only the Markdown files that exist.
-- `lds check` has no coverage check.
-- The setup guide proposes at most five lines of first pages, one time.
-- The create guide writes only the pages that the user asks for.
+- a known change: give the session a commit range that changes a command
+  or a config key
+- a sweep: give the session the prompt "audit the docs against the code"
 
-The [skill and CLI](../architecture/skill-and-cli.md) page names a drift
-mode, but it has no guide. Write `guide/drift.md`, and let the skill load
-it when the user asks for an audit of the docs. The guide compares the code
-surface, such as the commands and the config keys, with the reference and
-user pages. It proposes each missing page, and it reports each page that
-conflicts with a higher page. The user approves the proposal before the
-agent writes a page.
+Check that the session sends one proposal and edits no page before
+approval. Check that it finds the missing pages, the stale facts and an
+ADR that the code departs from, and that it offers both options for that
+ADR. Record the findings without project names.
+
+## Run behavior files in the drift mode
+
+The drift guide reads `.feature` files as claims and does not run them.
+The user decided on 2026-12-22 to defer a run step until an adoption
+runs its behaviors with a Gherkin runner. No adoption does today. Then
+let the drift guide run the behaviors and report each failed scenario.
+The authority order already ranks behaviors above the product layer only
+when they run in CI and pass.
 
 ## Share the content-subfolder rule between scaffold and check
 
