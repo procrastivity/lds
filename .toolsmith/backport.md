@@ -27,7 +27,7 @@ Toolsmith ADR-0022 (PR #41, merge `a0b1957`) and PR #42 (merge
 to `home.packages` and runs `lds install` after `writeBoundary`, so a
 Home Manager rollback also rolls back the skills. Its options are under
 `programs.lds`: `enable`, `package`, `harnesses` and
-`failOnInstallError`. xwf and xmr already ship the same module.
+`failOnInstallError`. Two adoptions already ship the same module.
 
 To adopt it, with the paths of the toolsmith repository on the left:
 
