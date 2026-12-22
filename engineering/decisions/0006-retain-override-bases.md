@@ -4,6 +4,8 @@
 
 **Date**: 2026-12-11
 
+**Decision-Makers**: Beau Simensen
+
 Extends [ADR-0002](0002-embedded-templates-and-manifest.md) to templates
 that embedded history cannot recover. For those templates only, this
 decision replaces the rule that projects store no base copies.

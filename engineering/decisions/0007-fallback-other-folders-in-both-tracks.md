@@ -4,6 +4,8 @@
 
 **Date**: 2026-12-11
 
+**Decision-Makers**: Beau Simensen
+
 Related to [ADR-0004](0004-reviewed-manifest-and-mechanical-extract.md).
 
 ## Context
