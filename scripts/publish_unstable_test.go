@@ -294,7 +294,8 @@ esac
 			deleted = append(deleted, c)
 		}
 	}
-	for _, want := range []string{"--prerelease", "--latest=false", "--target " + rev, "--repo owner/lds", "unstable-"} {
+	// The notes give the install ref in the path form, as the README does.
+	for _, want := range []string{"--prerelease", "--latest=false", "--target " + rev, "--repo owner/lds", "unstable-", "nix profile add 'github:owner/lds/unstable'"} {
 		if !strings.Contains(create, want) {
 			t.Errorf("release create lacks %q: %s", want, create)
 		}
@@ -319,6 +320,15 @@ esac
 	source := git(t, env, work, "--git-dir", origin, "show", "unstable:SOURCE")
 	if !strings.HasPrefix(source, "lds "+rev+"\n") {
 		t.Errorf("unstable SOURCE = %q, want it to record %s", source, rev)
+	}
+	readme := git(t, env, work, "--git-dir", origin, "show", "unstable:README.md")
+	// `nix profile add` is the current name; `install` is its old alias.
+	// GitHub refs take the path form github:<owner>/<tool>/<ref>.
+	if !strings.Contains(readme, "nix profile add 'github:owner/lds/unstable'") {
+		t.Errorf("README lacks the path-form nix profile add command:\n%s", readme)
+	}
+	if strings.Contains(readme, "?ref=") || strings.Contains(create, "?ref=") {
+		t.Errorf("README or notes still use the ?ref= form:\n%s\n%s", readme, create)
 	}
 }
 
