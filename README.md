@@ -8,7 +8,8 @@ checks them.
 
 lds is a CLI and one agent skill, `lds`, for Claude Code. The CLI does
 the mechanics, and the skill does the judgment. Claude Code starts the
-skill when you ask it to set up, write, shape or check a project's docs.
+skill when you ask it to set up, write, shape or check a project's docs,
+or to update them after a code change.
 
 ## Install
 

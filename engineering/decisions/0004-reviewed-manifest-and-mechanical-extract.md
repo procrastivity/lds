@@ -115,3 +115,23 @@ overlap and need no coverage. Parity adds the header lines to the line
 count. An entry with a header gets no H1 promotion. The
 [shape route](../specs/shape-route.md#a-table-header-repeats-for-a-split-table)
 gives the rule.
+
+### 2026-12-22 - Aliases and the former-ID page
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+This amendment adds to two parts of the Decision: "an entry has five
+fields", and "It refuses to overwrite an existing file."
+
+An entry can have `aliases`: the former IDs of its page, such as `D12`.
+When an entry has aliases, or the former-ID page holds rows of the
+sources of the manifest, `extract` writes
+`engineering/reference/former-ids.md`. The page has one table with the
+columns Former ID, Source and Page. `extract` merges the page by source.
+It replaces the rows whose Source is a source of the manifest, and keeps
+every other row.
+
+Apart from the README indexes and `.lds/manifest.yaml`, the former-ID
+page is the one existing file that `extract` writes again. A file at that
+path that does not start with `# Former IDs` is still a refusal. The
+[shape route](../specs/shape-route.md#former-ids) gives the rules.

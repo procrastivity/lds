@@ -4,6 +4,8 @@
 
 **Date**: 2026-12-09
 
+**Decision-Makers**: Beau Simensen
+
 ## Context
 
 lds renders files from templates. A project can override a template at
@@ -86,3 +88,43 @@ three-way updates possible.
 
 - A three-way merge is a stretch goal, not a requirement. The design
   keeps it possible.
+
+## Amendments
+
+### 2026-12-22 - check reports only stale README entries
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+This amendment replaces one part of "Manifest upkeep": "`check` reports
+it, and a mechanical fix-up updates it."
+
+`lds check` reads only the manifest entries of READMEs. It reports a
+recorded README that is missing (`index.readme-missing`), that differs
+from its rendered hash (`index.readme-drift`), or that holds a stale
+index label (`index.label-stale`). `lds check --fix` drops the entry of
+a missing type README when its folder has no page.
+
+A moved or deleted page keeps its entry. No command reports that entry
+or updates it yet. The backlog item "Report a stale page entry in the
+manifest" holds that work.
+
+### 2026-12-22 - The former-ID merge is a mechanical edit
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+This amendment narrows one sentence of "Pages and the 'never replaces'
+rule": "No other command touches page content."
+
+`lds shape extract` merges the rows of
+`engineering/reference/former-ids.md`
+([ADR-0004](0004-reviewed-manifest-and-mechanical-extract.md)). That
+merge is a mechanical edit, of the kind that
+[ADR-0001](0001-restart-lds.md) allows, such as adding an index link. It
+is not a change of page content under this rule. Each row comes only from
+the `aliases` of a shape manifest that a human reviewed and committed.
+The merge replaces only the rows of the sources of that manifest, and it
+stops when `lds shape close` removes the manifest.
+
+The page has no manifest entry, so extract does not detect a hand edit
+of a row that it replaces. The backlog item "Keep a hand edit of a
+former-ID row" holds that work.

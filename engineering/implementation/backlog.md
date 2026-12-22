@@ -96,22 +96,28 @@ After the dispositions, `lds survey` prints "next: run lds init". That
 comes before the user approves the proposal. Print "send the proposal",
 and then "after approval, run lds init".
 
-## A guide for the drift mode
+## An evaluation run of the drift guide
 
-Nothing in lds finds a topic that the docs leave out:
+`assets/guide/drift.md` has had no cold agent run. Run it on a copy of a
+test project in two ways:
 
-- `lds survey` sorts only the Markdown files that exist.
-- `lds check` has no coverage check.
-- The setup guide proposes at most five lines of first pages, one time.
-- The create guide writes only the pages that the user asks for.
+- a known change: give the session a commit range that changes a command
+  or a config key
+- a sweep: give the session the prompt "audit the docs against the code"
 
-The [skill and CLI](../architecture/skill-and-cli.md) page names a drift
-mode, but it has no guide. Write `guide/drift.md`, and let the skill load
-it when the user asks for an audit of the docs. The guide compares the code
-surface, such as the commands and the config keys, with the reference and
-user pages. It proposes each missing page, and it reports each page that
-conflicts with a higher page. The user approves the proposal before the
-agent writes a page.
+Check that the session sends one proposal and edits no page before
+approval. Check that it finds the missing pages, the stale facts and an
+ADR that the code departs from, and that it offers both options for that
+ADR. Record the findings without project names.
+
+## Run behavior files in the drift mode
+
+The drift guide reads `.feature` files as claims and does not run them.
+The user decided on 2026-12-22 to defer a run step until an adoption
+runs its behaviors with a Gherkin runner. No adoption does today. Then
+let the drift guide run the behaviors and report each failed scenario.
+The authority order already ranks behaviors above the product layer only
+when they run in CI and pass.
 
 ## Share the content-subfolder rule between scaffold and check
 
@@ -128,7 +134,7 @@ The tutorial
 is for a project with no docs. Two of its parts skip the survey:
 
 - Step 7 gives step 3, `lds init`, to the agent with the request "Set up
-  lds in this project". The setup mode runs `lds survey` first, and it
+  docs for this project". The setup mode runs `lds survey` first, and it
   sends a proposal before `lds init`.
 - "Next steps" sends a project with Markdown docs to `lds shape`.
 
@@ -136,6 +142,25 @@ No user page tells how to set up docs in a project that has Markdown
 files. Add a guide in `docs/guides/` for the mixed route: the survey, the
 proposal, init, the shape route and the first pages. Then fix the two
 parts of the tutorial and link them to the guide.
+
+## Report a stale page entry in the manifest
+
+ADR-0002 planned that `lds check` reports the manifest entry of a moved
+or deleted page, and that a mechanical fix-up updates it. Its amendment
+of 2026-12-22 records that neither exists. `lds check` reads only the
+entries of READMEs (`internal/verbs/check/manifest.go`). Add a finding
+for a recorded page that is missing, and a fix-up that drops or moves
+its entry.
+
+## Keep a hand edit of a former-ID row
+
+`lds shape extract` replaces the rows of
+`engineering/reference/former-ids.md` whose Source is a source of the
+shape manifest. The page has no manifest entry and no recorded hash. So
+extract replaces a row that a person edited by hand, and it says nothing.
+The amendment of 2026-12-22 to ADR-0002 calls the merge a mechanical
+edit, and it names this gap. Detect such an edit, for example with a
+recorded hash for each row, and refuse it without `--force`.
 
 ## Leave fixtures out of the base-name count
 

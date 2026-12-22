@@ -53,7 +53,14 @@ diff and any recovery directory. Success JSON has `schemaVersion: 1`,
 Each target gives `asset`, root-relative `path`, `status`, `modified`,
 `before` and `after` (each with `source` and `template`), and `diff`.
 `modified` compares the live bytes with the recorded base. Applied changes
-also give `recovery`, the absolute target bundle directory.
+also give `recovery`, the absolute target bundle directory. A refused
+target gives `reason`. After an incomplete application, a target gives
+`fileState` and `entryState`.
+
+Before a project-scope run saves its first recovery bundle, it adds the
+line `updates/` to `.lds/.gitignore`. JSON then gives `ignore` with the
+value `created` or `updated`. Text gives a line such as
+`created .lds/.gitignore`.
 
 Statuses are `current`, `would-update` and `updated`. A source change can
 give `updated` with an empty diff. Errors leave stdout empty. The standard
