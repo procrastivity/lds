@@ -84,8 +84,9 @@ All four must pass before you open a pull request:
   - the follow-ups
 - When a backlog item says "Decide whether", the user makes that
   decision. Ask before you build it.
-- When the work merges, remove its item from the backlog. Add an item
-  for each piece of work that you defer.
+- Add a backlog item for each piece of work that you defer. Remove an
+  item when its work merges, when the user declines it, or when it no
+  longer applies. Give the reason in the commit message.
 - Ask the user before an action outside this repository, such as a
   change to another repository, a tracker, or a release tag.
 
