@@ -179,7 +179,7 @@ func checkRenderedPage(t *testing.T, pt pageTemplate, page []byte) {
 	write(t, root, "engineering/README.md", render(t, templates.EngineeringReadme(),
 		map[string]string{
 			templates.VarLayers:         templates.LayerList(layers),
-			templates.VarAuthorityOrder: templates.AuthorityOrder(true),
+			templates.VarAuthorityOrder: templates.AuthorityOrder("decisions/README.md", true),
 		}))
 
 	userVars := map[string]string{templates.VarEngineering: "../engineering/", templates.VarOther: "", templates.VarStay: ""}

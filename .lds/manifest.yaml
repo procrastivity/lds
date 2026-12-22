@@ -72,8 +72,8 @@ files:
     template: sha256:633311bf328104e646bc0eb3ac033dfff4668594d09f59bd1bcd33f900991dff
     vars:
       authority_order: |-
-        1. Decisions: the accepted ADRs. To change one, write a new ADR that
-           supersedes it.
+        1. Decisions: the accepted ADRs and their amendments. To change one,
+           follow [Change an accepted ADR](decisions/README.md#change-an-accepted-adr).
         2. Product
         3. Architecture
         4. Specs
@@ -88,7 +88,7 @@ files:
         - [Specs](specs/)
         - [Reference](reference/)
         - [Implementation](implementation/)
-    rendered: sha256:c7005bbe2cd69aa074caa3c78267bfa533b89037c3079a88e631e1f130e7caa9
+    rendered: sha256:97acbe4d983a4a8b48061ed1ea689dec21855b7dfdad5ac5970dffe7bc2f0522
   - path: engineering/architecture/README.md
     asset: templates/readme-architecture.md
     source: embedded
@@ -126,7 +126,7 @@ files:
   - path: engineering/decisions/README.md
     asset: templates/readme-decisions.md
     source: embedded
-    template: sha256:873d4c54ac67f07317a6e2e94e9de5fcda54c4b2f4e204a09eddeb09dfd071d3
+    template: sha256:2adc11e34f0088353d333ff622dee51e70f3cb3fdb79e1646f859feffed3ae5f
     vars:
       index: |-
         - [ADR-0001: Restart LDS in a new repository, with judgment in a skill and mechanics in the CLI](0001-restart-lds.md)
@@ -137,7 +137,7 @@ files:
         - [ADR-0006: Retain non-embedded template merge bases by hash](0006-retain-override-bases.md)
         - [ADR-0007: Fallback other folders in both tracks](0007-fallback-other-folders-in-both-tracks.md)
         - [ADR-0008: Restore explicitly selected saved recovery states](0008-restore-saved-recovery-states.md)
-    rendered: sha256:adcf3a4beb3d9138fd1091d069ee23797c47d44fcf58f4ec36304369e8728ca5
+    rendered: sha256:f159be321a22992717cbd0b19c063887963b129aceb38fc3dad778ca5915e0a5
   - path: engineering/implementation/README.md
     asset: templates/readme-implementation.md
     source: embedded
@@ -154,9 +154,10 @@ files:
         - [Releases](releases.md)
         - [LDS next steps: the shape route — plan](shape-plan.md)
         - [Toolsmith contract v1.10 reconciliation](toolsmith-contract-v1-10.md)
+        - [Toolsmith contract v1.12 reconciliation](toolsmith-contract-v1-12-decisions.md)
         - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:25a78b28dfb0ecd1278f7644d2f8247a4f3011ed30dc6dce0fb157a6aac0e80e
+    rendered: sha256:5b0e287433c9a5c6f3cba1d0dc7cd66766840addc60c79c9b48e407974ab8ce1
   - path: engineering/implementation/releases.md
     asset: templates/implementation-tech-stack.md
     source: embedded
@@ -173,6 +174,14 @@ files:
       date: "2026-12-14"
       title: Toolsmith contract v1.10 reconciliation
     rendered: sha256:1b17344bd08619b6be41c3cd422024f31cc05047627153c4c290d5d3ff013129
+  - path: engineering/implementation/toolsmith-contract-v1-12-decisions.md
+    asset: templates/implementation-tech-stack.md
+    source: embedded
+    template: sha256:3bd37e9113d6664a19b10ec95dd969e3a7f1e4f11c008483fd5b1e153ee570bd
+    vars:
+      date: "2026-12-22"
+      title: Toolsmith contract v1.12 reconciliation
+    rendered: sha256:5ddbef6a88f9c90d465baf8d430e5937e526d735fb640b7455293d612743017c
   - path: engineering/implementation/toolsmith-contract-v1-9.md
     asset: templates/implementation-tech-stack.md
     source: embedded

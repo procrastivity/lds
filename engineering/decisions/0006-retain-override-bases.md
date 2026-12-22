@@ -4,6 +4,8 @@
 
 **Date**: 2026-12-11
 
+**Decision-Makers**: Beau Simensen
+
 Extends [ADR-0002](0002-embedded-templates-and-manifest.md) to templates
 that embedded history cannot recover. For those templates only, this
 decision replaces the rule that projects store no base copies.
@@ -64,7 +66,11 @@ bytes. Deterministic rendering and all other ADR-0002 rules stay in effect.
 
 ## Amendments
 
-2026-12-11: The export Matter deferred explicit updates to separate work.
+### 2026-12-11 - Template update implements the deferred work
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+The export Matter deferred explicit updates to separate work.
 The [template-update command](../specs/template-update.md) implements that
 follow-up for named rendered pages. Export, `init` and `new` keep their
 existing protections. The base-retention decision stays in effect.

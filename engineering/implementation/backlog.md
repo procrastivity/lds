@@ -510,3 +510,54 @@ An adoption tried the logo shape on 2026-12-15:
 blank line, then the H1. The toolsmith backlog entry
 01M9Y131E5KDFR1MP1M571T3VV adds the same shape to the skeleton README and
 the `art/` rule to the toolsmith playbook. Keep the two in step.
+
+## Decide whether: the skill guides are toolsmith shapes
+
+Toolsmith contract clause C8.1 says that a tool that ships an LLM-shaped
+workflow ships it as a shape, with a flow asset in `assets/flows/`. The
+skill guides in `assets/guide/` have steps, plumbing calls and decision
+points. lds ships no flow asset. Decide whether the guides are shapes. If
+they are, C8.6 asks for the grouped `plumbing toolsmith` layout. The
+[v1.12 review](toolsmith-contract-v1-12-decisions.md) records the question.
+
+## A verb to remove a project override
+
+`lds asset export` writes a project override and records it. No verb
+removes the override and its manifest entry. Today a user does a hand
+edit: delete the file below `.lds/assets/`, and delete its entry in
+`.lds/manifest.yaml`. Add a verb that does both. Keep the recovery rules
+of the other verbs for an edited override.
+
+## Merge an edited export at asset update
+
+`lds asset update` does not merge an edited export. It refuses, or
+`--force` replaces the file after it saves the recovery data. A three-way
+merge can use the retained base in `.lds/bases/`, the file and the new
+shipped default. The [template merge](../specs/template-merge.md) draft
+covers rendered pages only. Use its merge rules here too.
+
+## Refuse a file path at asset update clearly
+
+`lds asset update` takes asset names. With a file path, such as
+`lds asset update .lds/assets/guide/create.md`, the refusal joins the path
+to the assets folder again. The message then shows
+`.lds/assets/.lds/assets/guide/create.md`, and the reason asks for "a safe
+templates/ or guide/ asset name". Show the given text once. When the path
+is below `.lds/assets/`, name the asset to give.
+
+## Show how an override differs from the shipped asset
+
+Inside a project, `lds asset <name>` prints the override. No command has
+the single task to show its difference from the shipped asset. For a
+recorded export with edits, `lds asset update <asset> --dry-run` shows a
+diff as part of its refusal. An override that a person made by hand has no
+entry, so that command refuses it. Add a way to see the diff for each
+override.
+
+## Decide whether: the amendment rules or the ADR templates change names
+
+The decisions README names the "Decision section", the "Notes" and
+"Rejected:" items. The template `adr-madr-full` has "Considered Options",
+"Decision Outcome" and "Related ADRs" sections, and no "Notes". No lds
+template asks for "Rejected:" items. Decide whether the README text or the
+templates change.

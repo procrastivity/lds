@@ -19,8 +19,8 @@ its pages.
 When two documents conflict, the higher one wins. Change the lower one
 to agree with it.
 
-1. Decisions: the accepted ADRs. To change one, write a new ADR that
-   supersedes it.
+1. Decisions: the accepted ADRs and their amendments. To change one,
+   follow [Change an accepted ADR](decisions/README.md#change-an-accepted-adr).
 2. Product
 3. Architecture
 4. Specs

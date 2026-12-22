@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/procrastivity/lds/internal/markdown"
 	"github.com/procrastivity/lds/internal/project"
 	"github.com/procrastivity/lds/internal/safefs"
 	"github.com/procrastivity/lds/internal/survey"
 	"github.com/procrastivity/lds/internal/templates"
+	assetverb "github.com/procrastivity/lds/internal/verbs/asset"
 )
 
 // Folder is a folder whose pages a README indexes in one variable.
@@ -77,15 +79,20 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 		Path:     path.Join(eng, ReadmeName),
 		Template: templates.EngineeringReadme(),
 		Folders:  []Folder{engOther},
+		Shipped:  map[string][]string{templates.VarAuthorityOrder: shippedAuthorityOrders(cfg)},
 		Values: func() (map[string]string, error) {
 			behaviors, _ := cfg.Layer("behaviors")
 			layers, err := engOther.Index(root)
 			if err != nil {
 				return nil, err
 			}
+			decisions, err := decisionsLink(root, cfg)
+			if err != nil {
+				return nil, err
+			}
 			return map[string]string{
 				templates.VarLayers:         layers,
-				templates.VarAuthorityOrder: templates.AuthorityOrder(!behaviors.Skip),
+				templates.VarAuthorityOrder: templates.AuthorityOrder(decisions, !behaviors.Skip),
 			}, nil
 		},
 	}}
@@ -150,6 +157,49 @@ func Readmes(root *safefs.Root, cfg *project.Config) []Readme {
 	}
 	slices.SortFunc(out, func(a, b Readme) int { return strings.Compare(a.Path, b.Path) })
 	return out
+}
+
+// shippedAuthorityOrders lists the authority_order values that an
+// engineering README of cfg can hold.
+func shippedAuthorityOrders(cfg *project.Config) []string {
+	behaviors, _ := cfg.Layer("behaviors")
+	decisions := ""
+	if l, ok := cfg.Layer("decisions"); ok && !l.Skip {
+		decisions = RelDir(cfg.Tracks.Engineering, path.Join(cfg.LayerDir(l), ReadmeName))
+	}
+	return templates.ShippedAuthorityOrders(decisions, !behaviors.Skip)
+}
+
+// decisionsLink is the path of the decisions README relative to the
+// engineering root, for AuthorityOrder. It is "" when a link to its
+// "Change an accepted ADR" heading would be dead: the config skips the
+// layer, or the README has no such heading. It reads the README on disk.
+// When there is none, it reads the template that init renders, which a
+// project or user override can replace.
+func decisionsLink(root *safefs.Root, cfg *project.Config) (string, error) {
+	l, ok := cfg.Layer("decisions")
+	if !ok || l.Skip {
+		return "", nil
+	}
+	readme := path.Join(cfg.LayerDir(l), ReadmeName)
+	data, err := root.ReadFile(readme, MaxStateBytes)
+	if IsNotExist(err) {
+		t, _ := templates.LayerReadme(l.Name)
+		resolved, rerr := assetverb.Resolve(root.Path(), t.Asset)
+		if rerr != nil {
+			return "", rerr
+		}
+		data, err = resolved.Bytes(), nil
+	}
+	// A README that cannot be read, such as a symlink, keeps the link.
+	// The verb that reads that path reports the problem.
+	if err == nil {
+		anchors, unsure := markdown.Parse(string(data)).Anchors()
+		if unsure == "" && !anchors[templates.DecisionsAnchor] {
+			return "", nil
+		}
+	}
+	return RelDir(cfg.Tracks.Engineering, readme), nil
 }
 
 // otherFolder is the other/ folder of the track root, as the track

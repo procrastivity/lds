@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -42,6 +43,10 @@ type Readme struct {
 	// Values returns the value of each variable that the verb can fill
 	// for this README.
 	Values func() (map[string]string, error)
+	// Shipped lists, for a variable, each value that an earlier run of lds
+	// can have rendered. AdoptReadme tries them. It is nil for a variable
+	// that only one value can fill.
+	Shipped map[string][]string
 	// Optional marks a README that exists only when its folder has pages.
 	// UpdateIndexes creates it when it adds the first page.
 	Optional bool
@@ -136,21 +141,42 @@ const (
 	// that the asset chain gives now.
 	MatchCurrent = "current"
 	// MatchHistory is a README that equals its render with an earlier
-	// shipped version of its template.
+	// shipped version of its template, or with an earlier shipped value.
 	MatchHistory = "history"
 	// MatchEdited is a README that equals no render. Its entry records
 	// the render with the current template, so the file differs from it.
 	MatchEdited = "edited"
 )
 
+// valueSets returns values, then a copy of values for each other value
+// that shipped lists for a variable.
+func valueSets(values map[string]string, shipped map[string][]string) []map[string]string {
+	sets := []map[string]string{values}
+	for _, name := range slices.Sorted(maps.Keys(shipped)) {
+		for _, v := range shipped[name] {
+			if v == values[name] {
+				continue
+			}
+			set := maps.Clone(values)
+			set[name] = v
+			sets = append(sets, set)
+		}
+	}
+	return sets
+}
+
 // AdoptReadme returns the manifest entry for the README r, which exists
 // with the bytes data and has no entry. It renders r with the values
 // that the folders give now: first with the template that the asset chain
 // gives, then with each version of the asset that lds has shipped
 // (templates.Versions). It skips a version that has a variable with no
-// value. When the current render equals data, it gives the entry. Else,
-// when several shipped versions render data, the entry takes the one
-// nearest to the current template (nearer). When no render equals data,
+// value. A variable that r.Shipped lists also takes each of those values,
+// with the current template and with each version. The entry records the
+// values that rebuild data. When the current render equals data, it gives
+// the entry. Else, when the current template renders data with another
+// value, the entry takes that one, as MatchHistory. Else, when several
+// shipped versions render data, the entry takes the one nearest to the
+// current template (nearer). When no render equals data,
 // the entry is the current render, and the match is MatchEdited: the
 // file differs from its entry, as a README that a person changed does.
 // AdoptReadme writes nothing. A template problem of the current render
@@ -167,6 +193,16 @@ func AdoptReadme(rootPath, verb string, r Readme, data []byte) (Pending, string,
 	if bytes.Equal(cur.Data, data) {
 		return cur, MatchCurrent, nil
 	}
+	sets := valueSets(values, r.Shipped)
+	for _, set := range sets[1:] {
+		p, err := renderReadme(rootPath, verb, r, set)
+		if err != nil {
+			return Pending{}, "", err
+		}
+		if bytes.Equal(p.Data, data) {
+			return p, MatchHistory, nil
+		}
+	}
 	var best *Pending
 	for _, tmpl := range templates.Versions(r.Template.Asset) {
 		if project.HashPrefix+templates.Hash(tmpl) == cur.Entry.Template {
@@ -176,17 +212,19 @@ func AdoptReadme(rootPath, verb string, r Readme, data []byte) (Pending, string,
 		if err != nil {
 			continue
 		}
-		vars, unknown := pick(names, values)
-		if len(unknown) > 0 {
-			continue
-		}
-		out, err := templates.Render(tmpl, vars)
-		if err != nil || !bytes.Equal(out, data) {
-			continue
-		}
-		p := pending(r.Path, r.Template.Asset, asset.SourceEmbedded.String(), tmpl, vars, out)
-		if best == nil || nearer(p.Entry.Vars, best.Entry.Vars, cur.Entry.Vars) {
-			best = &p
+		for _, set := range sets {
+			vars, unknown := pick(names, set)
+			if len(unknown) > 0 {
+				continue
+			}
+			out, err := templates.Render(tmpl, vars)
+			if err != nil || !bytes.Equal(out, data) {
+				continue
+			}
+			p := pending(r.Path, r.Template.Asset, asset.SourceEmbedded.String(), tmpl, vars, out)
+			if best == nil || nearer(p.Entry.Vars, best.Entry.Vars, cur.Entry.Vars) {
+				best = &p
+			}
 		}
 	}
 	if best != nil {

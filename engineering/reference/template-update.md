@@ -126,6 +126,79 @@ Malformed documents, duplicate keys and unknown fields are input errors.
 Do not replay a migration blindly after partial application. A rename or
 removal can refuse once its original source no longer exists.
 
+## Adopt the ADR amendment rules
+
+A project that lds made before the amendment rules can adopt them. The
+rules are in the decisions README, and the authority order in the
+engineering README points to them.
+
+First update the decisions README:
+
+```sh
+lds template update engineering/decisions/README.md
+```
+
+A plain update of the engineering README keeps the old first item,
+because `authority_order` is a recorded variable. Set it with a migration
+file. The value is the whole list. This file is for a project that skips
+behaviors:
+
+```yaml
+version: 1
+pages:
+  engineering/README.md:
+    set:
+      authority_order: |-
+        1. Decisions: the accepted ADRs and their amendments. To change one,
+           follow [Change an accepted ADR](decisions/README.md#change-an-accepted-adr).
+        2. Product
+        3. Architecture
+        4. Specs
+        5. Reference
+        6. Implementation
+        7. The user track, below all of engineering. It is a view of these
+           documents, so in a conflict the user page is wrong.
+```
+
+When the project uses behaviors, the list has one more item:
+
+```yaml
+version: 1
+pages:
+  engineering/README.md:
+    set:
+      authority_order: |-
+        1. Decisions: the accepted ADRs and their amendments. To change one,
+           follow [Change an accepted ADR](decisions/README.md#change-an-accepted-adr).
+        2. Behaviors, but only when they run in CI and pass. When they do not
+           run, they rank with Specs.
+        3. Product
+        4. Architecture
+        5. Specs
+        6. Reference
+        7. Implementation
+        8. The user track, below all of engineering. It is a view of these
+           documents, so in a conflict the user page is wrong.
+```
+
+Then apply the file:
+
+```sh
+lds template update engineering/README.md --migration migration.yaml
+lds check
+```
+
+The link is relative to the engineering README. When the config moves a
+track or the decisions folder, change the page paths and the link. When
+the project skips decisions, keep the list that it has.
+
+Both updates refuse a page that has local edits.
+
+Do not run `template update` on an ADR that has content, because the
+command replaces the page. The new ADR templates apply to new pages. The
+rules take the approver from the Decision-Makers line of the ADR, so add
+that line to an accepted ADR that has none.
+
 ## Output and exit codes
 
 Text output gives the manifest state, each page's outcome and its diff.

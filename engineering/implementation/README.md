@@ -16,5 +16,6 @@ another layer, then remove the page.
 - [Releases](releases.md)
 - [LDS next steps: the shape route — plan](shape-plan.md)
 - [Toolsmith contract v1.10 reconciliation](toolsmith-contract-v1-10.md)
+- [Toolsmith contract v1.12 reconciliation](toolsmith-contract-v1-12-decisions.md)
 - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)
 - [Toolsmith contract reconciliation](toolsmith-reconcile.md)

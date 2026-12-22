@@ -94,15 +94,16 @@ These are not ADRs, even when the source calls them decisions:
 - A scope list, a plan, a rollout or a cutover. It goes to the product,
   to the roadmap or to an implementation page. When it is done, it is
   history.
-- A change to an accepted ADR. It goes under `## Amendments` of that
-  ADR. An entry that only amends another entry is not a new ADR.
+- A change to an accepted ADR that the ADR change policy below makes an
+  amendment. It goes under `## Amendments` of that ADR. An entry that
+  only amends another entry is not a new ADR.
 
 An entry can fail the test and still change an ADR that passes. For
 example, a feature entry adds a verb group to a naming rule. Send the
-entry to the page of its subject. Then add a short dated note under
-`## Amendments` of the ADR that it changes. Say what changed, and link
-the subject page. Without the note, the ADR does not show that a later
-choice changed it.
+entry to the page of its subject. Then record the change on the ADR,
+by the ADR change policy below. In an amendment, say what changed, and
+link the subject page. Without this record, the ADR does not show that a
+later choice changed it.
 
 A heading such as "Decisions" or "Decided", or the words "we decided",
 does not make an ADR. The name of the owner who decided does not make an
@@ -133,7 +134,7 @@ flows to a spec, and link it.
 When two pages conflict, the higher page is correct. Update the lower
 page.
 
-1. `decisions`: the accepted ADRs
+1. `decisions`: the accepted ADRs and their amendments
 2. `behaviors`, when they run in CI and pass. When they do not run,
    they rank with `specs`.
 3. `product`
@@ -153,19 +154,42 @@ These are the status values that `lds check` accepts:
 - `deprecated`: no longer recommended
 - `superseded by [ADR-NNNN](NNNN-slug.md)`: the linked ADR replaces it
 
-Never change the substance of an accepted decision in place. Choose one
-of these three actions:
+Do not edit the body of an accepted ADR. The decisions README of the
+project gives the rules, in its section "Change an accepted ADR". The
+file is `README.md` in the decisions folder. Read the section before you
+change an accepted ADR. It holds the test that selects an amendment or a
+new ADR. The same README tells how to write an amendment, and which
+edits need neither.
 
-- **Amend** when the decision stays valid and you add a clarification,
-  a lesson from use, or a new fact that supports it. Add a dated entry
-  under `## Amendments` in the ADR.
-- **Supersede** when the project reverses the decision, the decision
-  proved wrong, or its context changed. Make a new ADR that says
-  `Supersedes [ADR-NNNN](…)`. Set the status of the old ADR to
-  `superseded by [ADR-NNNN](…)`.
+When the README has no such section, read the rules with
+`lds asset templates/readme-decisions.md`, and tell the user. That
+command prints a project override when there is one. When the output has
+no such section either, stop and ask the user.
+
+- **Amend** when the test selects an amendment. Add it at the end of
+  `## Amendments` in the ADR.
+- **Supersede** when the test selects a new ADR. Make a new ADR that
+  says `Supersedes [ADR-NNNN](…)`. In the same commit, set the status of
+  the old ADR to `superseded by [ADR-NNNN](…)`.
 - **Extend** when the decision applies to a new area and stays valid.
   Make a new ADR that says `Extends [ADR-NNNN](…)`. The old ADR stays
   `accepted`.
+
+When a new ADR changes only one part of an older ADR, follow the rule for
+that case in the same README section.
+
+Start each amendment with these lines:
+
+```markdown
+### YYYY-MM-DD - Short title
+
+**Author**: Name · **Approved by**: Name
+```
+
+The author is the person who wrote the amendment, or who asked you to
+write it. The approver is a person on the Decision-Makers line of the
+ADR. Do not invent an author or an approver. When you do not know a name,
+ask the user, or write `TODO:` in its place.
 
 When you write an ADR for a past choice, take its date from the entry
 text, or from `git log -S '<text>'`. Write `TODO:` only when both give

@@ -4,6 +4,8 @@
 
 **Date**: 2026-12-09
 
+**Decision-Makers**: Beau Simensen
+
 ## Context
 
 The shape route sorts a project's existing docs into the tracks
@@ -61,7 +63,11 @@ The [shape route](../specs/shape-route.md) gives the format, and the
 
 ## Amendments
 
-2026-12-11: One exception to the verbatim copy. An entry can move one
+### 2026-12-11 - A moved whole file gets its links rewritten
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+One exception to the verbatim copy. An entry can move one
 whole source file, with no `title`, into an `other/` folder
 ([ADR-0007](0007-fallback-other-folders-in-both-tracks.md)). Then
 `extract` rewrites each relative link and image link of the page, so
@@ -73,7 +79,11 @@ The change touches only the link target. It keeps any `#fragment` and
 Every other byte stays verbatim. The
 [shape route](../specs/shape-route.md#links-stay-verbatim) gives the rule.
 
-2026-12-11: A second exception to the verbatim copy. An entry with no
+### 2026-12-11 - A first heading becomes the H1
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+A second exception to the verbatim copy. An entry with no
 `title` can start with a heading of its own. That means the first
 non-blank line of its first range is an ATX heading deeper than H1. No other
 heading in the ranges is as shallow, and no range holds a Setext heading. In that case `extract` makes the
@@ -90,7 +100,11 @@ folder does not get it, because that move stays verbatim apart from its
 links. The [shape route](../specs/shape-route.md#a-first-heading-becomes-the-h1)
 gives the rule.
 
-2026-12-14: One more exception. An entry can have a `header`. It is one
+### 2026-12-14 - An entry can repeat a table header
+
+**Author**: Beau Simensen · **Approved by**: Beau Simensen
+
+One more exception. An entry can have a `header`. It is one
 range of lines in a source, such as the header row and the delimiter row
 of a table. Then `extract` writes those lines first in the page, after
 any title, and before the first range. The lines stay verbatim, with no
