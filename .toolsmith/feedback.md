@@ -132,3 +132,13 @@ windows target. Fix, one of these:
 - move the lock into `operation_unix.go`, and give other systems a
   `LockFileEx` version (`golang.org/x/sys/windows`) or a refusal;
 - or say in the skeleton README that the chassis builds for unix only.
+
+**8. The skeleton marks the optional `install` argument as required.**
+`internal/verbs/install/install.go` (and its skeleton copy) has
+`Use: "install <harness>"` and `Args: cobra.MaximumNArgs(1)`. With no
+argument, `install` installs into each harness that it detects. The
+angle brackets mark the argument as required, both in `--help` and in
+the `usage` field of the manifest (C3.8). lds changed its copy to
+`install [harness]`. `uninstall` keeps `<harness>`, because with no
+argument it only prints the harnesses and its usage. Fix the skeleton
+the same way.

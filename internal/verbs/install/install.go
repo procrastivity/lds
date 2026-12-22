@@ -35,7 +35,7 @@ import (
 
 import "github.com/procrastivity/lds/internal/ldserr"
 
-// Command constructs the `lds install <harness>` verb. root is the
+// Command constructs the `lds install [harness]` verb. root is the
 // *cobra.Command NewRootCommand is assembling, captured by reference so
 // the manifest it builds at RunE time reflects every verb ultimately
 // registered on it (see internal/verbs/manifest for the same pattern).
@@ -43,7 +43,7 @@ func Command(streams *iostreams.Streams, build buildinfo.Info, root *cobra.Comma
 	var force bool
 	var recoverOperation bool
 	cmd := &cobra.Command{
-		Use:   "install <harness>",
+		Use:   "install [harness]",
 		Short: "render and install lds's self-projection into an agent harness",
 		Long: "render and install lds's self-projection into an agent harness.\n\n" +
 			"With no harness name, lds install detects every harness available on this host and installs into each one, reporting a result per harness. Naming a harness installs (or reinstalls) only that one.\n\n" +

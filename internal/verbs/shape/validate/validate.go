@@ -44,7 +44,8 @@ lds shape validate checks that:
   - each entry has its own id and its own target (shape.duplicate-id,
     shape.duplicate-target);
   - each target is a new .md page in a track or a layer folder, not a
-    README.md, not a source, and not in a skipped layer
+    source, and not in a skipped layer. It is not a README.md, except
+    below an other/ folder, and never the index of other/ itself
     (shape.target-invalid, shape.target-skipped);
   - each target in the decisions folder is NNNN-kebab-title.md, with a
     number that no other entry and no existing ADR has (shape.adr-name,
