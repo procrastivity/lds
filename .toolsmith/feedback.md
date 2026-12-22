@@ -141,4 +141,4 @@ angle brackets mark the argument as required, both in `--help` and in
 the `usage` field of the manifest (C3.8). lds changed its copy to
 `install [harness]`. `uninstall` keeps `<harness>`, because with no
 argument it only prints the harnesses and its usage. Fix the skeleton
-the same way.
+the same way. Filed as procrastivity/toolsmith#45.
