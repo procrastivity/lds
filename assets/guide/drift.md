@@ -24,8 +24,12 @@ you edit a page.
      kind in the table below.
    - Sweep: list the code surface. Look at the commands and their flags
      (run `--help` for each one), the config keys and their defaults,
-     the environment variables, the error codes, the public API, and the
-     build and release steps.
+     the environment variables, the error codes, the output formats
+     (such as JSON fields), the public API, and the build and release
+     steps.
+   - Leave out pages for planned work, such as a draft spec or a
+     proposed ADR. They describe code that does not exist yet. That is
+     not drift.
 4. Find the pages for each item. Search both tracks for its names, such
    as the command, the flag, the key, the file path or the error code.
    When `.lds/survey/manifest.yaml` exists, read it. A code file that
@@ -33,8 +37,10 @@ you edit a page.
    `lds shape scan`, because both write state.
 5. Compare each page with the code. Read the pages in the authority
    order of `lds asset guide/create.md`, the highest page first. Check
-   each fact in the code, or run a command that only reads. Sort each
-   difference into one of the finding kinds below.
+   each fact in the code, or run a command that only reads. To check a
+   command that writes, such as a transcript of `init`, run it in a
+   copy of the project in a temporary folder, never in the project.
+   Sort each difference into one of the finding kinds below.
 6. Send the one proposal message (see below). Stop. Do not edit a page
    before the user approves.
 7. After approval, apply the fixes.
@@ -76,9 +82,10 @@ an ADR.
 
 - **Stale**: a page states a fact that the code no longer has, such as
   a wrong default or a removed flag. Propose the edit.
-- **Missing**: the code has a command, a key or a feature that no page
-  covers. Propose a page or a section, with its layer and its
-  `lds new` kind. Name only what is missing in the scope of this run.
+- **Missing**: the code has a command, a key, a field or a feature that
+  no page covers. When a page covers the topic, propose a section or a
+  line on it. Otherwise propose a page, with its layer and its `lds new`
+  kind. Name only what is missing in the scope of this run.
 - **Conflict between pages**: two pages disagree. The higher page in
   the authority order is correct. Propose an edit of the lower page.
   When the code agrees with the lower page, the higher page is stale.
@@ -92,6 +99,9 @@ an ADR.
   - Change the decision. Name the form that the ADR change policy
     selects: an amendment, a new ADR that supersedes it, or a new ADR
     that extends it.
+- **Stale text in the code**: help text, a message or a comment states a
+  fact that the code or a page contradicts. This is a code change. List
+  it as an open item, and fix it only when the user asks.
 - **Unclear**: the code does not settle the fact. Ask the user, or
   propose a `TODO:` stub.
 
@@ -121,6 +131,7 @@ enough to approve in one reply. Group the findings that share a page.
 - Do not change the code to match a page unless the user asks for it.
 - Do not edit the body of an accepted ADR.
 - Do not write a fact that you do not know. Write a `TODO:` stub.
-- Do not run a command that writes, deletes or reaches the network to
-  check a fact.
+- Do not run a command that reaches the network to check a fact. Run a
+  command that writes or deletes only in a copy of the project in a
+  temporary folder.
 - Do not run `lds survey` or `lds shape scan` in this guide.
