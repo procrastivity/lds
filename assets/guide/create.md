@@ -29,8 +29,9 @@ what the page says.
    - The sections of a template are guidance, in every layer. Remove a
      section that does not apply.
    - Keep the parts that `lds check` reads, such as the `**Status**:`
-     line of an ADR and the links to appendices. A user reference page
-     also keeps its link into the engineering reference.
+     line of an ADR and the links to appendices. When the project uses
+     the `reference` layer, a user reference page also keeps its link
+     into that layer.
    - Keep a section when its guidance comment says to keep it, such as
      `## Amendments` of an ADR.
 5. Write only the facts that you know. When a fact is missing, write a
@@ -62,7 +63,8 @@ what the page says.
 The user track is for the readers of the product. Its folders are
 `getting-started` (tutorials), `guides` (how-to), `reference` and
 `explanation`. A user page shows engineering facts in a form for
-readers. It never holds the only copy of a fact.
+readers. It never holds the only copy of a fact, with one exception. The
+install detail for users can be only on a user page.
 
 A table of plans, such as the planned commands of an intake sheet, is not
 current lookup material. It goes to `product` or `implementation`, or to

@@ -20,7 +20,8 @@ pages that the work depends on, for example a specification or an ADR. -->
 ## Settled choices
 
 <!-- lds: List each choice that is already made, with its reason. When you
-know who made the choice, name that person. -->
+know who made the choice, name that person. When a choice has an ADR,
+link the ADR and do not copy its text. -->
 
 ---
 

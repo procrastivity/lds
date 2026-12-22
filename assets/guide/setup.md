@@ -79,8 +79,8 @@ When the survey says nothing to do, write the requested pages with
 8. Write the first pages that no source holds. Follow
    `lds asset guide/create.md`. Write the facts of the root README that
    belong in a layer into these pages by hand. Then trim the README.
-   - Before you move a README fact, check it against the code, such as
-     the source, the config, CI or `--help` output. When the code
+   - Check each README fact against the code before you move it or keep
+     it. Use the source, the config, CI or `--help` output. When the code
      disagrees, write a `TODO:` in place of the fact, and tell the user.
    - Keep each fact in one place. The README keeps it, or a page keeps
      it and the README links to that page.
