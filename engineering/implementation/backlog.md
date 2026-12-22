@@ -464,25 +464,6 @@ guard in its backport audit list. Port both guards and their tests from
 the skeleton's `scripts/release_test.go`. Then change the "no tags" case
 in `scripts/release_version_test.go`, because it expects `v0.0.1`.
 
-## Use the new Nix forms in the release scripts
-
-The README and the user pages now use `nix profile add` and the GitHub
-path form, such as `github:procrastivity/lds/unstable`. Nix 2.35 calls
-`nix profile install` a deprecated alias of `add`. The release scripts
-still print the old forms:
-
-- `contrib/promote-stable` prints `nix profile install` in the generated
-  README and in its last message.
-- `contrib/publish-unstable` prints
-  `nix profile install 'github:${REPO_PATH}?ref=${BRANCH}'` in the
-  prerelease notes and in the generated README.
-
-Change both to `nix profile add` and the path form
-`github:${REPO_PATH}/${BRANCH}`. On 2026-12-15, no test read this hint
-text. The toolsmith backlog entry 01M9XND7PNFRVBZ2W9TAGTGJZ4 makes the same
-change to the skeleton's `publish-unstable`. Compare with it before the
-port.
-
 ## Say where images and brand files go
 
 No lds guide tells an agent where a project keeps its images, logos and
