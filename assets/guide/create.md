@@ -26,6 +26,14 @@ what the page says.
 4. Fill the page. Replace each guidance comment with content, then
    remove the comment. In Markdown, a guidance comment is
    `<!-- lds: … -->`. In a `.feature` file, it is a `# lds:` line.
+   - The sections of a template are guidance, in every layer. Remove a
+     section that does not apply.
+   - Keep the parts that `lds check` reads, such as the `**Status**:`
+     line of an ADR and the links to appendices. When the project uses
+     the `reference` layer, a user reference page also keeps its link
+     into that layer.
+   - Keep a section when its guidance comment says to keep it, such as
+     `## Amendments` of an ADR.
 5. Write only the facts that you know. When a fact is missing, write a
    `TODO:` stub. Do not invent a fact.
 6. Cross-link. Link the new page to the pages that it depends on, for
@@ -55,7 +63,8 @@ what the page says.
 The user track is for the readers of the product. Its folders are
 `getting-started` (tutorials), `guides` (how-to), `reference` and
 `explanation`. A user page shows engineering facts in a form for
-readers. It never holds the only copy of a fact.
+readers. It never holds the only copy of a fact, with one exception. The
+install detail for users can be only on a user page.
 
 A table of plans, such as the planned commands of an intake sheet, is not
 current lookup material. It goes to `product` or `implementation`, or to
@@ -225,9 +234,9 @@ another place. When one line in the root README tells it all, do not
 propose a page.
 
 The page goes to `reference`, not to `implementation`, because its facts
-last. Remove each template section that does not apply, and add a section
-for each group of release facts, such as the release steps. The install
-commands for users stay in the root README or on a user page.
+last. Add a section for each group of release facts, such as the release
+steps. The install commands for users stay in the root README or on a
+user page.
 
 ## Usual page names
 
@@ -245,3 +254,4 @@ paths are in the engineering track.
 | `reference/appendices/cli/errors.md` | `lds new appendix engineering/reference/cli.md "Error catalog" --slug errors` |
 | `reference/releases.md` | `lds new reference "Releases" --slug releases` |
 | `implementation/tech-stack.md` | `lds new implementation "Tech stack" --slug tech-stack` |
+| `implementation/<topic>-plan.md` | `lds new implementation "<Topic> plan" --template implementation-plan` |

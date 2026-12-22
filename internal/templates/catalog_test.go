@@ -25,7 +25,7 @@ func TestCatalog(t *testing.T) {
 		{"specs", []string{"spec-feature", "spec-rfc"}, "spec-feature"},
 		{"reference", []string{"reference-cli", "reference-config", "reference-error-catalog"}, "reference-cli"},
 		{"behaviors", []string{"behavior-gherkin"}, ""},
-		{"implementation", []string{"implementation-tech-stack"}, "implementation-tech-stack"},
+		{"implementation", []string{"implementation-tech-stack", "implementation-plan"}, "implementation-tech-stack"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.layer, func(t *testing.T) {
@@ -179,7 +179,7 @@ func TestKind_Table(t *testing.T) {
 		{"spec", PlaceLayer, "specs", ".md", NamingSlug, []string{"spec-feature", "spec-rfc"}, titleDate},
 		{"reference", PlaceLayer, "reference", ".md", NamingSlug, []string{"reference-cli", "reference-config", "reference-error-catalog"}, titleDate},
 		{"behavior", PlaceLayer, "behaviors", ".feature", NamingSlug, []string{"behavior-gherkin"}, titleDate},
-		{"implementation", PlaceLayer, "implementation", ".md", NamingSlug, []string{"implementation-tech-stack"}, titleDate},
+		{"implementation", PlaceLayer, "implementation", ".md", NamingSlug, []string{"implementation-tech-stack", "implementation-plan"}, titleDate},
 		{"getting-started", PlaceUser, "getting-started", ".md", NamingSlug, []string{"user-getting-started"}, titleDate},
 		{"guide", PlaceUser, "guides", ".md", NamingSlug, []string{"user-guide"}, titleDate},
 		{"explanation", PlaceUser, "explanation", ".md", NamingSlug, []string{"user-explanation"}, titleDate},

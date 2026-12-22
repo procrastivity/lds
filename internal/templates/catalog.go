@@ -37,7 +37,7 @@ var catalog = []layerCatalog{
 	{"specs", []string{"spec-feature", "spec-rfc"}, "spec-feature"},
 	{"reference", []string{"reference-cli", "reference-config", "reference-error-catalog"}, "reference-cli"},
 	{"behaviors", []string{"behavior-gherkin"}, ""},
-	{"implementation", []string{"implementation-tech-stack"}, "implementation-tech-stack"},
+	{"implementation", []string{"implementation-tech-stack", "implementation-plan"}, "implementation-tech-stack"},
 }
 
 // pageTemplate is one page template and its file name under templates/.
@@ -62,7 +62,7 @@ var pages = []pageTemplate{
 	md("spec-feature"), md("spec-rfc"),
 	md("reference-cli"), md("reference-config"), md("reference-error-catalog"),
 	{"behavior-gherkin", "behavior-gherkin.feature"},
-	md("implementation-tech-stack"),
+	md("implementation-tech-stack"), md("implementation-plan"),
 	md("product-comparison"), md("product-roadmap"),
 	md("user-getting-started"), md("user-guide"), md("user-explanation"), md("user-reference"),
 	md("root-readme"),

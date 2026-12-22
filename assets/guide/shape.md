@@ -23,7 +23,7 @@ Then add pages with `lds asset guide/create.md` instead.
    Draft `entries` and `excluded` in the manifest. Use the layer table,
    the ADR test and the authority order in `lds asset guide/create.md`.
    Give each fact one page. A user page never holds the only copy of a
-   fact. A how-to section that holds spec facts goes to specs, and the
+   fact, except install detail for users. A how-to section that holds spec facts goes to specs, and the
    user page links it. These checks help:
    - A heading such as "Decisions" does not make an ADR. Apply the ADR
      test to the text of each item.
@@ -195,8 +195,10 @@ separate. Never replace the extracted page with an unrelated file.
   `<source>#<anchor>` breaks at close: point it to the page that holds
   the heading.
 - Remove tracker tags and source section numbers from the headings.
-- Trim the root README to a short intro with links to the pages. Trim
-  it only after its layer facts are in pages. Never delete it.
+- Trim the root README by the rules in step 8 of
+  `lds asset guide/setup.md`. Keep a short intro, the install and setup,
+  and links to the pages. Trim it only after its layer facts are in
+  pages. Never delete it.
 - Check the status line of each plan against the code. Set the status
   that the code shows.
 - In a page below `other/`, fix each stale path to a moved or closed

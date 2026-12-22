@@ -79,14 +79,24 @@ When the survey says nothing to do, write the requested pages with
 8. Write the first pages that no source holds. Follow
    `lds asset guide/create.md`. Write the facts of the root README that
    belong in a layer into these pages by hand. Then trim the README.
-   Install and setup stay in it. Build, release and config facts that
-   last go to `reference`. Release facts stay in the README when the
-   release page test calls for no page, or when the user refuses the page.
+   - Check each README fact against the code before you move it or keep
+     it. Use the source, the config, CI or `--help` output. When the code
+     disagrees, write a `TODO:` in place of the fact, and tell the user.
+   - Keep each fact in one place. The README keeps it, or a page keeps
+     it and the README links to that page.
+   - Install and setup stay in the README. Install detail, such as
+     version pins or other channels, stays there or goes to a user page.
+   - Build, release and config facts that last go to `reference`. A
+     short contributor "Develop" block can stay whole in the README
+     instead. Release facts stay in the README when the release page test
+     calls for no page, or when the user refuses the page.
 
    When you stop before the trim, list each remaining README section and
    its target page in the final message.
-9. Run `lds survey` and `lds check` again. Stop when the survey says
-   "nothing to do" and `lds check` has no error. Commit
+9. Commit the pages and the README trim. The survey lists files with
+   `git ls-files`, so it does not see an untracked page. Then run
+   `lds survey` and `lds check` again. Stop when the survey says
+   "nothing to do" and `lds check` has no error. Commit each fix, and
    `.lds/survey/manifest.yaml` when it changed.
    - When `lds check` gives `state.updates-not-ignored` or
      `state.updates-tracked`, do what its message says, and commit.
@@ -140,4 +150,4 @@ Ask about each of these, when it applies:
 
 - Do not run `lds init` before the user approves the proposal.
 - Do not write a fact that you do not know. Write a `TODO:` stub.
-- Do not delete the root README. Trim it after step 8.
+- Do not delete the root README. Trim it only as step 8 says.
