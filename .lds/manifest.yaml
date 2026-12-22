@@ -154,9 +154,10 @@ files:
         - [Releases](releases.md)
         - [LDS next steps: the shape route — plan](shape-plan.md)
         - [Toolsmith contract v1.10 reconciliation](toolsmith-contract-v1-10.md)
+        - [Toolsmith contract v1.12 reconciliation](toolsmith-contract-v1-12-decisions.md)
         - [Toolsmith contract v1.9 reconciliation](toolsmith-contract-v1-9.md)
         - [Toolsmith contract reconciliation](toolsmith-reconcile.md)
-    rendered: sha256:25a78b28dfb0ecd1278f7644d2f8247a4f3011ed30dc6dce0fb157a6aac0e80e
+    rendered: sha256:5b0e287433c9a5c6f3cba1d0dc7cd66766840addc60c79c9b48e407974ab8ce1
   - path: engineering/implementation/releases.md
     asset: templates/implementation-tech-stack.md
     source: embedded
@@ -173,6 +174,14 @@ files:
       date: "2026-12-14"
       title: Toolsmith contract v1.10 reconciliation
     rendered: sha256:1b17344bd08619b6be41c3cd422024f31cc05047627153c4c290d5d3ff013129
+  - path: engineering/implementation/toolsmith-contract-v1-12-decisions.md
+    asset: templates/implementation-tech-stack.md
+    source: embedded
+    template: sha256:3bd37e9113d6664a19b10ec95dd969e3a7f1e4f11c008483fd5b1e153ee570bd
+    vars:
+      date: "2026-12-22"
+      title: Toolsmith contract v1.12 reconciliation
+    rendered: sha256:5ddbef6a88f9c90d465baf8d430e5937e526d735fb640b7455293d612743017c
   - path: engineering/implementation/toolsmith-contract-v1-9.md
     asset: templates/implementation-tech-stack.md
     source: embedded

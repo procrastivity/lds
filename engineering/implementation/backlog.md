@@ -510,3 +510,12 @@ An adoption tried the logo shape on 2026-12-15:
 blank line, then the H1. The toolsmith backlog entry
 01M9Y131E5KDFR1MP1M571T3VV adds the same shape to the skeleton README and
 the `art/` rule to the toolsmith playbook. Keep the two in step.
+
+## Decide whether: the skill guides are toolsmith shapes
+
+Toolsmith contract clause C8.1 says that a tool that ships an LLM-shaped
+workflow ships it as a shape, with a flow asset in `assets/flows/`. The
+skill guides in `assets/guide/` have steps, plumbing calls and decision
+points. lds ships no flow asset. Decide whether the guides are shapes. If
+they are, C8.6 asks for the grouped `plumbing toolsmith` layout. The
+[v1.12 review](toolsmith-contract-v1-12-decisions.md) records the question.

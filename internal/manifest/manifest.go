@@ -131,9 +131,10 @@ func Build(root *cobra.Command, build buildinfo.Info, opts ...Option) (Manifest,
 		SchemaVersion: SchemaVersion,
 		Contract:      Contract,
 		// C3.10: the minor the latest human review read, recorded in
-		// engineering/implementation/toolsmith-contract-v1-10.md. Move it only
+		// engineering/implementation/toolsmith-contract-v1-12-decisions.md.
+		// Move it only
 		// after a new review record and its evidence exist.
-		ContractReconciledMinor: 10,
+		ContractReconciledMinor: 12,
 		Verbs:                   verbs,
 		Assets:                  assets,
 	}
