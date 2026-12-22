@@ -29,11 +29,11 @@ const CodeRootNotFound = "not-found.project-root"
 // must hold MarkerDir. Otherwise FindRoot walks up from start to the nearest
 // ancestor that holds MarkerDir.
 //
-// The walk-up is an owner decision (brief, decision 2). It deviates from
+// The walk-up is an owner decision, recorded in
+// engineering/decisions/0003-walk-up-project-root.md. It deviates from
 // toolsmith contract C5.5, which forbids a root inferred from cwd. The
 // deviation and its disposition are recorded in
-// engineering/implementation/toolsmith-reconcile.md; an lds ADR from the
-// shape route will record it as a decision.
+// engineering/implementation/toolsmith-reconcile.md.
 func FindRoot(start, override string) (string, error) {
 	if override != "" {
 		root, err := canonicalDir(override)

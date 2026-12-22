@@ -67,8 +67,7 @@ type TargetState struct {
 // One registry walk gives both, because the state already needs each
 // target's install dir and generated files.
 //
-// Findings by state (C4.7: advisory codes never fail the run;
-// docs/contract-v1-2-reconcile/decisions.md §1.5):
+// Findings by state (C4.7: advisory codes never fail the run):
 //   - Current, Missing: no finding.
 //   - Stale: the per-file advisory.stale-harness-artifact findings, one
 //     per drifted file, exhaustively.
@@ -175,8 +174,7 @@ func staleFileFindings(harnessName, dir string, files map[string][]byte) ([]Find
 
 // driftFindingCodes gives doctor's finding code for each unsafe state.
 // Only incompatible fails the run, so it alone keeps the refusal code;
-// the other two are advisory (C4.7,
-// docs/contract-v1-2-reconcile/decisions.md §1.5).
+// the other two are advisory (C4.7).
 var driftFindingCodes = map[harness.State]string{
 	harness.UnownedConflict: "advisory.unowned-harness-target",
 	harness.Modified:        "advisory.modified-harness-target",
