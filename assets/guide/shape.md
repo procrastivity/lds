@@ -196,7 +196,8 @@ separate. Never replace the extracted page with an unrelated file.
   the heading.
 - Remove tracker tags and source section numbers from the headings.
 - Trim the root README to a short intro with links to the pages. Trim
-  it only after its layer facts are in pages. Never delete it.
+  it only after its layer facts are in pages. Never delete it. Step 8
+  of `lds asset guide/setup.md` gives the rules for the trim.
 - Check the status line of each plan against the code. Set the status
   that the code shows.
 - In a page below `other/`, fix each stale path to a moved or closed
