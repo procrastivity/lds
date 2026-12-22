@@ -105,8 +105,8 @@ index label (`index.label-stale`). `lds check --fix` drops the entry of
 a missing type README when its folder has no page.
 
 A moved or deleted page keeps its entry. No command reports that entry
-or updates it yet. The backlog item "Report a stale page entry in the
-manifest" holds that work.
+or updates it yet. The wip backlog entry "Report a stale page entry in the
+manifest" (`01MAFYWYM0EGVMCEN3EV6CSGS6`) holds that work.
 
 ### 2026-12-22 - The former-ID merge is a mechanical edit
 
@@ -126,5 +126,5 @@ The merge replaces only the rows of the sources of that manifest, and it
 stops when `lds shape close` removes the manifest.
 
 The page has no manifest entry, so extract does not detect a hand edit
-of a row that it replaces. The backlog item "Keep a hand edit of a
-former-ID row" holds that work.
+of a row that it replaces. The wip backlog entry "Keep a hand edit of
+a former-ID row" (`01MAFYWYMEGW3E8BY94A5JAJW1`) holds that work.
