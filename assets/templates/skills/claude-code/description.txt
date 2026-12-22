@@ -1,1 +1,1 @@
-Use when a user asks to set up or write docs for a project, with or without a .lds/ folder, or when a project's layered documentation (engineering/ and docs/) is written, reshaped or checked.
+Sets up project documentation for requests such as “set up docs for this project” or “write docs,” even without `.lds/`. Helps add pages, sort existing Markdown into LDS layers, and check documentation in an LDS project. Does not apply merely because unrelated code work involves reading documentation.
