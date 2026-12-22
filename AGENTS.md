@@ -1,133 +1,95 @@
 # Working on lds
 
-This file is for agents and people who change this repository. The
-[README](README.md) tells how to install lds and set up the shell. This
-file gives the rules for the work.
-
-## Read first
-
-1. [`engineering/README.md`](engineering/README.md) and the ADRs in
-   [`engineering/decisions/`](engineering/decisions/). ADR-0001 gives the
-   split: the skill does judgment, and the CLI does mechanics.
-2. [`engineering/product/vision.md`](engineering/product/vision.md) and
-   [`engineering/architecture/skill-and-cli.md`](engineering/architecture/skill-and-cli.md).
-3. The wip backlog (`wip plumbing backlog list`) for deferred work, and
-   [`engineering/product/roadmap.md`](engineering/product/roadmap.md) for
-   the order of work.
-
-The plan files in `engineering/implementation/` (`*-plan.md`,
-`toolsmith-reconcile.md`) record past pull requests. Do not edit them,
-except to remove a name that the privacy rule below does not allow.
-
-## Find the work
-
-The work is in wip: the matters and the backlog. Each matter has a
-workplan, and most matters start from a backlog entry. Start with
-`wip plumbing next`, and follow the wip skill. When your harness has no
-wip skill, run `wip install <harness>`. When `wip` is not on the
-machine, ask the user. Do not keep a list of lds work in a file in this
-repository. The notes in `.toolsmith/` are not lds work: they record the
-fixes that pass between lds and toolsmith.
-
-## Shell and tools
-
-- Go and the lint tools are only in the Nix dev shell. Run every `go`,
-  `make`, `golangci-lint` and `toolsmith` command in it, for example
-  `nix develop --command make check`.
-- Run `make hooks` once. Then commit in the dev shell too
-  (`nix develop --command git commit …`), so that the pre-commit hooks
-  find their tools.
-- Commit messages are Conventional Commits, such as
-  `feat(shape): …` or `docs: …`. A hook refuses other messages.
-- When a dependency changes, run `nix develop --command make deps`.
-  Commit `go.mod`, `go.sum` and the refreshed `vendorHash` in `flake.nix`.
-  Do not commit `vendor/`. The `vendor-hash` hook refreshes the hash when
-  a commit changes `go.mod` or `go.sum`. If it changes `flake.nix`, stage
-  that file and commit again. CI's `nix build` checks the pinned hash.
-
-## Code layout
-
-- `internal/cli/root.go` registers the verbs. Each verb is one package
-  under `internal/verbs/`, and its constructor ends in `surface.Annotate`.
-- The binary embeds `assets/`: the templates, the skill guides
-  (`assets/guide/`) and the skill projection
-  (`assets/templates/skills/`).
-- Exit codes: a `refusal.*` error gives 3, an `internal.*` error gives 4,
-  a usage error gives 2, and other errors give 1.
-- **When you change a template** under `assets/templates/`, copy its old
-  bytes to `internal/templates/history/<old sha256>` first. Then add the
-  new hash to `internal/templates/history.lock`. Never remove a line from
-  that file. The tests fail until you do both. The skill projection
-  under `assets/templates/skills/` is not in the history.
-
-## Gates
-
-All four must pass before you open a pull request:
-
-1. `make check`: lint and tests.
-2. `make docs-check`: `lds check` on this repository's own docs, a
-   test that `lds init` reports "already current", and a test that the
-   manifest records each README as it is. Other advisory findings, such
-   as `size.list`, do not fail it.
-3. `toolsmith check .`: no findings. When it reports a new contract
-   minor, reconcile it first, in its own commit. Read
-   `toolsmith doc playbook/reconcile.md` for the steps.
-4. `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`
-
-## Branches and pull requests
-
-- Work on a feature branch from `main`. Open one pull request into
-  `main`. Never merge it, and never push `main`.
-- The pull request description gives:
-  - what each commit does
-  - the output of the gates
-  - a section "Choices made without the user", with each choice that
-    no ADR, plan or wip backlog entry settles
-  - the follow-ups
-- When a wip backlog entry says "Decide whether", the user makes that
-  decision. Ask before you build it.
-- Add a wip backlog entry for each piece of work that you defer, with
-  `wip plumbing backlog add`. Before you start the work of an entry,
-  promote it into a matter with `wip plumbing backlog plan`. When the user
-  declines an entry, or it no longer applies, run
-  `wip plumbing backlog decline <entry-id> --reason "…"`.
-- After you change the wip backlog or a matter, run
-  `wip plumbing sync run`.
-- Ask the user before an action outside this repository, such as a
-  change to another repository, a tracker, or a release tag. A write to
-  the wip backlog or the matters of this repository is not such an
-  action.
-
-## Docs
-
-lds documents itself with LDS. When you change a page in `engineering/`
-or `docs/`, follow the guides that lds gives its own users:
-
-- `go run ./cmd/lds asset guide/create.md` to add a page. It holds the
-  ADR test: most choices are not ADRs.
-- `go run ./cmd/lds asset guide/shape.md` to sort existing Markdown into
-  the layers.
-
-Write the facts that you know. When a fact is missing, write a `TODO:`
-stub, and do not invent it.
-
-## Writing style
-
-Write docs, guides, help text and pull request descriptions in the plain
-register of Simplified Technical English:
-
-- active voice and simple tenses
-- one topic per sentence, near 20 words
-- a vertical list for more than three parallel items
-- no semicolons and no em-dash joins
-
-When the `ste9` tool is on the machine, check the file with
-`ste9 lint --mode register <file>`. Commit messages and code are exempt.
+Rules for agents and people who change this repository. The
+[README](README.md) tells how to install lds and set up the shell.
 
 ## Privacy
 
-This repository is public. The user tests lds on private projects. Name only
-these projects: lds, lds-old, lds-abandoned, toolsmith and wip. Write
-"a test project" or "an adoption" for any other project, and leave out
-its branches, commits, paths and content. When you are not sure that you
-can name a project, ask the user.
+This repository is public, and git keeps every leak. The user tests lds on
+private projects. Name only lds, lds-old, lds-abandoned, toolsmith and wip,
+also in commits and pull requests. Write "a test project" or "an adoption"
+for any other project, and leave out its branches, commits, paths and
+content. When you are not sure, ask the user.
+
+## What lds must stay
+
+The accepted ADRs in [`engineering/decisions/`](engineering/decisions/) win
+over every other document. Read the ones that your change touches. When the
+code and an ADR disagree, ask the user which one to change. Do not edit an
+accepted ADR before you read
+[Change an accepted ADR](engineering/decisions/README.md#change-an-accepted-adr).
+
+- The skill does judgment, and the CLI does mechanics (ADR-0001).
+- Git is the review boundary. Do not add digests, typed confirmations or
+  evidence records for the user to manage.
+- lds never replaces the content of a page, except through the explicit
+  verbs that an ADR allows (ADR-0002, ADR-0008).
+- The skill text names no harness-specific feature (ADR-0005).
+
+## Change the code
+
+- Go and the lint tools are in the Nix dev shell. Run `go`, `make`,
+  `toolsmith` and `git commit` through `nix develop --command …`. Run
+  `make hooks` once per clone. Commits are Conventional Commits.
+- `internal/cli/root.go` registers the verbs, one package each under
+  `internal/verbs/`. The tests in `internal/cli/` run the built binary.
+- Read and write project files through `internal/safefs`, which refuses
+  symlinks. An error code sets the exit code (`internal/exitcode`).
+- A citation such as `C2.1` is a clause of the toolsmith contract. Read it
+  with `toolsmith doc CONTRACT.md`.
+- When you change what a verb does or prints, update these in the same pull
+  request:
+  - its help text
+  - the guides in `assets/guide/` and the skill in `assets/templates/skills/`
+  - the pages in `docs/` and `engineering/` that describe it
+- When you change a template in `assets/templates/`, first copy its old bytes
+  to `internal/templates/history/<old sha256>`. For a changed or new
+  template, add its hash to `internal/templates/history.lock`, and never
+  remove a line. The skill projection in `skills/` is exempt.
+- When a dependency changes, run `make deps`. Do not commit `vendor/`.
+
+## Change the docs
+
+- lds documents itself with LDS. Before you add or move a page, read
+  `go run ./cmd/lds asset guide/create.md`. To sort existing Markdown, read
+  `guide/shape.md` the same way.
+- Do not invent a fact. Write a `TODO:` stub.
+- The plans and reconcile records in `engineering/implementation/`
+  (`*-plan.md`, `toolsmith-*.md`) are history. Edit them only to remove a
+  private name.
+- Write docs, guides, help text and pull requests in plain Simplified
+  Technical English: active voice, simple tenses, sentences near 20 words, no
+  semicolons, no em-dash joins. When `ste9` is on the machine, run
+  `ste9 lint --mode register <file>`.
+
+## Find and record work
+
+All lds work is in wip, never in a file here. Start with
+`wip plumbing next`, and follow the wip skill (`wip install <harness>` adds
+it). When `wip` is not on the machine, ask the user.
+
+- Promote a backlog entry into a matter before you start it. Add an entry for
+  work that you defer. Run `wip plumbing sync run` after each change.
+- When an entry says "Decide whether", ask the user before you build it.
+- `.toolsmith/` is separate. It records fixes that pass between lds and
+  toolsmith.
+
+## Open a pull request
+
+Work on a branch from `main`. Never merge the pull request, and never push
+`main`. Ask the user before an action outside this repository, such as a
+tracker, another repository or a release tag.
+
+These gates must pass first:
+
+1. `make check`
+2. `make docs-check`. It runs `lds init` for real, so review any file that it
+   writes. Advisory findings do not fail it.
+3. `toolsmith check .`, which CI does not run. When it reports a new contract
+   minor, reconcile that first, in its own commit
+   (`toolsmith doc playbook/reconcile.md`).
+4. `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`
+
+The description gives what each commit does, the output of the gates, the
+follow-ups, and a section "Choices made without the user". That section
+lists each choice that no ADR, plan or wip entry settles.
