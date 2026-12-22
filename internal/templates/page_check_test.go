@@ -133,9 +133,9 @@ func TestPageTemplates_PassCheck(t *testing.T) {
 			case ".md":
 				checkRenderedPage(t, pt, page)
 			case ".feature":
-				// check scans only .md files (backlog: "check scans
-				// .feature files"), so only the placeholder and render
-				// steps above apply to a Gherkin template.
+				// lds check gives a .feature page only the marker rules,
+				// so only the placeholder and render steps above apply
+				// to a Gherkin template.
 			default:
 				t.Fatalf("kind %s has the unknown extension %q", pt.kind.Name, pt.kind.Ext)
 			}

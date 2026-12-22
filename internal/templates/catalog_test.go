@@ -78,8 +78,7 @@ func TestOptions_Copy(t *testing.T) {
 }
 
 // TestUnported checks that every page template has a file. Step 4 of the
-// `new` plan ported them all, so the list is empty. See
-// engineering/implementation/backlog.md, item "Port the page templates".
+// `new` plan ported them all, so the list is empty.
 func TestUnported(t *testing.T) {
 	if got := Unported(); len(got) != 0 {
 		t.Fatalf("Unported() = %v, want none", got)
