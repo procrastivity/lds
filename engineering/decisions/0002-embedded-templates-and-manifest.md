@@ -4,6 +4,8 @@
 
 **Date**: 2026-12-09
 
+**Decision-Makers**: Beau Simensen
+
 ## Context
 
 lds renders files from templates. A project can override a template at
