@@ -195,10 +195,11 @@ separate. Never replace the extracted page with an unrelated file.
   `<source>#<anchor>` breaks at close: point it to the page that holds
   the heading.
 - Remove tracker tags and source section numbers from the headings.
-- Trim the root README by the rules in step 8 of
-  `lds asset guide/setup.md`. Keep a short intro, the install and setup,
-  and links to the pages. Trim it only after its layer facts are in
-  pages. Never delete it.
+- Point each link of the root README to a source at its new page. When
+  you follow `lds asset guide/setup.md`, trim the README later, at its
+  step 8. Otherwise trim it here by the rules of that step. Keep a short
+  intro, the install and setup, and links to the pages. Trim it only
+  after its layer facts are in pages. Never delete it.
 - Check the status line of each plan against the code. Set the status
   that the code shows.
 - In a page below `other/`, fix each stale path to a moved or closed

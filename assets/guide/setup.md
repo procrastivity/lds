@@ -68,7 +68,8 @@ When the survey says nothing to do, write the requested pages with
      any other file, run `lds survey --untracked` again.
    - It writes `.lds/.gitignore` with the line `updates/`. Commit that
      file. Never commit `.lds/updates/`: its recovery bundles are local.
-7. Run `lds survey` again. Follow its next step. For the `shape` and
+7. Run `lds survey` again. It records the pages that init wrote, so
+   commit the survey state. Follow its next step. For the `shape` and
    `move-other` files, follow `lds asset guide/shape.md`.
    - Run `lds shape scan` with no path. The shape route has its own
      stop: the user commits the shape manifest.
@@ -84,6 +85,9 @@ When the survey says nothing to do, write the requested pages with
      disagrees, write a `TODO:` in place of the fact, and tell the user.
    - Keep each fact in one place. The README keeps it, or a page keeps
      it and the README links to that page.
+   - Before you commit the trim, compare the old README with the pages,
+     sentence by sentence. Put each dropped fact on its page. Leave a
+     fact out only when another repository owns it, and tell the user.
    - Install and setup stay in the README. Install detail, such as
      version pins or other channels, stays there or goes to a user page.
    - Build, release and config facts that last go to `reference`. A
