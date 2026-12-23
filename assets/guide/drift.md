@@ -40,10 +40,13 @@ you edit a page.
    each fact in the code, or run a command that only reads. To check a
    command that writes, such as a transcript of `init`, run it in a
    copy of the project in a temporary folder, never in the project.
+   Build the project's own binary in a temporary folder too.
    Sort each difference into one of the finding kinds below.
 6. Send the one proposal message (see below). Stop. Do not edit a page
    before the user approves.
 7. After approval, apply the fixes.
+   - When the user chose to change a decision, write the ADR amendment
+     or the new ADR first. The other pages follow it.
    - Edit the authoritative page first. Then update each lower page that
      repeats the fact or depends on it, in the authority order. The user
      track comes last.
@@ -52,6 +55,9 @@ you edit a page.
    - Make each approved new page with `lds asset guide/create.md`.
    - For an ADR, follow the ADR change policy in
      `lds asset guide/create.md`. Never edit the body of an accepted ADR.
+     When the change needs a line that the ADR does not have, such as
+     the Decision-Makers line, ask for it in the proposal. Do not add it
+     on your own.
    - Write only the facts that you know. When a fact is missing, write a
      `TODO:` stub.
 8. Run `lds check`. Fix every error before you commit.
@@ -110,19 +116,24 @@ scenario as a claim of a spec, and compare it with the code.
 
 ## The proposal message
 
-Send one message with these sections, in this order. Keep it short
-enough to approve in one reply. Group the findings that share a page.
+Send one message with these sections, in this order, to the person who
+asked. Send it once. Keep it short enough to approve in one reply. Group
+the findings that share a page. On a sweep, keep each row to one line,
+and put first the findings that break a command or a shipped guide.
 
 1. **Scope**: the trigger, the change or the surface that you compared,
    and the `lds check` errors.
 2. **Findings**: a table with the page, the finding kind, the evidence
    (a file and line, or a command and its output) and the proposed fix.
+   Number the rows, so that the user can approve them by number.
 3. **New pages**: each missing page, with its layer and its `lds new`
    kind. At most five lines. List the rest as open items.
 4. **ADR choices**: for each ADR that the code departs from, the two
    options and what each one changes.
-5. **Questions**: only real ones, numbered.
-6. **Approval**: one line. Tell the user that you edit pages only after
+5. **Open items**: the code changes that you list and do not make, such
+   as stale text in the code. Leave out this section when there are none.
+6. **Questions**: only real ones, numbered.
+7. **Approval**: one line. Tell the user that you edit pages only after
    the user approves, and only the approved fixes.
 
 ## Do not
@@ -134,4 +145,5 @@ enough to approve in one reply. Group the findings that share a page.
 - Do not run a command that reaches the network to check a fact. Run a
   command that writes or deletes only in a copy of the project in a
   temporary folder.
-- Do not run `lds survey` or `lds shape scan` in this guide.
+- Do not run `lds survey` or `lds shape scan` in the project in this
+  guide, even to show that a flag fails. Read `--help` instead.
