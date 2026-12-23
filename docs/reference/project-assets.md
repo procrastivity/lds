@@ -15,8 +15,9 @@ asset. This page tells where the copy goes and which commands read it.
 A file here replaces the shipped asset with the same `<path>`, such as
 `templates/user-guide.md` or `guide/create.md`. The copy replaces the
 whole asset. It cannot add a name that lds does not ship. `lds new`,
-`lds init` and the lds skill read the copy. `lds install` does not, so a
-project cannot change the installed skill.
+`lds init`, `lds shape extract`, `lds template update` and the lds skill
+read the copy. `lds install` does not, so a project cannot change the
+installed skill.
 
 To start a copy from the shipped asset, run:
 

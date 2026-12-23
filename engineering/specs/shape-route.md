@@ -177,8 +177,9 @@ manifest upgrade. This version 1 evidence file holds the route ID and a
 
 - `origin`: `created` for a new page or `verified` for an existing exact match
 - `sha256`: the hash of the composed bytes, including any link or heading changes
-- `mapping`: a SHA-256 hash of the destination, title and ordered source
-  ranges, including each source path and its scanned hash
+- `mapping`: a SHA-256 hash of the destination, title, ordered source
+  ranges and optional `header`, including each source path and its scanned
+  hash
 
 `extract` writes the evidence atomically after it creates the pages and
 before it updates the former IDs or indexes. If creation stops partway,

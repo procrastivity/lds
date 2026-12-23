@@ -24,9 +24,25 @@ the gate again, cross-compiles, copies `scripts/install.sh` as
 The release notes are in the tag and in the release body. git-cliff
 writes CHANGELOG.md for each release, and nobody commits it.
 
-Version stamps come from the release tags
-(`git describe --match 'v[0-9]*'`). A Nix build from source stamps the
-commit, because a flake cannot see tags.
+Version stamps come from the release tags. The Makefile runs this command,
+which leaves out milestone and pre-release tags:
+
+```sh
+git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude 'v*[!0-9.]*' --dirty
+```
+
+A Nix build from source stamps the commit, because a flake cannot see
+tags.
+
+`contrib/release` takes one of `--major`, `--minor`, `--patch` or a
+`vX.Y.Z` tag. These flags change what it does:
+
+| Flag | Effect |
+| --- | --- |
+| `--no-watch` | Do not watch the CI run. A release then waits for the published binaries, and an unstable run only starts. |
+| `--unstable` | Start the unstable workflow for `main` on `origin`. It makes no tag and no release. |
+| `--force-unstable` | As `--unstable`, but build also when `unstable` already has that commit. |
+| `--keep <N>` | Only after `--unstable` or `--force-unstable`: keep the newest N unstable builds. The default is 10. |
 
 ## Nix refs
 

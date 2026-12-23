@@ -24,9 +24,8 @@ into the engineering reference.
 ## Non-goals
 
 - **Tooling tiers**: LDS dropped them. There is no tier question at
-  `init`, and nothing is recorded. The setup guide keeps one short
-  paragraph that lists optional tools: markdownlint, Vale and a Gherkin
-  runner. `lds check` replaces the old Tier 3 link checker.
+  `init`, and nothing is recorded. `lds check` replaces the old Tier 3
+  link checker.
 - **Structurizr DSL (architecture) and Doctest-style (behaviors)
   templates**: LDS dropped these two template options, because they never
   had a file.

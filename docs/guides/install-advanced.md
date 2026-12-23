@@ -132,11 +132,18 @@ publish deletes the older ones, and a flake that points to one stops working. In
 `unstable` again, or pin `stable` or a `bin-vX.Y.Z` tag when the pin
 must last.
 
-### The installer stops with "unsupported platform"
+### The installer does not support your platform
 
-The installer has binaries only for Linux amd64 and macOS arm64. It does
-not support Windows. On another platform, install a `vX.Y.Z` tag with
-Nix, or build from a checkout.
+The installer stops with one of these messages:
+
+- `unsupported Linux architecture`
+- `unsupported macOS architecture`
+- `Windows is not supported by this installer`
+- `unsupported platform`, on any other system
+
+The installer has binaries only for Linux amd64 and macOS arm64. On
+another platform, install a `vX.Y.Z` tag with Nix, or build from a
+checkout.
 
 ### Nix has no `nix profile add` command
 
