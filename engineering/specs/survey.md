@@ -247,21 +247,22 @@ and `ignore` choices, so that a later run does not ask again.
 
 ### What a later run reports
 
-Each run prints the first item that applies from this list, then a
-summary of the others:
+Each run writes its warnings to stderr. One of them says that the git
+work tree has changes, and the survey still runs. On stdout the run prints
+the counts and the lists of files. The last line is the next step. It is
+the first one that applies, in the order of this list:
 
-1. A warning when the git work tree has changes. The survey still runs.
-2. The new, changed and deleted files since the last run. A new file gets
+1. The new, changed and deleted files since the last run. A new file gets
    a kind and no disposition. A changed file keeps its disposition, and
    the run marks it `changed`. The next step is to check each changed
    file that has a disposition. The `changed` mark stays until the skill
    removes it. When the kind of a file changes between runs, the run
    says so.
-3. The files that have no disposition.
-4. `lds init`, when `.lds/config.yaml` does not exist.
-5. `lds shape scan`, when a `shape` or `move-other` file is not in the
+2. The files that have no disposition.
+3. `lds init`, when `.lds/config.yaml` does not exist.
+4. `lds shape scan`, when a `shape` or `move-other` file is not in the
    shape manifest, or a `move-other` file has no entry.
-6. The next shape verb, when the shape manifest exists:
+5. The next shape verb, when the shape manifest exists:
    - `lds shape scan` for a source that changed
    - `lds shape validate` for a finding, and for a missing source
    - recovery instructions for a changed page without a matching baseline
@@ -269,8 +270,8 @@ summary of the others:
      former-ID page that differs from the aliases
    - `lds shape close` when each page matches or has a matching
      [extraction record](shape-route.md#extraction-evidence).
-7. The number of error findings from `lds check`.
-8. "nothing to do".
+6. The number of error findings from `lds check`.
+7. "nothing to do".
 
 `--fresh` deletes the survey state, and runs as the first run.
 
@@ -493,8 +494,9 @@ for the user before it runs `lds init`.
   or `_` need the `all:` prefix. Embed patterns of other languages stay
   an open question.
 - The search does not find a citation by a name with no extension, for
-  example "the conventions doc" or "DECISIONS D12". The skill reads the
-  text for those.
+  example "the conventions doc". The skill reads the text for those. An
+  upper-case stem with a hint is the exception (see
+  [Citations](#citations)).
 - The survey writes only in `.lds/survey/`.
 
 ---

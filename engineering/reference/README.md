@@ -8,6 +8,8 @@ that. Engineers and users read these pages to find one fact quickly.
 
 - [Asset export](asset-export.md)
 - [Asset update](asset-update.md)
+- [Check](check.md)
+- [Project config](config.md)
 - [Project assets](project-assets.md)
 - [Releases](releases.md)
 - [Survey](survey.md)

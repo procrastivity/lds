@@ -201,11 +201,13 @@ files:
       index: |-
         - [Asset export](asset-export.md)
         - [Asset update](asset-update.md)
+        - [Check](check.md)
+        - [Project config](config.md)
         - [Project assets](project-assets.md)
         - [Releases](releases.md)
         - [Survey](survey.md)
         - [Template update](template-update.md)
-    rendered: sha256:2d483ae5f1163e37bf9b9a24ee5680e2317f402924181d7f0f00a8ea7637d969
+    rendered: sha256:e273a7b705ee006896f771d8e73da2218938aadeaf58ddffe5cee98d22943a50
   - path: engineering/reference/asset-export.md
     asset: templates/reference-cli.md
     source: embedded
@@ -222,6 +224,22 @@ files:
       date: "2026-12-12"
       title: Asset update
     rendered: sha256:33805e94ce1f8f00b08264adf2fbf8c2ec027b15b26a3aa637aae4bc96e145c0
+  - path: engineering/reference/check.md
+    asset: templates/reference-cli.md
+    source: embedded
+    template: sha256:16c5bbd52ad9f7f1ed3db4fa56c90c69bf66489d08aba3fe33d45b2ad471b431
+    vars:
+      date: "2026-12-22"
+      title: Check
+    rendered: sha256:41ea1d9fd6711f1ebe51d51f1c0a777c39aeff7bea9384e227c4c5d0fd982632
+  - path: engineering/reference/config.md
+    asset: templates/reference-config.md
+    source: embedded
+    template: sha256:b98ae24903be306963ddfbf16dc85800570c26f71b573c18b60b1e7a85948615
+    vars:
+      date: "2026-12-22"
+      title: Project config
+    rendered: sha256:c876301c7da12bc672e2b8d2d5d4f177e99bf265aee89fcc0e2e578d0fa8eca3
   - path: engineering/reference/project-assets.md
     asset: templates/reference-cli.md
     source: embedded

@@ -50,7 +50,7 @@ unlinked appendix is an orphan.
 - a list of 10 items or more
 
 These findings never fail the run. The three numbers are in
-`.lds/config.yaml`.
+[`.lds/config.yaml`](../reference/config.md#thresholds).
 
 ### Patterns that always go to an appendix
 

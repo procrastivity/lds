@@ -58,7 +58,8 @@ this split.
   entry. The README must have no edits and an empty index
   ([ADR-0002](../decisions/0002-embedded-templates-and-manifest.md),
   [ADR-0005](../decisions/0005-one-skill-no-project-copies.md) and
-  [appendices](../specs/appendices.md)).
+  [appendices](../specs/appendices.md)). The
+  [check reference](../reference/check.md) lists the finding codes.
 - `asset <path>`: resolve a template or guide (project, then user, then
   share, then embedded) and print it with its source.
 - `asset export <path>`: write raw defaults to the project or user level

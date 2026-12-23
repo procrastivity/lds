@@ -120,7 +120,9 @@ page, such as `product`, `architecture`, `spec` and `guide`.
 
 ### 6. Fill the page
 
-Run `lds check` again:
+Run `lds check` again. It exits 1 and prints one line for each guidance
+comment in the page, then a line with the number of errors. This is the
+first line:
 
 ```text
 engineering/decisions/0001-use-sqlite.md:7: error: content.guidance: template guidance comment <!-- lds: … --> is still in the page

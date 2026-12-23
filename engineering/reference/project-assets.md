@@ -40,8 +40,12 @@ a name. When no folder holds `.lds/`, lds skips the project copy.
 - `lds asset <path>` prints the asset, and names its source on stderr.
 - `lds new` renders a page from the template.
 - `lds init` renders the README indexes.
-- `lds template update` and `lds asset update` compare the copies when
-  they update a page or an override.
+- `lds shape extract` renders a README index that it creates.
+- `lds template update` renders the new version of a page from the
+  template.
+
+`lds asset update` does not use the project copy as its source. It
+replaces a recorded export with the shipped default.
 
 The lds skill reads its guides with `lds asset guide/<mode>.md`, so a
 project copy of a guide changes what the skill reads in that project
