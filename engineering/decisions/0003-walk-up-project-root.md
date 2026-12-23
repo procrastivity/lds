@@ -4,6 +4,8 @@
 
 **Date**: 2026-12-09
 
+**Decision-Makers**: Beau Simensen
+
 ## Context
 
 lds keeps its project folder `.lds/` checked in
