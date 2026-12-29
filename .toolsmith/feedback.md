@@ -25,6 +25,9 @@ The review record is
 `evidence/2026-12-10-contract-v1.8.md`, all in the lds repository.
 
 Each item names its clause or file, so a session can pick one up alone.
+Remove an item when its fix lands in toolsmith. The git history of this
+file keeps the removed items. Do not use a number again: the next item
+is 9.
 
 ---
 
@@ -132,13 +135,3 @@ windows target. Fix, one of these:
 - move the lock into `operation_unix.go`, and give other systems a
   `LockFileEx` version (`golang.org/x/sys/windows`) or a refusal;
 - or say in the skeleton README that the chassis builds for unix only.
-
-**8. The skeleton marks the optional `install` argument as required.**
-`internal/verbs/install/install.go` (and its skeleton copy) has
-`Use: "install <harness>"` and `Args: cobra.MaximumNArgs(1)`. With no
-argument, `install` installs into each harness that it detects. The
-angle brackets mark the argument as required, both in `--help` and in
-the `usage` field of the manifest (C3.8). lds changed its copy to
-`install [harness]`. `uninstall` keeps `<harness>`, because with no
-argument it only prints the harnesses and its usage. Fix the skeleton
-the same way. Filed as procrastivity/toolsmith#45.
